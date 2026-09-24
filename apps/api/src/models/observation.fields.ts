@@ -184,6 +184,9 @@ interface ObservationLike {
   threshold?: unknown;
   waterGeometry?: unknown;
   geometryStored?: boolean | null;
+  sceneId?: string | null;
+  method?: { version?: string | null } | null;
+  separation?: { score?: number | null } | null;
   reason?: string | null;
 }
 
@@ -205,6 +208,11 @@ export function observationRuleViolations(o: ObservationLike): [string, string][
     out.push(['areaM2', `status "${o.status}" must not carry an area value or polygon`]);
   }
   if (!hasArea && o.reason == null) out.push(['reason', `status "${o.status}" requires a reason`]);
+  // A threshold failure keeps its scene and separability score, so a later method version can
+  // re-measure exactly these records (maintainer decision 2026-09-24). 1.0.0 records predate the field.
+  if (o.reason === 'threshold_not_separable' && o.method?.version !== '1.0.0' && (!o.sceneId || typeof o.separation?.score !== 'number')) {
+    out.push(['separation', 'reason "threshold_not_separable" requires sceneId and separation.score']);
+  }
   if (o.status === 'not_attempted' && o.reason !== 'not_attempted_outside_season') {
     out.push(['reason', `status "not_attempted" must carry reason "not_attempted_outside_season", not "${o.reason}"`]);
   }

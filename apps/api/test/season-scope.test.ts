@@ -58,3 +58,9 @@ test('builder: Dec–Apr dates are stored as gaps without measuring; season boun
   const again = await buildTimeSeries('SYN', { from: '2024-01-01', to: '2025-01-01', seasonMonths: SEASON });
   expect(again).toMatchObject({ datesAlreadyStored: 5, datesOutsideSeason: 0, datesMeasured: 0 });
 });
+
+test('a "not separable" record must keep its scene ID and separability score (for a later partial re-measure)', async () => {
+  const base = { ...outsideSeasonGapRecord('SYN', scene('2024-06-10') as never, [], SEASON), status: 'failed', reason: 'threshold_not_separable', reasons: ['threshold_not_separable'] };
+  await expect(new MeasurementModel({ ...base, separation: null }).validate()).rejects.toThrow(/requires sceneId and separation.score/);
+  await expect(new MeasurementModel({ ...base, separation: { index: 'MNDWI', score: 0.79, floor: 0.8, passed: false } }).validate()).resolves.toBeUndefined();
+});
