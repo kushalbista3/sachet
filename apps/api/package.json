@@ -12,7 +12,8 @@
     "load:inventory": "tsx --env-file-if-exists=.env src/scripts/loadInventory.ts",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "timeseries": "tsx --env-file-if-exists=.env src/scripts/buildTimeSeries.ts",
-    "growth": "tsx --env-file-if-exists=.env src/scripts/runGrowth.ts"
+    "growth": "tsx --env-file-if-exists=.env src/scripts/runGrowth.ts",
+    "mark-invalid": "tsx --env-file-if-exists=.env src/scripts/markInvalid.ts"
   },
   "dependencies": {
     "@google/earthengine": "^1.7.45",

@@ -136,7 +136,9 @@ export function theilSen(xs: number[], ys: number[]): number {
 export interface SustainedResult {
   season: string;
   asOfYear: number;
-  years: { year: number; n: number; medianKm2: number }[];
+  /** Every season-year in the window; `qualifies` = at least minScenesPerSeasonYear scenes. */
+  years: { year: number; n: number; medianKm2: number; qualifies: boolean }[];
+  qualifyingYears: number;
   slopeKm2PerYear: number | null;
   ci95: [number, number] | null;
   relativeRatePerYear: number | null;
@@ -146,48 +148,53 @@ export interface SustainedResult {
 }
 
 /**
- * Sustained growth for one season class as of a year: Theil–Sen slope of that season's yearly
- * medians over the trailing window (lower bounds included: they can only understate growth),
- * with a seeded bootstrap 95% interval (observations resampled within each year).
+ * Sustained growth for one season class as of a year. Only season-years with at least
+ * minScenesPerSeasonYear scenes qualify; the flag needs sustainedMinYearsWithData qualifying
+ * years. Slope: Theil–Sen of the qualifying yearly medians (lower bounds included: they can
+ * only understate growth). 95% interval: seeded block bootstrap over WHOLE YEARS.
  */
 export function sustainedGrowth(series: Obs[], season: string, asOfYear: number, p: GrowthParams): SustainedResult {
   const months = p.seasons[season] ?? [];
-  const inSeason = series.filter((o) => months.includes(o.date.getUTCMonth() + 1));
-  const years: Record<number, Obs[]> = {};
-  for (const o of inSeason) {
+  const byYear: Record<number, Obs[]> = {};
+  for (const o of series) {
+    if (!months.includes(o.date.getUTCMonth() + 1)) continue;
     // Winter spans the year boundary: December counts toward the following year's winter.
     const y = season === 'winter' && o.date.getUTCMonth() === 11 ? o.date.getUTCFullYear() + 1 : o.date.getUTCFullYear();
-    if (y > asOfYear - p.sustainedYears && y <= asOfYear) (years[y] ??= []).push(o);
+    if (y > asOfYear - p.sustainedYears && y <= asOfYear) (byYear[y] ??= []).push(o);
   }
-  const ys = Object.keys(years).map(Number).sort((a, b) => a - b);
-  const table = ys.map((y) => ({ year: y, n: years[y]!.length, medianKm2: median(years[y]!.map((o) => o.areaM2)) / 1e6 }));
-  const base = { season, asOfYear, years: table };
-  if (ys.length < p.sustainedMinYearsWithData) {
+  const years = Object.keys(byYear).map(Number).sort((a, b) => a - b)
+    .map((y) => ({ year: y, n: byYear[y]!.length, medianKm2: median(byYear[y]!.map((o) => o.areaM2)) / 1e6, qualifies: byYear[y]!.length >= p.minScenesPerSeasonYear }));
+  const q = years.filter((t) => t.qualifies);
+  const base = { season, asOfYear, years, qualifyingYears: q.length };
+  const window = `${asOfYear - p.sustainedYears + 1}–${asOfYear}`;
+  if (q.length < p.sustainedMinYearsWithData) {
     return { ...base, slopeKm2PerYear: null, ci95: null, relativeRatePerYear: null, flagged: false, status: 'insufficient_history',
-      reason: `${season}: ${ys.length} year(s) with data in ${asOfYear - p.sustainedYears + 1}–${asOfYear}; at least ${p.sustainedMinYearsWithData} needed.` };
+      reason: `${season}: ${q.length} qualifying year(s) (≥ ${p.minScenesPerSeasonYear} scenes each) in ${window}; at least ${p.sustainedMinYearsWithData} needed.` };
   }
-  const slope = theilSen(ys, table.map((t) => t.medianKm2));
+  const xs = q.map((t) => t.year);
+  const ys = q.map((t) => t.medianKm2);
+  const slope = theilSen(xs, ys);
+  // Block bootstrap: resample whole years with replacement; skip draws with fewer than 2 distinct years.
   const rand = rng(p.bootstrapSeed);
   const boot: number[] = [];
-  for (let b = 0; b < p.bootstrapResamples; b++) {
-    const meds = ys.map((y) => {
-      const o = years[y]!;
-      return median(Array.from({ length: o.length }, () => o[Math.floor(rand() * o.length)]!.areaM2)) / 1e6;
-    });
-    boot.push(theilSen(ys, meds));
+  let guard = 0;
+  while (boot.length < p.bootstrapResamples && guard++ < p.bootstrapResamples * 20) {
+    const idx = Array.from({ length: q.length }, () => Math.floor(rand() * q.length));
+    if (new Set(idx.map((i) => xs[i])).size < 2) continue;
+    boot.push(theilSen(idx.map((i) => xs[i]!), idx.map((i) => ys[i]!)));
   }
   boot.sort((a, b) => a - b);
   const ci: [number, number] = [boot[Math.floor(0.025 * boot.length)]!, boot[Math.min(boot.length - 1, Math.ceil(0.975 * boot.length) - 1)]!];
-  const level = median(table.map((t) => t.medianKm2));
+  const level = median(ys);
   const rel = level > 0 ? slope / level : null;
   const flagged = slope >= p.sustainedMinAbsRateKm2 && rel !== null && rel >= p.sustainedMinRelRatePerYear && ci[0] > 0;
   return {
     ...base, slopeKm2PerYear: slope, ci95: ci, relativeRatePerYear: rel, flagged, status: flagged ? 'flagged' : 'not_flagged',
     reason:
       `${season} yearly median area changed by ${slope >= 0 ? '+' : ''}${slope.toFixed(4)} km²/yr ` +
-      `(95% interval ${ci[0].toFixed(4)} to ${ci[1].toFixed(4)}; ${rel === null ? 'n/a' : (rel * 100).toFixed(1) + '%'}/yr of ${level.toFixed(3)} km²) ` +
-      `over ${ys[0]}–${ys.at(-1)} (${ys.length} years). Flag needs ≥ ${(p.sustainedMinRelRatePerYear * 100).toFixed(0)}%/yr, ` +
-      `≥ ${p.sustainedMinAbsRateKm2} km²/yr and an interval above zero.`,
+      `(95% interval ${ci[0].toFixed(4)} to ${ci[1].toFixed(4)}, resampling whole years; ${rel === null ? 'n/a' : (rel * 100).toFixed(1) + '%'}/yr of ${level.toFixed(3)} km²) ` +
+      `over ${q.length} qualifying years (${xs.join(', ')}; ≥ ${p.minScenesPerSeasonYear} scenes each) in ${window}. ` +
+      `Flag needs ≥ ${p.sustainedMinYearsWithData} qualifying years, ≥ ${(p.sustainedMinRelRatePerYear * 100).toFixed(0)}%/yr, ≥ ${p.sustainedMinAbsRateKm2} km²/yr and an interval above zero.`,
   };
 }
 

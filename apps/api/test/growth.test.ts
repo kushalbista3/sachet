@@ -119,3 +119,44 @@ describe('broken catalog footprints are dropped from time-series listings', () =
     expect(plausibleFootprint({ footprintKm2: 510_000_000 })).toBe(false);
   });
 });
+
+describe('rule set 1.1.0: harder to fool with thin data', () => {
+  test('a season-year needs at least 3 usable scenes to count', () => {
+    // Strong growth, but two of the five years have only 2 scenes → 3 qualifying years < 4 → no flag.
+    const s: Obs[] = [];
+    for (let y = 2019; y <= 2023; y++) {
+      const k = y === 2020 || y === 2022 ? 2 : 4;
+      for (let i = 0; i < k; i++) s.push(o(`${y}-07-${String(5 + i * 5).padStart(2, '0')}`, 1.0 + 0.08 * (y - 2019)));
+    }
+    const r = sustainedGrowth(s, 'monsoon', 2023, p);
+    expect(p.minScenesPerSeasonYear).toBe(3);
+    expect(r.years.filter((t) => !t.qualifies).map((t) => t.year)).toEqual([2020, 2022]);
+    expect(r.qualifyingYears).toBe(3);
+    expect(r.status).toBe('insufficient_history');
+  });
+
+  test('resampling whole years: tight scenes inside noisy years cannot make a narrow interval', () => {
+    // Within each year the scenes agree closely; the yearly medians swing up and down.
+    const meds = [1.0, 1.1, 0.95, 1.12, 1.0];
+    const s: Obs[] = [];
+    meds.forEach((m, i) => { for (const d of ['10-05', '10-15', '10-25', '11-05']) s.push(o(`${2019 + i}-${d}`, m + 0.001)); });
+    const r = sustainedGrowth(s, 'post_monsoon', 2023, p);
+    expect(r.ci95![0]).toBeLessThanOrEqual(0);
+    expect(r.flagged).toBe(false);
+  });
+
+  test('steady growth over qualifying years is still flagged', () => {
+    const s: Obs[] = [];
+    for (let y = 2019; y <= 2023; y++) for (const d of ['10-05', '10-15', '10-25']) s.push(o(`${y}-${d}`, 1.0 * 1.04 ** (y - 2019)));
+    expect(sustainedGrowth(s, 'post_monsoon', 2023, p).flagged).toBe(true);
+  });
+});
+
+describe('invalid records', () => {
+  test('are never growth-eligible', async () => {
+    const { isGrowthEligible } = await import('@sachet/shared');
+    const ok = { status: 'ok' as const, reason: null, areaM2: 1e6, quality: null, uncertainty: null };
+    expect(isGrowthEligible(ok)).toBe(true);
+    expect(isGrowthEligible({ ...ok, invalid: { reason: 'catalog footprint error — not an observation of this lake', markedAt: '2026-09-24', markedBy: 'maintainer' } })).toBe(false);
+  });
+});

@@ -59,3 +59,13 @@ describe('only the current method feeds time series and growth', () => {
     expect(isGrowthEligible({ ...ok, method: { name: 's2-mndwi-otsu', version: '1.2.0' } })).toBe(true);
   });
 });
+
+describe('reasons of records stored before the reasons list existed', () => {
+  test('are read as [primary reason]; ok records stay empty', async () => {
+    const { reasonsOf } = await import('@sachet/shared');
+    expect(reasonsOf({ reason: 'terrain_shadow', reasons: [] })).toEqual(['terrain_shadow']);
+    expect(reasonsOf({ reason: 'terrain_shadow' })).toEqual(['terrain_shadow']);
+    expect(reasonsOf({ reason: null, reasons: [] })).toEqual([]);
+    expect(reasonsOf({ reason: 'terrain_shadow', reasons: ['terrain_shadow', 'lake_ice'] })).toEqual(['terrain_shadow', 'lake_ice']);
+  });
+});

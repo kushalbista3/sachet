@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { reasonsOf } from '@sachet/shared';
 import { s2SceneTiles } from '../ee/earthEngine.service.js';
+import { MeasurementMarkModel } from '../models/measurementMark.model.js';
 import { HttpError } from '../http/errors.js';
 import { MeasurementModel } from '../models/measurement.model.js';
 import { parseObjectId, requireMongo } from '../services/measurement.service.js';
@@ -14,7 +16,9 @@ async function load(id: string) {
 }
 
 measurementsRouter.get('/:id', async (req, res) => {
-  res.json(await load(req.params.id));
+  const m = await load(req.params.id);
+  const mark = await MeasurementMarkModel.findOne({ measurementId: m._id, kind: 'invalid' }, { _id: 0, reason: 1, markedAt: 1, markedBy: 1 }).lean();
+  res.json({ ...m, reasons: reasonsOf(m as never), invalid: mark ?? null });
 });
 
 /** Fresh EE tile URLs for the measurement's own scene (they expire; do not cache). */

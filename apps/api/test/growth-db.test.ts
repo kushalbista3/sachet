@@ -21,6 +21,19 @@ const m = (lakeId: string, iso: string, km2: number, version = '1.2.0', name = '
   waterGeometry: square(0, 0, 0.001), areaBound: 'exact',
 });
 
+describe('invalid records are kept but excluded', () => {
+  test('currentSeries skips a record marked invalid; the record stays stored', async () => {
+    const { currentSeries } = await import('../src/services/growth.service.js');
+    await MeasurementModel.insertMany([m('X', '2023-10-05', 1.0), m('X', '2023-10-15', 1.0)]);
+    const [first] = await MeasurementModel.find({ 'meta.lakeId': 'X' }).sort({ acquiredAt: 1 }).lean();
+    const { MeasurementMarkModel } = await import('../src/models/measurementMark.model.js');
+    await MeasurementMarkModel.create({ measurementId: first!._id, lakeId: 'X', kind: 'invalid', reason: 'catalog footprint error — not an observation of this lake', markedAt: new Date(), markedBy: 'test' });
+    await expect(MeasurementMarkModel.create({ measurementId: first!._id, lakeId: 'X', kind: 'invalid', reason: 'again', markedAt: new Date(), markedBy: 'test' })).rejects.toThrow(/duplicate/);
+    expect((await currentSeries('X')).map((r) => r.acquiredAt.toISOString().slice(0, 10))).toEqual(['2023-10-15']);
+    expect(await MeasurementModel.countDocuments({ 'meta.lakeId': 'X' })).toBe(2);
+  });
+});
+
 describe('new water is judged against the registry', () => {
   test('water inside a registry lake’s monitored region is not new; water far away is', async () => {
     await createInventoryLake('INV', square(0, 0, 0.002));

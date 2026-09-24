@@ -4,6 +4,7 @@ import { ensureLakeCollection } from '../models/lake.model.js';
 import { CandidateModel } from '../models/candidate.model.js';
 import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { LineageEventModel } from '../models/lineageEvent.model.js';
+import { MeasurementMarkModel } from '../models/measurementMark.model.js';
 import { ensureMeasurementCollection } from '../models/measurement.model.js';
 
 let lastError: string | undefined;
@@ -44,7 +45,7 @@ export async function connectMongo(): Promise<void> {
 export async function ensureCollections(): Promise<void> {
   await ensureLakeCollection();
   await ensureMeasurementCollection();
-  for (const model of [CandidateModel, LineageEventModel, GrowthFlagModel]) {
+  for (const model of [CandidateModel, LineageEventModel, GrowthFlagModel, MeasurementMarkModel]) {
     await model.createCollection();
     await model.syncIndexes();
   }

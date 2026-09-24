@@ -90,6 +90,7 @@
           }
           @if (m.quality?.degraded) { <span class="warn">(degraded)</span> }
                 @if (m.carriedFrom) { <span class="muted">(candidate observation)</span> }
+                @if (m.invalid) { <span class="bad">(invalid: {{ m.invalid.reason }})</span> }
                 @if (m.method.name + '@' + m.method.version !== CURRENT_METHOD_LABEL) { <span class="muted">(method {{ m.method.version }}: not in time series)</span> }
                   } @else {
                     <span class="muted">{{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}</span>

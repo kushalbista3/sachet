@@ -187,6 +187,12 @@ export interface Measurement {
    */
   areaBound?: AreaBound | null;
   /**
+   * Attached on read from the append-only measurement_marks collection (the stored record is
+   * never modified): the record is not a valid observation of this lake. Kept for the audit
+   * trail; excluded from time series, gap statistics and growth.
+   */
+  invalid?: { reason: string; markedAt: string; markedBy: string } | null;
+  /**
    * Multipart outlines: water connected only to outline parts other than the largest.
    * NOT included in areaM2, which is the main lake. Empty for single-part outlines and 1.0.0 records.
    */
@@ -203,9 +209,10 @@ export interface Measurement {
  * the resolution limit are excluded unless the caller opts in explicitly.
  */
 export function isGrowthEligible(
-  m: Pick<Measurement, 'status' | 'areaM2' | 'quality' | 'reason' | 'uncertainty'> & { method?: { name: string; version: string } },
+  m: Pick<Measurement, 'status' | 'areaM2' | 'quality' | 'reason' | 'uncertainty'> & { method?: { name: string; version: string }; invalid?: unknown },
   opts: { includeDegraded?: boolean; includeNearResolutionLimit?: boolean } = {},
 ): boolean {
+  if (m.invalid) return false;
   // Only the current method enters time series and growth; older records stay stored but are excluded.
   if (m.method && !isCurrentMethod({ method: m.method })) return false;
   if ((m.status !== 'ok' && m.status !== 'partial') || m.areaM2 == null) return false;
@@ -248,4 +255,13 @@ export const CURRENT_METHOD = Object.freeze({ name: 's2-mndwi-otsu', version: '1
 
 export function isCurrentMethod(m: { method: { name: string; version: string } }): boolean {
   return m.method.name === CURRENT_METHOD.name && m.method.version === CURRENT_METHOD.version;
+}
+
+/**
+ * All reasons of a record, primary first. Records stored before `reasons` existed (and that
+ * cannot be updated in place: time-series documents) are read as [reason].
+ */
+export function reasonsOf(m: { reason?: MeasurementReason | null; reasons?: MeasurementReason[] | null }): MeasurementReason[] {
+  if (m.reasons && m.reasons.length > 0) return m.reasons;
+  return m.reason ? [m.reason] : [];
 }

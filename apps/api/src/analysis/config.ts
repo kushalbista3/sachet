@@ -13,10 +13,12 @@ export const TIMESERIES_CONFIG = TimeSeriesSchema.parse(read('timeseries.json'))
 
 const GrowthSchema = z.object({
   ruleSet: z.string().min(1),
+  changes: z.record(z.string(), z.string()).optional(),
   status: z.literal('provisional'),
   note: z.string(),
   seasonWindowDays: Value,
   minSeasonalBaseline: Value,
+  minScenesPerSeasonYear: Value,
   jumpMinRelative: Value,
   lossMinRelative: Value,
   confirmObservations: Value,
@@ -37,6 +39,7 @@ export const GROWTH_CONFIG: GrowthConfig = GrowthSchema.parse(read('growth.json'
 export interface GrowthParams {
   seasonWindowDays: number;
   minSeasonalBaseline: number;
+  minScenesPerSeasonYear: number;
   jumpMinRelative: number;
   lossMinRelative: number;
   confirmObservations: number;
@@ -54,6 +57,7 @@ const g = GROWTH_CONFIG;
 export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
   seasonWindowDays: g.seasonWindowDays.value,
   minSeasonalBaseline: g.minSeasonalBaseline.value,
+  minScenesPerSeasonYear: g.minScenesPerSeasonYear.value,
   jumpMinRelative: g.jumpMinRelative.value,
   lossMinRelative: g.lossMinRelative.value,
   confirmObservations: g.confirmObservations.value,

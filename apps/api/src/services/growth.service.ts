@@ -8,16 +8,18 @@ import { GROWTH_CONFIG, GROWTH_PARAMS, type GrowthParams } from '../analysis/con
 import { detectEvents, gapSummary, sustainedGrowth, type Obs } from '../analysis/growth.js';
 import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
+import { invalidMarks } from '../models/measurementMark.model.js';
 import { areaM2 } from '../registry/geometry.js';
 import { findRegistryLakesAt } from './registry.service.js';
 
 export async function currentSeries(lakeId: string) {
   // Sorted in Node: a server-side sort of full records (with water polygons) exceeds Atlas's 32 MB sort memory.
-  const rows = await MeasurementModel.find(
-    { 'meta.lakeId': lakeId, 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version },
-    { 'method.params': 0 },
-  ).lean();
-  return rows.sort((a, b) => new Date(a.acquiredAt).getTime() - new Date(b.acquiredAt).getTime());
+  // Records marked invalid (measurement_marks) stay stored for the audit trail but are excluded.
+  const [rows, invalid] = await Promise.all([
+    MeasurementModel.find({ 'meta.lakeId': lakeId, 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version }, { 'method.params': 0 }).lean(),
+    invalidMarks(lakeId),
+  ]);
+  return rows.filter((r) => !invalid.has(String(r._id))).sort((a, b) => new Date(a.acquiredAt).getTime() - new Date(b.acquiredAt).getTime());
 }
 
 type Stored = Awaited<ReturnType<typeof currentSeries>>[number];
@@ -79,7 +81,7 @@ export async function runGrowthAnalysis(lakeId: string, p: GrowthParams = GROWTH
         lakeId, type: 'sustained_growth', reasons: [current.reason],
         periodStart: new Date(Date.UTC(current.years[0]!.year, 0, 1)), periodEnd: new Date(Date.UTC(current.years.at(-1)!.year, 11, 31)),
         evidence: { season, years: current.years, slopeKm2PerYear: current.slopeKm2PerYear, ci95: current.ci95, relativeRatePerYear: current.relativeRatePerYear, firstYearRuleFired: firstFlagYear },
-        thresholds: { sustainedYears: p.sustainedYears, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
+        thresholds: { sustainedYears: p.sustainedYears, minScenesPerSeasonYear: p.minScenesPerSeasonYear, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
       });
     }
   }
@@ -98,6 +100,12 @@ export async function runGrowthAnalysis(lakeId: string, p: GrowthParams = GROWTH
     });
   }
 
+  // Unreviewed flags from OTHER rule sets are superseded (kept for the record, not current).
+  const lakeScope = { $or: [{ lakeId }, { lakeId: null, 'evidence.seenFromLake': lakeId }] };
+  await GrowthFlagModel.updateMany(
+    { ...lakeScope, status: 'flagged_for_review', ruleSet: { $ne: GROWTH_CONFIG.ruleSet } },
+    { $set: { status: 'superseded', supersededAt: new Date(), supersededByRuleSet: GROWTH_CONFIG.ruleSet } },
+  );
   // Replace this lake's unreviewed flags for the same rule set and method; keep reviewed ones.
   await GrowthFlagModel.deleteMany({ $or: [{ lakeId }, { lakeId: null, 'evidence.seenFromLake': lakeId }], status: 'flagged_for_review', ruleSet: GROWTH_CONFIG.ruleSet, 'method.version': method.version });
   const stored = flags.length ? await GrowthFlagModel.insertMany(flags.map((f) => ({ ...f, status: 'flagged_for_review', ruleSet: GROWTH_CONFIG.ruleSet, method }))) : [];

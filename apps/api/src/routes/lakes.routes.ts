@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { HttpError } from '../http/errors.js';
 import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
-import { CURRENT_METHOD, isGrowthEligible } from '@sachet/shared';
+import { CURRENT_METHOD, isGrowthEligible, reasonsOf } from '@sachet/shared';
 import { gapSummary } from '../analysis/growth.js';
 import { GROWTH_CONFIG } from '../analysis/config.js';
 import { GrowthFlagModel } from '../models/growthFlag.model.js';
+import { invalidMarks } from '../models/measurementMark.model.js';
 import { currentSeries } from '../services/growth.service.js';
 import { lineageOf } from '../services/lineage.service.js';
 import { measureLakeS2, parseDate, requireMongo } from '../services/measurement.service.js';
@@ -38,9 +39,14 @@ lakesRouter.get('/:lakeId', async (req, res) => {
 /** Summary list; full provenance and polygon via GET /api/measurements/:id. */
 lakesRouter.get('/:lakeId/measurements', async (req, res) => {
   requireMongo();
-  const items = await MeasurementModel.find({ 'meta.lakeId': req.params.lakeId }, { waterGeometry: 0, 'method.params': 0 })
-    .sort({ acquiredAt: -1 })
-    .lean();
+  const [rows, invalid] = await Promise.all([
+    MeasurementModel.find({ 'meta.lakeId': req.params.lakeId }, { waterGeometry: 0, 'method.params': 0, otherParts: 0 }).lean(),
+    invalidMarks(req.params.lakeId),
+  ]);
+  // Sorted in Node (see currentSeries); invalid marks are attached, never hidden from the audit view.
+  const items = rows
+    .map((m) => ({ ...m, reasons: reasonsOf(m as never), invalid: invalid.get(String(m._id)) ?? null }))
+    .sort((a, b) => new Date(b.acquiredAt).getTime() - new Date(a.acquiredAt).getTime());
   res.json({ items });
 });
 
@@ -73,7 +79,7 @@ lakesRouter.get('/:lakeId/timeseries', async (req, res) => {
     sceneId: m.sceneId,
     status: m.status,
     reason: m.reason,
-    reasons: m.reasons ?? [],
+    reasons: reasonsOf(m as never),
     areaM2: m.areaM2,
     sigmaM2: m.uncertainty?.areaUncertaintyM2 ?? null,
     areaBound: m.areaBound ?? null,
@@ -88,7 +94,10 @@ lakesRouter.get('/:lakeId/timeseries', async (req, res) => {
 /** Change signals flagged for review (never a ranking or a likelihood). */
 lakesRouter.get('/:lakeId/flags', async (req, res) => {
   requireMongo();
-  const items = await GrowthFlagModel.find({ $or: [{ lakeId: req.params.lakeId }, { lakeId: null, 'evidence.seenFromLake': req.params.lakeId }] }, { 'evidence.geometry': 0 })
+  // Current flags by default; ?all=1 also returns superseded and reviewed ones (audit view).
+  const scope = { $or: [{ lakeId: req.params.lakeId }, { lakeId: null, 'evidence.seenFromLake': req.params.lakeId }] };
+  const filter: Record<string, unknown> = req.query['all'] === '1' ? scope : { ...scope, status: 'flagged_for_review' };
+  const items = await GrowthFlagModel.find(filter, { 'evidence.geometry': 0 })
     .sort({ periodStart: 1 })
     .lean();
   res.json({ ruleSet: GROWTH_CONFIG.ruleSet, items });
