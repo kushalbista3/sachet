@@ -83,3 +83,16 @@ before using them. Ask me before adding any source I have not named.
 - One phase at a time. At the end of each: run it, summarize changed files, list
   what I should check, commit as "Phase X: <name>", and STOP.
 - No mock data, no placeholder
+
+## What the research says (Kahn et al. 2026, arXiv 2608.12422) — follow it
+- Lake growth does NOT predict which lake bursts. Growth is a change signal that
+  tells a human where to look. Never rank lakes by growth alone and never present
+  growth as burst likelihood.
+- Keep "which lake" (slow terrain/susceptibility prior) and "when" (antecedent
+  weather trigger) as separate signals. Never blend them into one number.
+- Any skill Sachet reports must compare flagged lakes against similar lakes
+  within ~50 km, and hold out whole regions in evaluation. Unmatched comparisons
+  inflate scores.
+- Small supraglacial lakes are the weakest case in the literature. Claims about
+  them rest on Sachet's own backtest, reported honestly, including misses.
+- Sachet complements DHM's in-situ early-warning sensors. It does not replace them.

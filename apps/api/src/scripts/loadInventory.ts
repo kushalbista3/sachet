@@ -116,6 +116,9 @@ async function main() {
   if (!values.file) usage('--file is required');
   if (!values.mapping) usage('--mapping is required');
   if (!values.source?.trim()) usage('--source is required (dataset name and version)');
+  // TODO: support year-precision (and month-precision) source dates. Today a full date is
+  // required, so an inventory dated only by imagery year is stored as YYYY-01-01 and the
+  // real precision is recorded in the --source text (e.g. the ICIMOD PDGL 2015 load).
   const sourceDateRaw = values['source-date'];
   if (!sourceDateRaw || !/^\d{4}-\d{2}-\d{2}$/.test(sourceDateRaw)) usage('--source-date YYYY-MM-DD is required');
   const sourceDate = new Date(`${sourceDateRaw}T00:00:00Z`);
