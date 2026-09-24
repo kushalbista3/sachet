@@ -14,13 +14,17 @@ import { splitReferenceParts, type ReferenceParts } from './parts.js';
 import { SCL_MASK_CLASSES, sanitizeFraction, toOpticalMaskedFractions, type ZoneMaskStats } from './masking.js';
 import { fromEeFixedHistogram, otsu, type OtsuResult } from './otsu.js';
 import {
+  CS_PLUS,
+  CS_PLUS_COLLECTION,
+  DEFAULT_SOURCE,
+  collectionFor,
+  type SourceOptions,
   DEFAULT_RULES,
   DEM_COLLECTION,
   METHOD_CONFIG,
   METHOD_NAME,
   METHOD_VERSION,
   PARAMS,
-  S2_COLLECTION,
   areaUncertainty,
   regionBuffers,
   type MethodRules,
@@ -103,12 +107,23 @@ function sclIn(scl: any, classes: readonly number[]) {
  *   sclSnowPending  SCL 11 but dark in NIR: not masked yet, decided by the water threshold
  *   anyMasked       union of the hard masks (pending pixels are NOT included)
  */
-function maskImage(img: any, region: any, rules: MethodRules) {
-  const scl = img.select('SCL');
-  const noData = sclIn(scl, SCL_MASK_CLASSES.noData).unmask(1);
-  const cloud = sclIn(scl, SCL_MASK_CLASSES.cloud).unmask(0);
-  const cloudShadow = sclIn(scl, SCL_MASK_CLASSES.cloudShadow).unmask(0);
-  const sclSnowLabel = sclIn(scl, SCL_MASK_CLASSES.snowIce).unmask(0);
+function maskImage(img: any, region: any, rules: MethodRules, source: SourceOptions = DEFAULT_SOURCE) {
+  let noData: any, cloud: any, cloudShadow: any, sclSnowLabel: any;
+  if (source.cloudMask === 'SCL') {
+    const scl = img.select('SCL');
+    noData = sclIn(scl, SCL_MASK_CLASSES.noData).unmask(1);
+    cloud = sclIn(scl, SCL_MASK_CLASSES.cloud).unmask(0);
+    cloudShadow = sclIn(scl, SCL_MASK_CLASSES.cloudShadow).unmask(0);
+    sclSnowLabel = sclIn(scl, SCL_MASK_CLASSES.snowIce).unmask(0);
+  } else {
+    // Cloud Score+ (experimental): one clear-sky score covers cloud and cloud shadow;
+    // a missing score counts as not clear. No SCL, so no snow label and no overrides.
+    const cs = img.linkCollection(ee.ImageCollection(CS_PLUS_COLLECTION), [CS_PLUS.band]).select(CS_PLUS.band);
+    noData = img.select('B3').mask().multiply(img.select('B11').mask()).eq(0).unmask(1);
+    cloud = cs.lt(CS_PLUS.clearMin).unmask(1);
+    cloudShadow = ee.Image(0);
+    sclSnowLabel = ee.Image(0);
+  }
   const brightNir = img.select('B8').divide(10000).gte(PARAMS.snowIceNirMin).unmask(0);
 
   const ts = PARAMS.terrainShadow;
@@ -167,17 +182,19 @@ export async function findS2Scenes(
   lake: S2Target,
   date: string,
   rules: MethodRules = DEFAULT_RULES,
+  source: SourceOptions = DEFAULT_SOURCE,
 ): Promise<S2SceneSearch> {
+  const collection = collectionFor(source);
   const buffers = regionBuffers(lake.referenceAreaM2);
   const parts = splitReferenceParts(lake.referenceGeometry);
   const start = `${date}T00:00:00Z`;
 
   const raw = await evaluate<{ features: { properties: Record<string, unknown> }[]; regions: Record<string, unknown> }>(() => {
     const r = regions(lake, buffers, parts);
-    const col = ee.ImageCollection(S2_COLLECTION).filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.referenceZone);
+    const col = ee.ImageCollection(collection).filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.referenceZone);
     const features = col.map((img: any) => {
       const proj = img.select('B3').projection();
-      const masks = maskImage(img, r.searchRegion, rules);
+      const masks = maskImage(img, r.searchRegion, rules, source);
       const reduce = (geom: any) =>
         masks.reduceRegion({ reducer: ee.Reducer.mean(), geometry: geom, crs: proj.crs(), scale: PARAMS.resolutionM, maxPixels: 1e10 });
       return ee.Feature(null, {
@@ -252,7 +269,9 @@ export async function measureS2Scene(
   lake: S2Target,
   search: S2SceneSearch,
   rules: MethodRules = DEFAULT_RULES,
+  source: SourceOptions = DEFAULT_SOURCE,
 ): Promise<MeasurementInput> {
+  const collection = collectionFor(source);
   const scene = search.chosen;
   if (!scene) throw new Error('measureS2Scene: no scene chosen');
   const { buffers, parts } = search;
@@ -261,7 +280,10 @@ export async function measureS2Scene(
   const cross = PARAMS.crossCheckIndex;
 
   const baseParams: Record<string, unknown> = {
-    collection: S2_COLLECTION,
+    collection,
+    ...(source.collection === DEFAULT_SOURCE.collection && source.cloudMask === DEFAULT_SOURCE.cloudMask
+      ? {}
+      : { experimentalSource: { ...source, cloudScorePlus: source.cloudMask === 'CS_PLUS' ? { collection: CS_PLUS_COLLECTION, ...CS_PLUS } : null } }),
     dem: DEM_COLLECTION,
     constants: PARAMS,
     thresholdsConfig: METHOD_CONFIG,
@@ -337,8 +359,8 @@ export async function measureS2Scene(
   // (SCL-snow pixels that are dark in NIR are included: the threshold decides them).
   const hist = await evaluate<Record<string, unknown>>(() => {
     const r = regions(lake, buffers, parts);
-    const img = ee.Image(`${S2_COLLECTION}/${scene.sceneId}`);
-    const valid = maskImage(img, r.searchRegion, rules).select('anyMasked').not();
+    const img = ee.Image(`${collection}/${scene.sceneId}`);
+    const valid = maskImage(img, r.searchRegion, rules, source).select('anyMasked').not();
     const idx = img.normalizedDifference([...INDEX_BANDS.MNDWI]).rename('MNDWI').addBands(img.normalizedDifference([...INDEX_BANDS.NDWI]).rename('NDWI'));
     return idx.updateMask(valid).reduceRegion({
       reducer: ee.Reducer.fixedHistogram(h.min, h.max, h.bins).unweighted(),
@@ -365,8 +387,8 @@ export async function measureS2Scene(
   const thresholds = { primary: primaryOtsu.threshold!, cross: crossOtsu.separable ? crossOtsu.threshold : null };
   const out = await evaluate<{ primary: Record<string, unknown>; cross: Record<string, unknown> | null; others: Record<string, unknown>[] }>(() => {
     const r = regions(lake, buffers, parts);
-    const img = ee.Image(`${S2_COLLECTION}/${scene.sceneId}`);
-    const masks = maskImage(img, r.searchRegion, rules);
+    const img = ee.Image(`${collection}/${scene.sceneId}`);
+    const masks = maskImage(img, r.searchRegion, rules, source);
     const valid = masks.select('anyMasked').not();
     const pending = masks.select('sclSnowPending');
     const swir = img.select('B11').divide(10000).rename('swir');

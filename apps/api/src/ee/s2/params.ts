@@ -123,6 +123,28 @@ export interface MethodRules {
 }
 export const DEFAULT_RULES: Readonly<MethodRules> = Object.freeze({ nirSnowIce: true, sclOverride: true, degradedSwir: true });
 
+/**
+ * EXPERIMENTAL data-source options, for read-only comparisons only (not exposed by the
+ * API, not part of method 1.1.0's stored results). Default = the method's own source.
+ *   L2A + SCL      COPERNICUS/S2_SR_HARMONIZED, SCL cloud/shadow/snow labels
+ *   L2A + CS_PLUS  same, clouds/shadows from Cloud Score+ cs_cdf; SCL not used
+ *   L1C + CS_PLUS  COPERNICUS/S2_HARMONIZED (TOA), Cloud Score+; NIR/SWIR limits NOT recalibrated
+ */
+export interface SourceOptions {
+  collection: 'L2A' | 'L1C';
+  cloudMask: 'SCL' | 'CS_PLUS';
+}
+export const DEFAULT_SOURCE: Readonly<SourceOptions> = Object.freeze({ collection: 'L2A', cloudMask: 'SCL' });
+export const L1C_COLLECTION = 'COPERNICUS/S2_HARMONIZED';
+export const CS_PLUS_COLLECTION = 'GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED';
+/** Catalog example band and threshold; assumed to match the GLO paper's 0.6 (band not confirmed). */
+export const CS_PLUS = Object.freeze({ band: 'cs_cdf', clearMin: 0.6 });
+
+export function collectionFor(source: SourceOptions): string {
+  if (source.collection === 'L1C' && source.cloudMask === 'SCL') throw new Error('Level-1C has no SCL layer; use CS_PLUS');
+  return source.collection === 'L1C' ? L1C_COLLECTION : S2_COLLECTION;
+}
+
 /** Radius of a circle with the given area. */
 export function equivalentRadiusM(areaM2: number): number {
   return Math.sqrt(Math.max(0, areaM2) / Math.PI);

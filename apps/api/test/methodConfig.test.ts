@@ -55,3 +55,16 @@ describe('growth eligibility', () => {
     expect(isGrowthEligible({ status: 'partial', areaM2: 5, quality: undefined })).toBe(true);
   });
 });
+
+describe('experimental source options', () => {
+  test('default source is the method’s own: Level-2A with SCL', async () => {
+    const { DEFAULT_SOURCE, collectionFor } = await import('../src/ee/s2/params.js');
+    expect(DEFAULT_SOURCE).toEqual({ collection: 'L2A', cloudMask: 'SCL' });
+    expect(collectionFor(DEFAULT_SOURCE)).toBe('COPERNICUS/S2_SR_HARMONIZED');
+    expect(collectionFor({ collection: 'L1C', cloudMask: 'CS_PLUS' })).toBe('COPERNICUS/S2_HARMONIZED');
+  });
+  test('Level-1C with SCL is refused (L1C has no SCL layer)', async () => {
+    const { collectionFor } = await import('../src/ee/s2/params.js');
+    expect(() => collectionFor({ collection: 'L1C', cloudMask: 'SCL' })).toThrow(/no SCL/);
+  });
+});
