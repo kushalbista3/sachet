@@ -1,7 +1,7 @@
 {
   "method": {
     "name": "s2-mndwi-otsu",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "supersedes": "s2-ndwi-otsu@1.0.0"
   },
   "status": "provisional",
@@ -62,5 +62,9 @@
       "status": "provisional",
       "basis": "Chosen in Phase 2 without real-scene calibration. Above this fraction of cloud, cloud shadow, terrain shadow or no data over the main outline part + 30 m, the scene is a gap. Bright-NIR snow/ice does not count here (see lakeIce*)."
     }
+  },
+  "changes": {
+    "1.1.1": "Bug fixes, no threshold changes: (1) cloud, cloud shadow, terrain shadow and no-data are checked before the lake-ice test, and interior ice is measured over clear pixels only, so a cloudy lake can never be recorded as frozen; (2) the touches-masked-pixels flag is read correctly from Earth Engine (1/0), so water bordering cloud or ice is 'partial', not 'ok'. The flag bug existed since 1.0.0.",
+    "1.1.0": "MNDWI primary; NIR snow/ice; SCL overrides; degraded flag; main-lake parts; thresholds in this file."
   }
 }

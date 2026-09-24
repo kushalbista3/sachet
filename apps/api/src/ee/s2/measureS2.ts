@@ -11,7 +11,8 @@ import ee from '@google/earthengine';
 import type { LakeGeometry, Measurement } from '@sachet/shared';
 import { decide, sceneGate, thresholdGate } from './decide.js';
 import { splitReferenceParts, type ReferenceParts } from './parts.js';
-import { SCL_MASK_CLASSES, sanitizeFraction, toOpticalMaskedFractions, type ZoneMaskStats } from './masking.js';
+import { eeFlag, parseDelineation } from './parse.js';
+import { SCL_MASK_CLASSES, clearInteriorIceFraction, sanitizeFraction, toOpticalMaskedFractions, type ZoneMaskStats } from './masking.js';
 import { fromEeFixedHistogram, otsu, type OtsuResult } from './otsu.js';
 import {
   CS_PLUS,
@@ -54,7 +55,7 @@ export interface S2Candidate {
   /** Over the MAIN outline part + 30 m. */
   referenceZone: ZoneMaskStats;
   lakeZone: ZoneMaskStats;
-  /** Fraction of the lake interior (main part shrunk inward) bright in NIR. */
+  /** Fraction of the CLEAR lake interior (main part shrunk inward) bright in NIR. */
   interiorBrightNir: number;
 }
 
@@ -210,7 +211,11 @@ export async function findS2Scenes(
         cloudyPixelPercentage: img.get('CLOUDY_PIXEL_PERCENTAGE'),
         referenceZone: reduce(r.referenceZone),
         lakeZone: reduce(r.lakeZone),
-        interiorBrightNir: ee.Dictionary(reduce(r.interior)).get('brightNir'),
+        // Ice evidence only from clear interior pixels (1.1.1 fix): cloud is bright in NIR too.
+        interiorClear: ee.Dictionary(
+          masks.select('obscuring').not().rename('clear').addBands(masks.select('brightNir').and(masks.select('obscuring').not()).rename('brightClear'))
+            .reduceRegion({ reducer: ee.Reducer.mean(), geometry: r.interior, crs: proj.crs(), scale: PARAMS.resolutionM, maxPixels: 1e10 }),
+        ),
       });
     });
     const toWgs84 = (g: any) => g.transform('EPSG:4326', PARAMS.geometryMaxErrorM);
@@ -228,7 +233,7 @@ export async function findS2Scenes(
   const candidates: S2Candidate[] = raw.features.map(({ properties: p }) => ({
     sceneId: String(p['sceneId']),
     acquiredAt: new Date(Number(p['timeStart'])).toISOString(),
-    covers: p['covers'] === true,
+    covers: eeFlag(p['covers']),
     crs: String(p['crs']),
     productId: str(p['productId']),
     mgrsTile: str(p['mgrsTile']),
@@ -238,7 +243,10 @@ export async function findS2Scenes(
     sceneCloudyPixelPercentage: num(p['cloudyPixelPercentage']),
     referenceZone: zoneStats(p['referenceZone']),
     lakeZone: zoneStats(p['lakeZone']),
-    interiorBrightNir: sanitizeFraction(p['interiorBrightNir']),
+    interiorBrightNir: clearInteriorIceFraction(
+      (p['interiorClear'] as Record<string, unknown> | undefined)?.['brightClear'],
+      (p['interiorClear'] as Record<string, unknown> | undefined)?.['clear'],
+    ),
   }));
   const ranked = rankCandidates(candidates);
   return {
@@ -250,18 +258,6 @@ export async function findS2Scenes(
   };
 }
 
-interface Delineation {
-  pixelCount: number;
-  /** Water pixels that carried the SCL snow/ice label (overrides). */
-  overridePixels: number;
-  /** Median B11 surface reflectance over the water. */
-  swirMedian: number | null;
-  perimeterM: number;
-  touchesBufferEdge: boolean;
-  touchesMask: boolean;
-  polygonCount: number;
-  geometry: LakeGeometry | null;
-}
 
 /** Steps B+C: histogram → Otsu (in Node) → delineation, then decide status. */
 export async function measureS2Scene(
@@ -314,6 +310,7 @@ export async function measureS2Scene(
     },
     lakeIceTest: {
       interiorBrightNirFraction: scene.interiorBrightNir,
+      over: 'clear (not obscured) interior pixels',
       minInteriorFraction: PARAMS.lakeIceMinInteriorFraction,
       insetM: PARAMS.lakeIceInteriorInsetM,
       applied: rules.nirSnowIce,
@@ -526,30 +523,5 @@ function summarizeOtsu(r: OtsuResult) {
     pixelCount: r.totalCount,
     separable: r.separable,
     ...(r.failure ? { failure: r.failure } : {}),
-  };
-}
-
-function parseDelineation(raw: Record<string, unknown>): Delineation {
-  const g = raw['geometry'] as { type?: string; coordinates?: unknown; geometries?: unknown[] } | null;
-  let geometry: LakeGeometry | null = null;
-  if (g && (g.type === 'Polygon' || g.type === 'MultiPolygon')) {
-    geometry = { type: g.type, coordinates: g.coordinates } as LakeGeometry;
-  } else if (g && g.type === 'GeometryCollection') {
-    // Keep only polygonal parts, as a MultiPolygon.
-    const polys = (g.geometries ?? []).flatMap((x) => {
-      const p = x as { type: string; coordinates: unknown };
-      return p.type === 'Polygon' ? [p.coordinates] : p.type === 'MultiPolygon' ? (p.coordinates as unknown[]) : [];
-    });
-    if (polys.length) geometry = { type: 'MultiPolygon', coordinates: polys } as LakeGeometry;
-  }
-  return {
-    pixelCount: Number(raw['pixelCount'] ?? 0),
-    overridePixels: Number(raw['overridePixels'] ?? 0),
-    swirMedian: typeof raw['swirMedian'] === 'number' ? raw['swirMedian'] : null,
-    perimeterM: Number(raw['perimeterM'] ?? 0),
-    touchesBufferEdge: raw['touchesBufferEdge'] === true,
-    touchesMask: raw['touchesMask'] === true,
-    polygonCount: Number(raw['polygonCount'] ?? 0),
-    geometry,
   };
 }

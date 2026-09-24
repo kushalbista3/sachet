@@ -34,7 +34,7 @@ export interface Decision {
 export interface SceneGateInput {
   covered: boolean;
   referenceZone: ZoneMaskStats;
-  /** Fraction of the lake interior (main part shrunk inward) bright in NIR; null when the NIR rule is off. */
+  /** Fraction of the CLEAR lake interior (main part shrunk inward) bright in NIR; null when the NIR rule is off. */
   interiorLakeIce: number | null;
   /** True only when the SCL snow label masks on its own (override rule off, 1.0.0 behaviour). */
   snowLabelObscures: boolean;
@@ -42,17 +42,18 @@ export interface SceneGateInput {
 
 /**
  * Gate 1: is the scene usable over the lake? Null = continue.
- *   coverage → lake ice (MOST of the interior bright in NIR) → obscuration
- *   (cloud / cloud shadow / terrain shadow / no data over the main part + 30 m).
+ *   coverage → obscuration (cloud / cloud shadow / terrain shadow / no data over the
+ *   main part + 30 m) → lake ice (MOST of the clear interior bright in NIR).
  */
 export function sceneGate(g: SceneGateInput, p: MethodParams = PARAMS): Decision | null {
   if (!g.covered) return { status: 'failed', reason: 'not_covered', hasArea: false, stoppedAt: 'coverage' };
-  if (g.interiorLakeIce !== null && g.interiorLakeIce >= p.lakeIceMinInteriorFraction) {
-    return { status: 'obscured', reason: 'lake_ice', hasArea: false, stoppedAt: 'obscuration' };
-  }
+  // Obscuration first (1.1.1 fix): cloud is bright in NIR, so a cloudy lake must never reach the ice test.
   if (g.referenceZone.obscuring > p.obscuringMaxFraction) {
     const z = g.snowLabelObscures ? g.referenceZone : { ...g.referenceZone, snowIce: 0 };
     return { status: 'obscured', reason: dominantMaskReason(z, 'snow_ice'), hasArea: false, stoppedAt: 'obscuration' };
+  }
+  if (g.interiorLakeIce !== null && g.interiorLakeIce >= p.lakeIceMinInteriorFraction) {
+    return { status: 'obscured', reason: 'lake_ice', hasArea: false, stoppedAt: 'obscuration' };
   }
   return null;
 }

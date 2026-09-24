@@ -92,3 +92,14 @@ export function sanitizeFraction(v: unknown): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return 1;
   return Math.min(1, Math.max(0, v));
 }
+
+/**
+ * Fraction of the clear (not obscured) lake interior that is bright in NIR, from the
+ * interior means of `brightNir AND NOT obscuring` and of `NOT obscuring`. Cloud pixels
+ * are never counted as ice. With no clear interior at all there is no ice evidence: 0.
+ */
+export function clearInteriorIceFraction(brightClearMean: unknown, clearMean: unknown): number {
+  const b = typeof brightClearMean === 'number' && Number.isFinite(brightClearMean) ? brightClearMean : 0;
+  const c = typeof clearMean === 'number' && Number.isFinite(clearMean) ? clearMean : 0;
+  return c > 0 ? Math.min(1, Math.max(0, b / c)) : 0;
+}

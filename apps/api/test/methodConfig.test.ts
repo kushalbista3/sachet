@@ -7,7 +7,7 @@ const raw = JSON.parse(readFileSync(new URL('../config/s2-method.json', import.m
 describe('method config (config/s2-method.json)', () => {
   test('is for the method version the code implements', () => {
     expect(METHOD_CONFIG.method).toMatchObject({ name: METHOD_NAME, version: METHOD_VERSION });
-    expect(METHOD_VERSION).toBe('1.1.0');
+    expect(METHOD_VERSION).toBe('1.1.1');
   });
 
   test('every threshold is marked provisional and states its basis', () => {
@@ -29,7 +29,7 @@ describe('method config (config/s2-method.json)', () => {
   });
 
   test('a config for another method version is refused (thresholds cannot change silently)', () => {
-    expect(() => parseMethodConfig({ ...raw, method: { ...raw.method, version: '1.0.0' } })).toThrow(/bump both together/);
+    expect(() => parseMethodConfig({ ...raw, method: { ...raw.method, version: '1.1.0' } })).toThrow(/bump both together/);
   });
 
   test('a threshold not marked provisional is refused', () => {

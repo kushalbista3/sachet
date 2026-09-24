@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 export const METHOD_NAME = 's2-mndwi-otsu';
-export const METHOD_VERSION = '1.1.0';
+export const METHOD_VERSION = '1.1.1';
 
 export const S2_COLLECTION = 'COPERNICUS/S2_SR_HARMONIZED';
 export const DEM_COLLECTION = 'COPERNICUS/DEM/GLO30';
@@ -16,6 +16,7 @@ export const DEM_COLLECTION = 'COPERNICUS/DEM/GLO30';
 const Threshold = z.object({ value: z.number().finite(), status: z.literal('provisional'), basis: z.string().min(1) });
 const ConfigSchema = z.object({
   method: z.object({ name: z.string(), version: z.string(), supersedes: z.string().optional() }),
+  changes: z.record(z.string(), z.string()).optional(),
   status: z.literal('provisional'),
   note: z.string(),
   thresholds: z.object({
