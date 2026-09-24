@@ -21,7 +21,9 @@ apps/web          Angular (standalone components)
 2. `cp apps/api/.env.example apps/api/.env` and fill in `MONGODB_URI`, `EE_PROJECT_ID`, `EE_SERVICE_ACCOUNT_KEY_PATH`.
    The service-account key stays outside the repo.
 3. `npm run build -w @sachet/shared`
-4. `npm run dev:api` (port 3000) and `npm run dev:web` (port 4200, which proxies `/api`)
+4. `npm run dev:api` (port 3000) and `npm run dev:web` (port 4200, which proxies `/api`).
+   If port 3000 is taken, run the API with `PORT=3099 npm run dev:api` and the web app with
+   `API_PORT=3099 npm run dev:web` (not `PORT`, which Angular uses for its own port).
 
 `GET /api/health` reports MongoDB, Earth Engine reachability and per-dataset access.
 `npm test` runs the unit tests (Otsu, masking and status rules, buffers and uncertainty, model validation).
