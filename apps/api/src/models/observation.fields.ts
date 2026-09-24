@@ -1,0 +1,118 @@
+/**
+ * Fields and rules shared by every observation of water: a stored Measurement and a
+ * Candidate observation (which becomes a Measurement on promotion). One definition,
+ * so both are held to the same provenance rules.
+ */
+import { Schema } from 'mongoose';
+import { MEASUREMENT_REASONS, MEASUREMENT_STATUSES, WATER_INDICES } from '@sachet/shared';
+
+// Null = not applicable to this sensor; never coerced to 0.
+const fraction = { type: Number, default: null, min: 0, max: 1 };
+
+export const polygonalGeometrySchema = () =>
+  new Schema(
+    {
+      type: { type: String, enum: ['Polygon', 'MultiPolygon'], required: true },
+      // Shape is checked by MongoDB's 2dsphere index where indexed, and by turf where used.
+      coordinates: { type: Schema.Types.Mixed, required: true },
+    },
+    { _id: false },
+  );
+
+export const observationFields = () => ({
+  acquiredAt: { type: Date, required: true },
+  sceneId: { type: String, required: true },
+  areaM2: { type: Number, default: null, min: 0 },
+  uncertainty: {
+    type: new Schema(
+      {
+        pixelCount: { type: Number, required: true, min: 0 },
+        resolutionM: { type: Number, required: true, min: 0 },
+        areaUncertaintyM2: { type: Number, required: true, min: 0 },
+        nearResolutionLimit: { type: Boolean, required: true },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
+  threshold: {
+    type: new Schema(
+      {
+        index: { type: String, enum: WATER_INDICES, required: true },
+        value: { type: Number, required: true },
+        method: { type: String, enum: ['otsu'], required: true },
+        bufferM: { type: Number, required: true, min: 0 },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
+  method: {
+    type: new Schema(
+      {
+        name: { type: String, required: true },
+        version: { type: String, required: true },
+        params: { type: Schema.Types.Mixed, required: true },
+      },
+      { _id: false },
+    ),
+    required: true,
+  },
+  maskedFractions: {
+    type: new Schema(
+      {
+        cloud: fraction,
+        cloudShadow: fraction,
+        snowIce: fraction,
+        terrainShadow: fraction,
+        layover: fraction,
+        radarShadow: fraction,
+        noData: fraction,
+      },
+      { _id: false },
+    ),
+    required: true,
+  },
+  cloudFraction: { type: Number, default: null, min: 0, max: 1 },
+  status: { type: String, enum: MEASUREMENT_STATUSES, required: true },
+  reason: { type: String, enum: [...MEASUREMENT_REASONS, null], default: null },
+  flags: {
+    type: new Schema(
+      {
+        touchesBufferEdge: { type: Boolean, required: true },
+        touchesMask: { type: Boolean, required: true },
+        indexDisagreement: { type: Boolean, required: true },
+      },
+      { _id: false },
+    ),
+    required: true,
+  },
+  waterGeometry: { type: polygonalGeometrySchema(), default: null },
+});
+
+interface ObservationLike {
+  status?: string | null;
+  areaM2?: number | null;
+  uncertainty?: unknown;
+  threshold?: unknown;
+  waterGeometry?: unknown;
+  reason?: string | null;
+}
+
+/**
+ * An area value must carry its uncertainty, threshold and polygon; a record without
+ * an area must say why and must not carry an area or polygon. Returns [path, message] pairs.
+ */
+export function observationRuleViolations(o: ObservationLike): [string, string][] {
+  const out: [string, string][] = [];
+  const hasArea = o.status === 'ok' || o.status === 'partial';
+  if (hasArea && (o.areaM2 == null || o.uncertainty == null || o.threshold == null || o.waterGeometry == null)) {
+    out.push(['areaM2', `status "${o.status}" requires areaM2, uncertainty, threshold and waterGeometry`]);
+  }
+  if (hasArea && o.reason != null) out.push(['reason', `status "${o.status}" must not carry a reason`]);
+  if (!hasArea && (o.areaM2 != null || o.waterGeometry != null)) {
+    out.push(['areaM2', `status "${o.status}" must not carry an area value or polygon`]);
+  }
+  if (!hasArea && o.reason == null) out.push(['reason', `status "${o.status}" requires a reason`]);
+  return out;
+}

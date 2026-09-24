@@ -1,4 +1,4 @@
-import type { MeasurementReason, MeasurementStatus } from '@sachet/shared';
+import type { Lake, LakeOrigin, MeasurementReason, MeasurementStatus } from '@sachet/shared';
 
 export const STATUS_LABEL: Record<MeasurementStatus, string> = {
   ok: 'Clear observation',
@@ -16,7 +16,7 @@ export const REASON_LABEL: Record<MeasurementReason, string> = {
   no_data: 'no data / defective pixels',
   not_covered: 'scene does not cover the whole search region',
   threshold_not_separable: 'water and land not separable in the index histogram',
-  no_water_detected: 'no water detected connected to the seed outline (needs review)',
+  no_water_detected: 'no water detected connected to the reference outline (needs review)',
   below_resolution: 'too few water pixels to resolve',
 };
 
@@ -26,4 +26,24 @@ export function km2(m2: number | null | undefined, digits = 4): string {
 
 export function pct(f: number | null | undefined): string {
   return f == null ? 'n/a' : `${(f * 100).toFixed(1)}%`;
+}
+
+export const ORIGIN_LABEL: Record<LakeOrigin, string> = {
+  INVENTORY: 'Inventory',
+  DISCOVERED: 'Discovered (reviewed)',
+  DERIVED: 'Derived (merge/split)',
+};
+
+/** Where the lake's reference outline came from, in words. */
+export function referenceSourceLabel(l: Lake): string {
+  const s = l.referenceGeometrySource;
+  const date = s.date.slice(0, 10);
+  switch (s.kind) {
+    case 'inventory':
+      return `${l.inventory?.source ?? 'inventory'} (${date})`;
+    case 'candidate':
+      return `detected outline of candidate ${s.ref} (${date})`;
+    case 'measurement':
+      return `measured water polygon ${s.ref} (${date})`;
+  }
 }

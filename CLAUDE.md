@@ -6,6 +6,12 @@ built on Google Earth Engine. It tracks lake area over time and flags abnormal
 growth so a dangerous lake stops being unnoticed.
 The name means "alert, aware, vigilant" in Nepali. The system's job is awareness:
 making sure no dangerous lake goes unnoticed. It is never a forecast.
+The lake inventory is a SEED, not the universe. It exists to validate the
+measurement engine. Sachet must also scan high-altitude Nepal and its transboundary
+upstream catchments for water bodies nobody has mapped, and send credible ones to
+human review. A confirmed discovery joins the same registry and is monitored by the
+same pipeline as an inventory lake. Nothing in the architecture may assume the
+inventory contains every lake that can ever exist.
 
 ## What it is NOT — never claim otherwise anywhere in code, UI, or docs
 - It does NOT predict when a lake will burst. Outburst triggers act over hours;

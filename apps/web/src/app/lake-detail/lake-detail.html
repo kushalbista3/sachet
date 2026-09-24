@@ -8,10 +8,26 @@
   <section class="card">
     <h2>{{ l.name ?? 'Unnamed lake' }} <span class="muted">· {{ l.lakeId }}</span></h2>
     <p class="muted">
-      Seed outline from {{ l.source }} ({{ l.sourceDate | date: 'yyyy-MM-dd' : 'UTC' }})
+      {{ ORIGIN_LABEL[l.origin] }} · reference outline: {{ referenceSourceLabel(l) }}
       @if (l.basin) { · basin {{ l.basin }} }
-      @if (l.elevationM != null) { · {{ l.elevationM }} m (inventory) }
+      @if (l.elevationM != null) { · {{ l.elevationM }} m{{ l.origin === 'INVENTORY' ? ' (inventory)' : '' }} }
     </p>
+    @if (l.discovery; as d) {
+      <p class="muted">
+        Confirmed by {{ d.reviewer }} on {{ d.reviewedAt | date: 'yyyy-MM-dd' : 'UTC' }} ({{ d.reason }}).
+        First detected {{ d.firstDetectedAt | date: 'yyyy-MM-dd' : 'UTC' }}; observations before confirmation are included below.
+      </p>
+    }
+    @if (l.lineage.mergedFrom.length) { <p class="muted">Formed by merging: {{ l.lineage.mergedFrom.join(', ') }}</p> }
+    @if (l.lineage.splitFrom) { <p class="muted">Split from: <a [routerLink]="['/lakes', l.lineage.splitFrom]">{{ l.lineage.splitFrom }}</a></p> }
+    @if (l.status === 'RETIRED') {
+      <p class="warn">
+        Retired {{ l.retiredAt | date: 'yyyy-MM-dd' : 'UTC' }}:
+        @if (l.lineage.mergedInto) { merged into <a [routerLink]="['/lakes', l.lineage.mergedInto]">{{ l.lineage.mergedInto }}</a> }
+        @for (c of l.lineage.splitInto; track c) { split into <a [routerLink]="['/lakes', c]">{{ c }}</a> }
+        . Its history below is kept; newer water is monitored under the successor lake(s).
+      </p>
+    }
 
     <form class="measure" (submit)="$event.preventDefault(); measure()">
       <label>Sentinel-2 acquisition date (UTC)
@@ -26,7 +42,7 @@
     <section class="card map-card">
       <app-lake-map [lake]="l" [measurement]="selected()" [imagery]="imagery()" />
       @if (imageryError()) { <p class="bad">Imagery unavailable: {{ imageryError() }}</p> }
-      @if (!selected()) { <p class="muted">No measurement selected: showing the seed outline only.</p> }
+      @if (!selected()) { <p class="muted">No measurement selected: showing the reference outline only.</p> }
     </section>
 
     <section class="card">
@@ -44,6 +60,7 @@
                   @if (m.areaM2 != null) {
                     {{ km2(m.areaM2) }} ± {{ km2(m.uncertainty?.areaUncertaintyM2) }} km²
                     @if (m.status === 'partial') { <span class="warn">(possibly truncated)</span> }
+                @if (m.carriedFrom) { <span class="muted">(candidate observation)</span> }
                   } @else {
                     <span class="muted">{{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}</span>
                   }
@@ -81,10 +98,13 @@
           <dt>Scene</dt><dd><code>{{ m.sceneId }}</code></dd>
           <dt>Acquired</dt><dd>{{ m.acquiredAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC</dd>
           <dt>Method</dt><dd>{{ m.method.name }} v{{ m.method.version }}</dd>
+          @if (m.carriedFrom; as cf) {
+            <dt>Origin</dt><dd>Observed while candidate {{ cf.candidateId }} was under review; carried over on confirmation.</dd>
+          }
           <dt>Threshold</dt>
           <dd>
             @if (m.threshold) {
-              {{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }} (Otsu over seed + {{ m.threshold.bufferM | number: '1.0-0' }} m;
+              {{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }} (Otsu over reference outline + {{ m.threshold.bufferM | number: '1.0-0' }} m;
               separability {{ params()['otsu']?.NDWI?.separability | number: '1.2-2' }})
             } @else { <span class="muted">not reached</span> }
           </dd>

@@ -3,7 +3,7 @@ import { DatePipe, DecimalPipe, JsonPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { Lake, Measurement, MeasurementSummary, SceneImagery } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
-import { REASON_LABEL, STATUS_LABEL, km2, pct } from '../core/format';
+import { ORIGIN_LABEL, REASON_LABEL, STATUS_LABEL, km2, pct, referenceSourceLabel } from '../core/format';
 import { LakeMap } from './lake-map';
 
 type FullMeasurement = Measurement & { _id: string };
@@ -31,6 +31,8 @@ export class LakeDetail {
 
   protected readonly STATUS_LABEL = STATUS_LABEL;
   protected readonly REASON_LABEL = REASON_LABEL;
+  protected readonly ORIGIN_LABEL = ORIGIN_LABEL;
+  protected readonly referenceSourceLabel = referenceSourceLabel;
   protected readonly km2 = km2;
   protected readonly pct = pct;
   protected readonly today = new Date().toISOString().slice(0, 10);

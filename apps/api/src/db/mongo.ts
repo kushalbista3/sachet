@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { ensureLakeCollection } from '../models/lake.model.js';
+import { CandidateModel } from '../models/candidate.model.js';
+import { LineageEventModel } from '../models/lineageEvent.model.js';
 import { ensureMeasurementCollection } from '../models/measurement.model.js';
 
 let lastError: string | undefined;
@@ -29,12 +31,21 @@ export async function connectMongo(): Promise<void> {
   }
   try {
     await mongoose.connect(env.MONGODB_URI, { dbName: env.MONGODB_DB, serverSelectionTimeoutMS: 10_000 });
-    await ensureLakeCollection();
-    await ensureMeasurementCollection();
+    await ensureCollections();
     lastError = undefined;
   } catch (err) {
     lastError = err instanceof Error ? err.message : String(err);
     throw err;
+  }
+}
+
+/** Creates every collection with its validator and indexes (idempotent). */
+export async function ensureCollections(): Promise<void> {
+  await ensureLakeCollection();
+  await ensureMeasurementCollection();
+  for (const model of [CandidateModel, LineageEventModel]) {
+    await model.createCollection();
+    await model.syncIndexes();
   }
 }
 

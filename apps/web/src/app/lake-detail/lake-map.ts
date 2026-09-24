@@ -4,7 +4,7 @@ import type { Lake, Measurement, SceneImagery } from '@sachet/shared';
 
 /**
  * Map for sanity-checking one measurement: the scene's own imagery (no third-party
- * basemap) with the seed outline, analysis regions and the delineated water polygon.
+ * basemap) with the reference outline, analysis regions and the delineated water polygon.
  */
 @Component({
   selector: 'app-lake-map',
@@ -62,8 +62,8 @@ export class LakeMap implements OnDestroy {
     if (regions?.['lakeZone']) {
       overlays['Lake zone (histogram)'] = L.geoJSON(regions['lakeZone'], { style: { color: '#ffd24d', weight: 1, dashArray: '2 4', fill: false } });
     }
-    const seed = L.geoJSON(this.lake().seedGeometry as GeoJSON.Geometry, { style: { color: '#ff7f0e', weight: 2, fill: false } });
-    overlays['Seed outline (inventory)'] = seed;
+    const reference = L.geoJSON(this.lake().referenceGeometry as GeoJSON.Geometry, { style: { color: '#ff7f0e', weight: 2, fill: false } });
+    overlays['Reference outline'] = reference;
     const water = this.measurement()?.waterGeometry;
     if (water) {
       overlays['Water polygon (measured)'] = L.geoJSON(water as GeoJSON.Geometry, { style: { color: '#00e5ff', weight: 2, fillOpacity: 0.15 } });
@@ -83,7 +83,7 @@ export class LakeMap implements OnDestroy {
     for (const l of [...Object.values(base), ...Object.values(overlays)]) if (!this.layers.includes(l)) this.layers.push(l);
     this.control = L.control.layers(base, overlays, { collapsed: false }).addTo(map);
 
-    const fit = (overlays['Search region'] as L.GeoJSON | undefined) ?? seed;
+    const fit = (overlays['Search region'] as L.GeoJSON | undefined) ?? reference;
     map.fitBounds(fit.getBounds(), { padding: [10, 10] });
   }
 }

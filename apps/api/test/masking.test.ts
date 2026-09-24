@@ -12,7 +12,7 @@ import { PARAMS } from '../src/ee/s2/params.js';
 
 const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, terrainShadow: 0, noData: 0, anyMasked: 0 };
 const separable: OtsuResult = { threshold: 0.05, separability: 0.85, lowerFraction: 0.7, upperFraction: 0.3, totalCount: 5000, separable: true };
-const clearScene: DecisionInput = { covered: true, seedZone: clear, otsu: separable, waterPixelCount: 2000, touchesBufferEdge: false, touchesMask: false };
+const clearScene: DecisionInput = { covered: true, referenceZone: clear, otsu: separable, waterPixelCount: 2000, touchesBufferEdge: false, touchesMask: false };
 
 describe('SCL mask classes', () => {
   test.each([
@@ -74,28 +74,28 @@ describe('decide', () => {
   });
 
   test('masked fraction above the limit is obscured with the dominant reason and no area', () => {
-    const seedZone = { ...clear, cloud: 0.35, cloudShadow: 0.05, anyMasked: 0.4 };
-    expect(decide({ ...clearScene, seedZone })).toMatchObject({ status: 'obscured', reason: 'cloud', hasArea: false });
+    const referenceZone = { ...clear, cloud: 0.35, cloudShadow: 0.05, anyMasked: 0.4 };
+    expect(decide({ ...clearScene, referenceZone })).toMatchObject({ status: 'obscured', reason: 'cloud', hasArea: false });
   });
 
   test('masked fraction exactly at the limit is still a clear observation', () => {
-    const seedZone = { ...clear, cloud: PARAMS.maxSeedZoneMaskedFraction, anyMasked: PARAMS.maxSeedZoneMaskedFraction };
-    expect(decide({ ...clearScene, seedZone }).status).toBe('ok');
+    const referenceZone = { ...clear, cloud: PARAMS.maxReferenceZoneMaskedFraction, anyMasked: PARAMS.maxReferenceZoneMaskedFraction };
+    expect(decide({ ...clearScene, referenceZone }).status).toBe('ok');
   });
 
   test('frozen / snow-covered lake is obscured by snow_ice', () => {
-    const seedZone = { ...clear, snowIce: 0.9, anyMasked: 0.9 };
-    expect(decide({ ...clearScene, seedZone })).toMatchObject({ status: 'obscured', reason: 'snow_ice' });
+    const referenceZone = { ...clear, snowIce: 0.9, anyMasked: 0.9 };
+    expect(decide({ ...clearScene, referenceZone })).toMatchObject({ status: 'obscured', reason: 'snow_ice' });
   });
 
   test('terrain shadow over the lake is obscured by terrain_shadow', () => {
-    const seedZone = { ...clear, terrainShadow: 0.5, anyMasked: 0.5 };
-    expect(decide({ ...clearScene, seedZone })).toMatchObject({ status: 'obscured', reason: 'terrain_shadow' });
+    const referenceZone = { ...clear, terrainShadow: 0.5, anyMasked: 0.5 };
+    expect(decide({ ...clearScene, referenceZone })).toMatchObject({ status: 'obscured', reason: 'terrain_shadow' });
   });
 
   test('obscuration is decided before the threshold is needed', () => {
-    const seedZone = { ...clear, cloud: 1, anyMasked: 1 };
-    expect(decide({ covered: true, seedZone }).status).toBe('obscured');
+    const referenceZone = { ...clear, cloud: 1, anyMasked: 1 };
+    expect(decide({ covered: true, referenceZone }).status).toBe('obscured');
   });
 
   test('non-separable histogram fails without an area', () => {
@@ -103,7 +103,7 @@ describe('decide', () => {
     expect(decide({ ...clearScene, otsu })).toMatchObject({ status: 'failed', reason: 'threshold_not_separable', hasArea: false });
   });
 
-  test('no water connected to the seed fails as no_water_detected, never an area of zero', () => {
+  test('no water connected to the reference geometry fails as no_water_detected, never an area of zero', () => {
     expect(decide({ ...clearScene, waterPixelCount: 0 })).toMatchObject({ status: 'failed', reason: 'no_water_detected', hasArea: false });
   });
 

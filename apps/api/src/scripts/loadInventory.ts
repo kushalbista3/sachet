@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 import { connectMongo, disconnectMongo, isMongoConfigured } from '../db/mongo.js';
 import { assertFeatureCollection, mapFeatures, parseMapping, type MappedLake } from '../inventory/inventory.js';
 import { LakeModel } from '../models/lake.model.js';
+import { registryGeometryFields } from '../services/registry.service.js';
 
 const BATCH_SIZE = 500;
 const MAX_REJECTIONS_SHOWN = 50;
@@ -51,7 +52,32 @@ async function upsert(lakes: MappedLake[], meta: { source: string; sourceDate: D
     const ops = batch.map((lake) => ({
       updateOne: {
         filter: { lakeId: lake.lakeId },
-        update: { $set: { ...lake, source: meta.source, sourceDate: meta.sourceDate, loadedAt, loadRunId: meta.loadRunId } },
+        update: {
+          $set: {
+            name: lake.name,
+            basin: lake.basin,
+            country: lake.country,
+            elevationM: lake.elevationM,
+            ...registryGeometryFields(lake.referenceGeometry),
+            referenceGeometrySource: { kind: 'inventory' as const, ref: lake.sourceFeatureId, date: meta.sourceDate },
+            inventory: {
+              source: meta.source,
+              sourceFeatureId: lake.sourceFeatureId,
+              sourceDate: meta.sourceDate,
+              loadedAt,
+              loadRunId: meta.loadRunId,
+            },
+          },
+          // Registry state is never reset by a reload: a retired (merged/split) lake stays retired.
+          $setOnInsert: {
+            origin: 'INVENTORY' as const,
+            status: 'ACTIVE' as const,
+            discovery: null,
+            lineage: { mergedFrom: [], splitFrom: null, mergedInto: null, splitInto: [], eventIds: [] },
+            retiredAt: null,
+            retiredByEventId: null,
+          },
+        },
         upsert: true,
       },
     }));

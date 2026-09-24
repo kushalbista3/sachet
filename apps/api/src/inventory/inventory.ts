@@ -2,8 +2,7 @@
  * Validation and mapping of a supplied glacial lake inventory (GeoJSON FeatureCollection, WGS84).
  * Nothing here invents attributes: unmapped or empty fields become null.
  */
-import centroid from '@turf/centroid';
-import type { LakeGeometry, PointGeometry } from '@sachet/shared';
+import { DERIVED_ID_PREFIX, DISCOVERED_ID_PREFIX, type LakeGeometry } from '@sachet/shared';
 
 /** Maps Lake fields to property names in the inventory file. Only lakeId is required. */
 export interface InventoryMapping {
@@ -21,9 +20,11 @@ export interface MappedLake {
   basin: string | null;
   country: string | null;
   elevationM: number | null;
-  seedGeometry: LakeGeometry;
-  centroid: PointGeometry;
+  referenceGeometry: LakeGeometry;
 }
+
+/** Prefixes reserved for IDs Sachet generates (discovered / derived lakes). */
+export const RESERVED_ID_PREFIXES = [DISCOVERED_ID_PREFIX, DERIVED_ID_PREFIX] as const;
 
 export interface Rejection {
   index: number;
@@ -148,8 +149,12 @@ export function mapFeatures(features: unknown[], mapping: InventoryMapping): { l
       rejected.push({ index, lakeId, reason: geomError });
       return;
     }
-    const seedGeometry = f['geometry'] as unknown as LakeGeometry;
-    const c = centroid(seedGeometry as Parameters<typeof centroid>[0]).geometry.coordinates as [number, number];
+    const reserved = RESERVED_ID_PREFIXES.find((p) => lakeId.startsWith(p));
+    if (reserved) {
+      rejected.push({ index, lakeId, reason: `ID uses the prefix "${reserved}" reserved for lakes Sachet generates` });
+      return;
+    }
+    const referenceGeometry = f['geometry'] as unknown as LakeGeometry;
     candidates.push({
       index,
       lake: {
@@ -159,8 +164,7 @@ export function mapFeatures(features: unknown[], mapping: InventoryMapping): { l
         basin: optionalString(props, mapping.basin),
         country: optionalString(props, mapping.country),
         elevationM: optionalNumber(props, mapping.elevationM),
-        seedGeometry: { type: seedGeometry.type, coordinates: seedGeometry.coordinates } as LakeGeometry,
-        centroid: { type: 'Point', coordinates: [c[0], c[1]] },
+        referenceGeometry: { type: referenceGeometry.type, coordinates: referenceGeometry.coordinates } as LakeGeometry,
       },
     });
   });

@@ -13,6 +13,10 @@ const EnvSchema = z.object({
   MONGODB_DB: z.string().trim().min(1).default('sachet'),
   EE_PROJECT_ID: optionalString,
   EE_SERVICE_ACCOUNT_KEY_PATH: optionalString,
+  /** Dismissal suppression: relative area change above which a dismissed water body resurfaces. */
+  DISMISSAL_AREA_CHANGE: z.coerce.number().positive().default(0.5),
+  /** Dismissal suppression: overlap (IoU) below which a dismissed water body resurfaces. */
+  DISMISSAL_MIN_IOU: z.coerce.number().min(0).max(1).default(0.5),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

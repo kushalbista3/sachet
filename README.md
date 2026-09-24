@@ -40,6 +40,27 @@ Each call produces one record per scene:
 A scene already measured with the same method version is never recomputed.
 In the web app, open a lake at `/lakes/:lakeId` to measure a date and compare the water polygon with the scene imagery.
 
+## The lake registry
+The inventory is a seed, not the universe. The registry holds lakes of three origins, and all of them are measured the same way:
+- `INVENTORY`: loaded from a supplied inventory.
+- `DISCOVERED`: a detected candidate that a reviewer confirmed. Its observations from before confirmation carry over, so its time series starts at first detection.
+- `DERIVED`: created by a reviewed merge or split, with `mergedFrom` / `splitFrom` links. The parents are retired, and their history is kept under their own IDs.
+
+"New water" means water that no ACTIVE registry lake monitors (`findRegistryLakesAt` in `apps/api/src/services/registry.service.ts`). It is never judged against the inventory file.
+
+Candidates wait in a review queue:
+```
+GET  /api/candidates?status=PENDING|CONFIRMED|DISMISSED
+POST /api/candidates/:id/confirm   {"reviewer", "reason"}
+POST /api/candidates/:id/dismiss   {"reviewer", "reason"}
+POST /api/lineage/merge            {"parentLakeIds", "geometrySource": {"measurementId"}, "effectiveDate", "reviewer", "reason"}
+POST /api/lineage/split            {"parentLakeId", "childGeometrySources": [...], "effectiveDate", "reviewer", "reason"}
+GET  /api/lakes/:lakeId/lineage
+```
+A dismissed location stays suppressed unless the water body changes: its area changes by more than `DISMISSAL_AREA_CHANGE`, or its overlap drops below `DISMISSAL_MIN_IOU`. Suppressed re-detections are logged on the dismissed candidate.
+
+**Reviewer is a free-text field. There is no authentication yet.**
+
 ## Loading a lake inventory
 The `lakes` collection stays empty until a real inventory is loaded:
 ```

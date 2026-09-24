@@ -9,9 +9,9 @@ import type { LakeGeometry } from '@sachet/shared';
 import type { CollectionAccess } from '@sachet/shared';
 import { env } from '../config/env.js';
 import { CATALOG } from './catalog.js';
-import { findS2Scenes, measureS2Scene, type MeasurementInput, type S2Lake, type S2SceneSearch } from './s2/measureS2.js';
+import { findS2Scenes, measureS2Scene, type MeasurementInput, type S2Target, type S2SceneSearch } from './s2/measureS2.js';
 import { SCL_MASK_CLASSES } from './s2/masking.js';
-import { METHOD_VERSION as S2_METHOD_VERSION, S2_COLLECTION } from './s2/params.js';
+import { METHOD_NAME as S2_METHOD_NAME, METHOD_VERSION as S2_METHOD_VERSION, S2_COLLECTION } from './s2/params.js';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const INIT_RETRY_INTERVAL_MS = 60_000;
@@ -180,27 +180,27 @@ async function getMapTiles(build: () => unknown, visParams: Record<string, unkno
 // ---- Sentinel-2 lake area measurement --------------------------------------------------
 
 export type { MeasurementInput, S2SceneSearch };
-export { S2_METHOD_VERSION };
+export { S2_METHOD_NAME, S2_METHOD_VERSION };
 
 /** Throws if Earth Engine is not configured or cannot be initialized. */
 export async function ensureEarthEngine(): Promise<void> {
   await ensureInitialized();
 }
 
-export interface S2LakeInput {
+export interface S2TargetInput {
   lakeId: string;
-  seedGeometry: LakeGeometry;
-  seedAreaM2: number;
+  referenceGeometry: LakeGeometry;
+  referenceAreaM2: number;
 }
 
 /** Step A: S2 granules for one UTC date over the lake, ranked; chosen is null if none acquired. */
-export async function findS2ScenesForLake(lake: S2LakeInput, date: string): Promise<S2SceneSearch> {
-  return findS2Scenes(evaluate, lake as S2Lake, date);
+export async function findS2ScenesForLake(lake: S2TargetInput, date: string): Promise<S2SceneSearch> {
+  return findS2Scenes(evaluate, lake as S2Target, date);
 }
 
 /** Steps B+C for the chosen granule; always returns a record (area or explicit no-observation). */
-export async function measureS2(lake: S2LakeInput, search: S2SceneSearch): Promise<MeasurementInput> {
-  return measureS2Scene(evaluate, lake as S2Lake, search);
+export async function measureS2(lake: S2TargetInput, search: S2SceneSearch): Promise<MeasurementInput> {
+  return measureS2Scene(evaluate, lake as S2Target, search);
 }
 
 /** Display parameters for scene tiles; recorded here so the viewer's imagery is reproducible. */

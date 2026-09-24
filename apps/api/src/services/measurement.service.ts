@@ -3,14 +3,14 @@
  * "already measured?" check → measurement (EE) → validated insert.
  * Never recomputes a scene already measured with the same method version.
  */
-import area from '@turf/area';
 import mongoose from 'mongoose';
 import type { LakeGeometry } from '@sachet/shared';
 import { isMongoConnected } from '../db/mongo.js';
-import { ensureEarthEngine, findS2ScenesForLake, measureS2, S2_METHOD_VERSION } from '../ee/earthEngine.service.js';
+import { ensureEarthEngine, findS2ScenesForLake, measureS2, S2_METHOD_NAME, S2_METHOD_VERSION } from '../ee/earthEngine.service.js';
 import { HttpError } from '../http/errors.js';
 import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
+import { areaM2 } from '../registry/geometry.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -37,6 +37,14 @@ export async function measureLakeS2(lakeId: string, date: string): Promise<Measu
   requireMongo();
   const lake = await LakeModel.findOne({ lakeId }).lean();
   if (!lake) throw new HttpError(404, 'lake_not_found', `No lake with lakeId "${lakeId}"`);
+  // Any origin is measured the same way; only a retired lake's post-retirement dates are refused,
+  // because that water now belongs to the lake(s) it was merged or split into.
+  if (lake.status === 'RETIRED' && lake.retiredAt && Date.parse(`${date}T00:00:00Z`) >= new Date(lake.retiredAt).getTime()) {
+    throw new HttpError(409, 'lake_retired', `Lake ${lakeId} was retired on ${new Date(lake.retiredAt).toISOString().slice(0, 10)}; measure its successor lake(s)`, {
+      mergedInto: lake.lineage?.mergedInto ?? null,
+      splitInto: lake.lineage?.splitInto ?? [],
+    });
+  }
 
   try {
     await ensureEarthEngine();
@@ -44,8 +52,8 @@ export async function measureLakeS2(lakeId: string, date: string): Promise<Measu
     throw new HttpError(503, 'earth_engine_unavailable', err instanceof Error ? err.message : String(err));
   }
 
-  const seedGeometry = lake.seedGeometry as unknown as LakeGeometry;
-  const input = { lakeId, seedGeometry, seedAreaM2: area({ type: 'Feature', properties: {}, geometry: seedGeometry }) };
+  const referenceGeometry = lake.referenceGeometry as unknown as LakeGeometry;
+  const input = { lakeId, referenceGeometry, referenceAreaM2: areaM2(referenceGeometry) };
 
   const search = await findS2ScenesForLake(input, date).catch(eeFailure);
   if (!search.chosen) {
@@ -56,6 +64,7 @@ export async function measureLakeS2(lakeId: string, date: string): Promise<Measu
   const existing = await MeasurementModel.findOne({
     'meta.lakeId': lakeId,
     sceneId: search.chosen.sceneId,
+    'method.name': S2_METHOD_NAME,
     'method.version': S2_METHOD_VERSION,
   }).lean();
   if (existing) return { created: false, measurement: existing as Record<string, unknown> };

@@ -10,12 +10,12 @@ export const DEM_COLLECTION = 'COPERNICUS/DEM/GLO30';
 
 export const PARAMS = {
   resolutionM: 10,
-  /** Seed zone: seed geometry + this margin. Obscuration is judged here. */
-  seedZoneMarginM: 30,
-  /** Lake zone (histogram region): seed + max(min, factor × equivalent radius). */
+  /** Reference zone: reference geometry + this margin. Obscuration is judged here. */
+  referenceZoneMarginM: 30,
+  /** Lake zone (histogram region): reference + max(min, factor × equivalent radius). */
   lakeZoneMinBufferM: 150,
   lakeZoneRadiusFactor: 1,
-  /** Search region (delineation): seed + max(min, factor × equivalent radius). */
+  /** Search region (delineation): reference + max(min, factor × equivalent radius). */
   searchMinBufferM: 1000,
   searchRadiusFactor: 2,
   /** Buffer geometry max error, metres. */
@@ -27,8 +27,8 @@ export const PARAMS = {
    * means roughly 4σ apart.
    */
   otsu: { minSeparability: 0.8, minClassFraction: 0.02 },
-  /** Seed-zone union masked fraction above which the scene is "no clear observation". */
-  maxSeedZoneMaskedFraction: 0.1,
+  /** Reference-zone union masked fraction above which the scene is "no clear observation". */
+  maxReferenceZoneMaskedFraction: 0.1,
   /** Pixels below which the lake is not resolved at all. */
   belowResolutionPixels: 9,
   /** Pixels below which the lake is labelled near the resolution limit. */
@@ -49,19 +49,19 @@ export function equivalentRadiusM(areaM2: number): number {
 }
 
 export interface RegionBuffers {
-  seedAreaM2: number;
+  referenceAreaM2: number;
   equivalentRadiusM: number;
-  seedZoneBufferM: number;
+  referenceZoneBufferM: number;
   lakeZoneBufferM: number;
   searchBufferM: number;
 }
 
-export function regionBuffers(seedAreaM2: number, p: MethodParams = PARAMS): RegionBuffers {
-  const r = equivalentRadiusM(seedAreaM2);
+export function regionBuffers(referenceAreaM2: number, p: MethodParams = PARAMS): RegionBuffers {
+  const r = equivalentRadiusM(referenceAreaM2);
   return {
-    seedAreaM2,
+    referenceAreaM2,
     equivalentRadiusM: r,
-    seedZoneBufferM: p.seedZoneMarginM,
+    referenceZoneBufferM: p.referenceZoneMarginM,
     lakeZoneBufferM: Math.max(p.lakeZoneMinBufferM, p.lakeZoneRadiusFactor * r),
     searchBufferM: Math.max(p.searchMinBufferM, p.searchRadiusFactor * r),
   };

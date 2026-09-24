@@ -5,7 +5,7 @@ describe('region buffers', () => {
     const b = regionBuffers(10_000); // r ≈ 56 m
     expect(b.lakeZoneBufferM).toBe(PARAMS.lakeZoneMinBufferM);
     expect(b.searchBufferM).toBe(PARAMS.searchMinBufferM);
-    expect(b.seedZoneBufferM).toBe(PARAMS.seedZoneMarginM);
+    expect(b.referenceZoneBufferM).toBe(PARAMS.referenceZoneMarginM);
   });
 
   test('large lakes scale buffers with equivalent radius', () => {

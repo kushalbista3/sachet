@@ -10,10 +10,10 @@ import { PARAMS, type MethodParams } from './params.js';
 export interface DecisionInput {
   /** Scene footprint contains the whole search region. */
   covered: boolean;
-  seedZone: ZoneMaskStats;
+  referenceZone: ZoneMaskStats;
   /** Otsu on the primary index; absent if not reached. */
   otsu?: OtsuResult;
-  /** Water pixels connected to the seed; absent if not reached. */
+  /** Water pixels connected to the reference geometry; absent if not reached. */
   waterPixelCount?: number;
   touchesBufferEdge?: boolean;
   touchesMask?: boolean;
@@ -29,10 +29,10 @@ export interface Decision {
 }
 
 /** Gate 1: is the scene usable at all over the lake? Null = continue. */
-export function sceneGate(covered: boolean, seedZone: ZoneMaskStats, p: MethodParams = PARAMS): Decision | null {
+export function sceneGate(covered: boolean, referenceZone: ZoneMaskStats, p: MethodParams = PARAMS): Decision | null {
   if (!covered) return { status: 'failed', reason: 'not_covered', hasArea: false, stoppedAt: 'coverage' };
-  if (seedZone.anyMasked > p.maxSeedZoneMaskedFraction) {
-    return { status: 'obscured', reason: dominantMaskReason(seedZone), hasArea: false, stoppedAt: 'obscuration' };
+  if (referenceZone.anyMasked > p.maxReferenceZoneMaskedFraction) {
+    return { status: 'obscured', reason: dominantMaskReason(referenceZone), hasArea: false, stoppedAt: 'obscuration' };
   }
   return null;
 }
@@ -44,7 +44,7 @@ export function thresholdGate(otsu: OtsuResult): Decision | null {
 }
 
 export function decide(input: DecisionInput, p: MethodParams = PARAMS): Decision {
-  const scene = sceneGate(input.covered, input.seedZone, p);
+  const scene = sceneGate(input.covered, input.referenceZone, p);
   if (scene) return scene;
 
   if (!input.otsu) throw new Error('decide: otsu result required once the scene is clear');

@@ -96,4 +96,6 @@ export interface Measurement {
   flags: MeasurementFlags;
   /** Delineated water polygon (WGS84); null when no area was measured. */
   waterGeometry: LakeGeometry | null;
+  /** Set when this record was a candidate observation carried over at promotion. */
+  carriedFrom: { candidateId: string; promotedAt: string } | null;
 }

@@ -1,7 +1,7 @@
 import type { Lake } from './lake.js';
 import type { Measurement } from './measurement.js';
 
-export type LakeSummary = Pick<Lake, 'lakeId' | 'name' | 'basin' | 'country' | 'elevationM' | 'centroid' | 'source' | 'sourceDate'>;
+export type LakeSummary = Pick<Lake, 'lakeId' | 'origin' | 'status' | 'name' | 'basin' | 'country' | 'elevationM' | 'centroid'>;
 
 export interface LakeListResponse {
   total: number;

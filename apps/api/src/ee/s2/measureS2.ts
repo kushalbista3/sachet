@@ -22,10 +22,10 @@ import {
 /** Runs an EE computation (provided by the service module's promise wrapper). */
 export type Evaluator = <T>(build: () => unknown, timeoutMs?: number) => Promise<T>;
 
-export interface S2Lake {
+export interface S2Target {
   lakeId: string;
-  seedGeometry: LakeGeometry;
-  seedAreaM2: number;
+  referenceGeometry: LakeGeometry;
+  referenceAreaM2: number;
 }
 
 export interface S2Candidate {
@@ -39,7 +39,7 @@ export interface S2Candidate {
   sunAzimuthDeg: number;
   sunZenithDeg: number;
   sceneCloudyPixelPercentage: number | null;
-  seedZone: ZoneMaskStats;
+  referenceZone: ZoneMaskStats;
   lakeZone: ZoneMaskStats;
 }
 
@@ -49,7 +49,7 @@ export interface S2SceneSearch {
   candidates: S2Candidate[];
   /** The chosen granule, or null when there was no acquisition. */
   chosen: S2Candidate | null;
-  regions: { seedZone: unknown; lakeZone: unknown; searchRegion: unknown };
+  regions: { referenceZone: unknown; lakeZone: unknown; searchRegion: unknown };
 }
 
 export type MeasurementInput = Omit<Measurement, '_id'>;
@@ -57,14 +57,14 @@ export type MeasurementInput = Omit<Measurement, '_id'>;
 const LONG_TIMEOUT_MS = 180_000;
 const MASK_BANDS = ['cloud', 'cloudShadow', 'snowIce', 'terrainShadow', 'noData', 'anyMasked'] as const;
 
-function regions(lake: S2Lake, b: RegionBuffers) {
+function regions(lake: S2Target, b: RegionBuffers) {
   const e = PARAMS.geometryMaxErrorM;
-  const seed = ee.Geometry(lake.seedGeometry);
+  const reference = ee.Geometry(lake.referenceGeometry);
   return {
-    seed,
-    seedZone: seed.buffer(b.seedZoneBufferM, e),
-    lakeZone: seed.buffer(b.lakeZoneBufferM, e),
-    searchRegion: seed.buffer(b.searchBufferM, e),
+    reference,
+    referenceZone: reference.buffer(b.referenceZoneBufferM, e),
+    lakeZone: reference.buffer(b.lakeZoneBufferM, e),
+    searchRegion: reference.buffer(b.searchBufferM, e),
   };
 }
 
@@ -115,24 +115,24 @@ function zoneStats(raw: unknown): ZoneMaskStats {
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? null : String(v));
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Covering granules first, then least masked over the seed zone, then sceneId (deterministic). */
+/** Covering granules first, then least masked over the reference zone, then sceneId (deterministic). */
 export function rankCandidates(c: S2Candidate[]): S2Candidate[] {
   return [...c].sort(
     (a, b) =>
       Number(b.covers) - Number(a.covers) ||
-      a.seedZone.anyMasked - b.seedZone.anyMasked ||
+      a.referenceZone.anyMasked - b.referenceZone.anyMasked ||
       a.sceneId.localeCompare(b.sceneId),
   );
 }
 
 /** Step A: find the S2 granules for the UTC date and their masked fractions. */
-export async function findS2Scenes(evaluate: Evaluator, lake: S2Lake, date: string): Promise<S2SceneSearch> {
-  const buffers = regionBuffers(lake.seedAreaM2);
+export async function findS2Scenes(evaluate: Evaluator, lake: S2Target, date: string): Promise<S2SceneSearch> {
+  const buffers = regionBuffers(lake.referenceAreaM2);
   const start = `${date}T00:00:00Z`;
 
   const raw = await evaluate<{ features: { properties: Record<string, unknown> }[]; regions: Record<string, unknown> }>(() => {
     const r = regions(lake, buffers);
-    const col = ee.ImageCollection(S2_COLLECTION).filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.seedZone);
+    const col = ee.ImageCollection(S2_COLLECTION).filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.referenceZone);
     const features = col.map((img: any) => {
       const proj = img.select('B3').projection();
       const masks = maskImage(img, r.searchRegion);
@@ -149,14 +149,14 @@ export async function findS2Scenes(evaluate: Evaluator, lake: S2Lake, date: stri
         sunAzimuthDeg: img.get('MEAN_SOLAR_AZIMUTH_ANGLE'),
         sunZenithDeg: img.get('MEAN_SOLAR_ZENITH_ANGLE'),
         cloudyPixelPercentage: img.get('CLOUDY_PIXEL_PERCENTAGE'),
-        seedZone: reduce(r.seedZone),
+        referenceZone: reduce(r.referenceZone),
         lakeZone: reduce(r.lakeZone),
       });
     });
     const toWgs84 = (g: any) => g.transform('EPSG:4326', PARAMS.geometryMaxErrorM);
     return ee.Dictionary({
       features: ee.FeatureCollection(features).toList(50).map((f: any) => ee.Dictionary({ properties: ee.Feature(f).toDictionary() })),
-      regions: { seedZone: toWgs84(r.seedZone), lakeZone: toWgs84(r.lakeZone), searchRegion: toWgs84(r.searchRegion) },
+      regions: { referenceZone: toWgs84(r.referenceZone), lakeZone: toWgs84(r.lakeZone), searchRegion: toWgs84(r.searchRegion) },
     });
   }, LONG_TIMEOUT_MS);
 
@@ -171,7 +171,7 @@ export async function findS2Scenes(evaluate: Evaluator, lake: S2Lake, date: stri
     sunAzimuthDeg: Number(p['sunAzimuthDeg']),
     sunZenithDeg: Number(p['sunZenithDeg']),
     sceneCloudyPixelPercentage: num(p['cloudyPixelPercentage']),
-    seedZone: zoneStats(p['seedZone']),
+    referenceZone: zoneStats(p['referenceZone']),
     lakeZone: zoneStats(p['lakeZone']),
   }));
   const ranked = rankCandidates(candidates);
@@ -193,7 +193,7 @@ interface Delineation {
 }
 
 /** Steps B+C: histogram → Otsu (in Node) → delineation, then decide status. */
-export async function measureS2Scene(evaluate: Evaluator, lake: S2Lake, search: S2SceneSearch): Promise<MeasurementInput> {
+export async function measureS2Scene(evaluate: Evaluator, lake: S2Target, search: S2SceneSearch): Promise<MeasurementInput> {
   const scene = search.chosen;
   if (!scene) throw new Error('measureS2Scene: no scene chosen');
   const { buffers } = search;
@@ -214,9 +214,9 @@ export async function measureS2Scene(evaluate: Evaluator, lake: S2Lake, search: 
       sunZenithDeg: scene.sunZenithDeg,
       sceneCloudyPixelPercentage: scene.sceneCloudyPixelPercentage,
     },
-    candidates: search.candidates.map((c) => ({ sceneId: c.sceneId, covers: c.covers, seedZoneAnyMasked: c.seedZone.anyMasked })),
-    maskedFractionsZone: 'seedZone',
-    seedZoneAnyMasked: scene.seedZone.anyMasked,
+    candidates: search.candidates.map((c) => ({ sceneId: c.sceneId, covers: c.covers, referenceZoneAnyMasked: c.referenceZone.anyMasked })),
+    maskedFractionsZone: 'referenceZone',
+    referenceZoneAnyMasked: scene.referenceZone.anyMasked,
     lakeZoneMaskedFractions: scene.lakeZone,
   };
   const record = (
@@ -229,15 +229,16 @@ export async function measureS2Scene(evaluate: Evaluator, lake: S2Lake, search: 
     areaM2: null,
     uncertainty: null,
     threshold: null,
-    maskedFractions: toOpticalMaskedFractions(scene.seedZone),
+    maskedFractions: toOpticalMaskedFractions(scene.referenceZone),
     cloudFraction: scene.lakeZone.cloud,
     flags: { touchesBufferEdge: false, touchesMask: false, indexDisagreement: false },
     waterGeometry: null,
+    carriedFrom: null,
     ...partial,
     method: { name: METHOD_NAME, version: METHOD_VERSION, params: { ...baseParams, ...stepParams } },
   });
 
-  const gate = sceneGate(scene.covers, scene.seedZone, PARAMS);
+  const gate = sceneGate(scene.covers, scene.referenceZone, PARAMS);
   if (gate) return record({ status: gate.status, reason: gate.reason }, { stoppedAt: gate.stoppedAt });
 
   // Step B: fixed-bin histograms of NDWI and MNDWI over unmasked lake-zone pixels.
@@ -283,7 +284,7 @@ export async function measureS2Scene(evaluate: Evaluator, lake: S2Lake, search: 
         eightConnected: true,
         maxPixels: 1e10,
       });
-      const connected = vectors.filterBounds(r.seed);
+      const connected = vectors.filterBounds(r.reference);
       const n = connected.size();
       return ee.Algorithms.If(
         n.gt(0),
@@ -328,7 +329,7 @@ export async function measureS2Scene(evaluate: Evaluator, lake: S2Lake, search: 
   const d = decide(
     {
       covered: true,
-      seedZone: scene.seedZone,
+      referenceZone: scene.referenceZone,
       otsu: ndwiOtsu,
       waterPixelCount: ndwi.pixelCount,
       touchesBufferEdge: ndwi.touchesBufferEdge,
