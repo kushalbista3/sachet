@@ -1,7 +1,7 @@
 {
   "method": {
     "name": "s2-mndwi-otsu",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "supersedes": "s2-ndwi-otsu@1.0.0"
   },
   "status": "provisional",
@@ -20,7 +20,7 @@
     "snowIceNirMin": {
       "value": 0.25,
       "status": "provisional",
-      "basis": "Imja Tsho only. Surface reflectance B8 (NIR) at or above this is snow or ice, never water. Degraded summer water reached p95 0.23 (16/21 Jul 2023); snow-covered frozen lake p5 0.27 (17 Jan 2024); open water p95 0.14 (3 Nov 2023). Bright-NIR pixels are masked everywhere; they declare the lake frozen only through lakeIceMinInteriorFraction."
+      "basis": "A pixel is snow/ice only if B8 (NIR) >= this AND the snow index NDSI = (B3-B11)/(B3+B11) >= snowIceNdsiMin (1.2.0). NIR alone also catches vegetation and bright dry moraine. NIR values from Imja Tsho only: degraded summer water p95 0.23 (Jul 2023), snow-covered frozen lake p5 0.27 (17 Jan 2024), open water p95 0.14 (3 Nov 2023)."
     },
     "degradedSwirMedianMin": {
       "value": 0.03,
@@ -61,9 +61,45 @@
       "value": 0.1,
       "status": "provisional",
       "basis": "Chosen in Phase 2 without real-scene calibration. Above this fraction of cloud, cloud shadow, terrain shadow or no data over the main outline part + 30 m, the scene is a gap. Bright-NIR snow/ice does not count here (see lakeIce*)."
+    },
+    "shorelineMaskedMaxShare": {
+      "value": 0.1,
+      "status": "provisional",
+      "basis": "Maintainer decisions (2026-09-24), starting value. A measurement is partial when masks that can hide water cover more than this share of the lake's shoreline (a 15 m ring just outside the water): cloud, cloud shadow, terrain shadow, no data, and confirmed snow/ice INSIDE the lake's reference outline. Snow/ice or bright ground on land around the lake does not count (recorded, not counted)."
+    },
+    "partialIceMinInteriorFraction": {
+      "value": 0.05,
+      "status": "provisional",
+      "basis": "Maintainer decision (2026-09-24), starting value. Above this share of the clear lake interior bright in NIR (and below lakeIceMinInteriorFraction), the area is not open-water extent: partial, reason partial_ice_cover, excluded from growth flags."
+    },
+    "reliableMinAreaM2": {
+      "value": 28000,
+      "status": "provisional",
+      "basis": "0.028 km\u00b2, the size above which the GLO dataset (Rawlins et al. 2025) found Sentinel-2 reliable, as reported by the maintainer. Smaller lakes are labelled near the resolution limit and excluded from growth flags by default; the SWIR degraded check is not applied to them."
+    },
+    "swirInteriorInsetM": {
+      "value": 20,
+      "status": "provisional",
+      "basis": "The SWIR degraded check uses water pixels at least one B11 pixel (20 m) inside the water outline, so shoreline mixing does not raise SWIR. A lake with no such pixels is near the resolution limit."
+    },
+    "snowIceNdsiMin": {
+      "value": 0.4,
+      "status": "provisional",
+      "basis": "Maintainer decision (2026-09-24). Snow index threshold for snow/ice (with snowIceNirMin): stops vegetation (NDSI < 0) and dry moraine (NDSI near 0) being called snow. Not calibrated."
+    },
+    "swirMinInteriorPixels": {
+      "value": 25,
+      "status": "provisional",
+      "basis": "Maintainer decision (2026-09-24). The SWIR degraded check needs at least this many 20 m interior water pixels (0.01 km\u00b2); with fewer it is 'not assessed', never 'degraded'. Not calibrated."
+    },
+    "searchRetryFactor": {
+      "value": 2,
+      "status": "provisional",
+      "basis": "Maintainer decision (2026-09-24). When the water reaches the search-region edge, delineation is retried once with the search buffer multiplied by this factor (if the scene still covers it); the retry is recorded."
     }
   },
   "changes": {
+    "1.2.0": "Snow/ice = bright NIR AND snow index >= snowIceNdsiMin; partial only when masks that can hide water (cloud, cloud shadow, terrain shadow, no data, snow/ice inside the reference outline) cover more than shorelineMaskedMaxShare of the shoreline, share and breakdown stored; partial areas are lower bounds (areaBound) and stay eligible for growth; partial ice cover (interior ice above partialIceMinInteriorFraction) is partial with reason partial_ice_cover and excluded from growth; SWIR degraded check on interior water pixels found by pixel erosion (the vector negative buffer could invert to a whole-Earth polygon), 'not assessed' below swirMinInteriorPixels; lakes under reliableMinAreaM2 or without interior pixels are near the resolution limit; one retry with a larger search buffer when water reaches the search edge.",
     "1.1.1": "Bug fixes, no threshold changes: (1) cloud, cloud shadow, terrain shadow and no-data are checked before the lake-ice test, and interior ice is measured over clear pixels only, so a cloudy lake can never be recorded as frozen; (2) the touches-masked-pixels flag is read correctly from Earth Engine (1/0), so water bordering cloud or ice is 'partial', not 'ok'. The flag bug existed since 1.0.0.",
     "1.1.0": "MNDWI primary; NIR snow/ice; SCL overrides; degraded flag; main-lake parts; thresholds in this file."
   }

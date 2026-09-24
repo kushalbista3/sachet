@@ -7,7 +7,7 @@ const raw = JSON.parse(readFileSync(new URL('../config/s2-method.json', import.m
 describe('method config (config/s2-method.json)', () => {
   test('is for the method version the code implements', () => {
     expect(METHOD_CONFIG.method).toMatchObject({ name: METHOD_NAME, version: METHOD_VERSION });
-    expect(METHOD_VERSION).toBe('1.1.1');
+    expect(METHOD_VERSION).toBe('1.2.0');
   });
 
   test('every threshold is marked provisional and states its basis', () => {
@@ -29,7 +29,7 @@ describe('method config (config/s2-method.json)', () => {
   });
 
   test('a config for another method version is refused (thresholds cannot change silently)', () => {
-    expect(() => parseMethodConfig({ ...raw, method: { ...raw.method, version: '1.1.0' } })).toThrow(/bump both together/);
+    expect(() => parseMethodConfig({ ...raw, method: { ...raw.method, version: '1.1.1' } })).toThrow(/bump both together/);
   });
 
   test('a threshold not marked provisional is refused', () => {
@@ -40,7 +40,7 @@ describe('method config (config/s2-method.json)', () => {
 });
 
 describe('growth eligibility', () => {
-  const measured = { status: 'ok' as const, areaM2: 1_000_000, quality: { degraded: false, swirMedian: 0.006, swirThreshold: 0.03 } };
+  const measured = { status: 'ok' as const, reason: null, uncertainty: null, areaM2: 1_000_000, quality: { degraded: false, swirMedian: 0.006, swirThreshold: 0.03 } };
   test('a clear measured area is eligible', () => expect(isGrowthEligible(measured)).toBe(true));
   test('degraded observations are excluded by default', () => {
     const degraded = { ...measured, quality: { ...measured.quality, degraded: true, swirMedian: 0.08 } };
@@ -48,11 +48,11 @@ describe('growth eligibility', () => {
     expect(isGrowthEligible(degraded, { includeDegraded: true })).toBe(true);
   });
   test('records without an area are never eligible', () => {
-    expect(isGrowthEligible({ status: 'obscured', areaM2: null, quality: null })).toBe(false);
-    expect(isGrowthEligible({ status: 'failed', areaM2: null, quality: null })).toBe(false);
+    expect(isGrowthEligible({ status: 'obscured', areaM2: null, quality: null, reason: 'cloud', uncertainty: null })).toBe(false);
+    expect(isGrowthEligible({ status: 'failed', areaM2: null, quality: null, reason: 'no_water_detected', uncertainty: null })).toBe(false);
   });
   test('1.0.0 records (no quality field) are eligible when measured', () => {
-    expect(isGrowthEligible({ status: 'partial', areaM2: 5, quality: undefined })).toBe(true);
+    expect(isGrowthEligible({ status: 'partial', areaM2: 5, quality: undefined, reason: null, uncertainty: null })).toBe(true);
   });
 });
 

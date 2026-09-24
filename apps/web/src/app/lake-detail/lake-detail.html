@@ -59,7 +59,7 @@
                 <td>
                   @if (m.areaM2 != null) {
                     {{ km2(m.areaM2) }} ± {{ km2(m.uncertainty?.areaUncertaintyM2) }} km²
-                    @if (m.status === 'partial') { <span class="warn">(possibly truncated)</span> }
+                    @if (m.status === 'partial') { <span class="warn">({{ m.reason === 'partial_ice_cover' ? 'partial ice cover' : 'possibly truncated' }})</span> }
                     @if (m.otherParts?.length) {
             <dt>Other outline parts</dt>
             <dd>
@@ -92,18 +92,34 @@
           <dt>Area</dt>
           <dd>
             @if (m.areaM2 != null) {
-              {{ m.areaM2 | number: '1.0-0' }} m² ± {{ m.uncertainty?.areaUncertaintyM2 | number: '1.0-0' }} m²
+              {{ m.areaBound === 'lower_bound' ? 'at least ' : '' }}{{ m.areaM2 | number: '1.0-0' }} m² ± {{ m.uncertainty?.areaUncertaintyM2 | number: '1.0-0' }} m²
               ({{ m.uncertainty?.pixelCount | number }} px at {{ m.uncertainty?.resolutionM }} m{{ m.uncertainty?.edgeResolutionM ? '; edge uncertainty from ' + m.uncertainty?.edgeResolutionM + ' m pixels' : '' }})
-              @if (m.uncertainty?.nearResolutionLimit) { <br /><span class="warn">Near the sensor's resolution limit</span> }
+              @if (m.uncertainty?.nearResolutionLimit) { <br /><span class="warn">Near the sensor's resolution limit: not used for growth flags by default</span> }
             } @else {
               <span class="muted">No area: nothing is estimated for this date</span>
             }
           </dd>
 
           @if (m.flags.touchesBufferEdge) { <dt></dt><dd class="warn">Water reaches the search-region edge; the true extent may be larger.</dd> }
-          @if (m.flags.touchesMask) { <dt></dt><dd class="warn">Water borders masked pixels; the true extent may be larger.</dd> }
+          @if (m.shoreline; as sh) {
+            <dt>Shoreline masked</dt>
+            <dd [class.warn]="m.flags.touchesMask">
+              {{ pct(sh.maskedShare) }} of the shoreline (partial above {{ pct(sh.threshold) }}, provisional):
+              cloud {{ pct(sh.byType.cloud) }} · cloud shadow {{ pct(sh.byType.cloudShadow) }} · terrain shadow {{ pct(sh.byType.terrainShadow) }} ·
+              no data {{ pct(sh.byType.noData) }} · snow/ice in outline {{ pct(sh.byType.snowIceInOutline) }}
+              <span class="muted">(snow/ice on land {{ pct(sh.byType.snowIceOnLand) }}, not counted)</span>
+            </dd>
+          } @else if (m.flags.touchesMask) { <dt></dt><dd class="warn">Water borders masked pixels; the true extent may be larger.</dd> }
           @if (m.quality?.degraded) {
-            <dt></dt><dd class="warn">Degraded: SWIR over the water is {{ m.quality?.swirMedian | number: '1.3-3' }} (open water is near 0; limit {{ m.quality?.swirThreshold }}). Haze, thin cloud, floating ice or heavy sediment. Kept and shown, but excluded from growth flags by default.</dd>
+            <dt></dt><dd class="warn">Degraded: SWIR over {{ m.quality?.swirBasis === 'interior_water' ? 'interior water' : 'the water' }} is {{ m.quality?.swirMedian | number: '1.3-3' }} (open water is near 0; limit {{ m.quality?.swirThreshold }}). Haze, thin cloud, floating ice or heavy sediment. Kept and shown, but excluded from growth flags by default.</dd>
+          }
+          @if (m.quality?.swirBasis === 'not_evaluated_near_resolution_limit') {
+            <dt></dt><dd class="muted">SWIR quality not assessed: the lake is near the resolution limit.</dd>
+          } @else if (m.quality?.swirBasis === 'not_assessed_too_few_interior_pixels') {
+            <dt></dt><dd class="muted">SWIR quality not assessed: too few interior water pixels ({{ m.quality?.swirPixels }}).</dd>
+          }
+          @if (m.areaBound === 'lower_bound') {
+            <dt></dt><dd class="muted">Partial: part of the shoreline or search edge may hide water, so the true area is at least this value (used as a lower bound).</dd>
           }
           @if (m.flags.indexDisagreement) { <dt></dt><dd class="warn">NDWI and MNDWI areas disagree by more than {{ params()['constants']?.indexDisagreementTolerance * 100 }}%.</dd> }
 

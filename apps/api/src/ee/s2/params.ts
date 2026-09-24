@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 export const METHOD_NAME = 's2-mndwi-otsu';
-export const METHOD_VERSION = '1.1.1';
+export const METHOD_VERSION = '1.2.0';
 
 export const S2_COLLECTION = 'COPERNICUS/S2_SR_HARMONIZED';
 export const DEM_COLLECTION = 'COPERNICUS/DEM/GLO30';
@@ -25,7 +25,14 @@ const ConfigSchema = z.object({
     obscuringMaxFraction: Threshold,
     lakeIceInteriorInsetM: Threshold,
     lakeIceMinInteriorFraction: Threshold,
+    partialIceMinInteriorFraction: Threshold,
+    shorelineMaskedMaxShare: Threshold,
+    reliableMinAreaM2: Threshold,
+    swirInteriorInsetM: Threshold,
     snowIceNirMin: Threshold,
+    snowIceNdsiMin: Threshold,
+    swirMinInteriorPixels: Threshold,
+    searchRetryFactor: Threshold,
     degradedSwirMedianMin: Threshold,
     indexDisagreementTolerance: Threshold,
     belowResolutionPixels: Threshold,
@@ -71,13 +78,26 @@ export interface MethodParams {
   otsu: { minSeparability: number; minClassFraction: number };
   /** Cloud / cloud shadow / terrain shadow / no-data fraction over the reference zone above which the scene is a gap. */
   obscuringMaxFraction: number;
-  /** B8 surface reflectance at or above which a pixel is snow/ice, never water. */
+  /** Snow/ice = B8 >= snowIceNirMin AND NDSI >= snowIceNdsiMin; never water. */
   snowIceNirMin: number;
+  snowIceNdsiMin: number;
+  /** Minimum 20 m interior water pixels for the SWIR degraded check. */
+  swirMinInteriorPixels: number;
+  /** Search buffer multiplier for the single retry when water reaches the search edge. */
+  searchRetryFactor: number;
   /** Lake ice is judged over the main part shrunk inward by this many metres. */
   lakeIceInteriorInsetM: number;
   /** Fraction of the interior that must be bright in NIR for the lake to be called frozen. */
   lakeIceMinInteriorFraction: number;
-  /** Median B11 over delineated water above which the observation is degraded. */
+  /** Interior-ice share above which the area is partial ice cover (below lakeIceMinInteriorFraction). */
+  partialIceMinInteriorFraction: number;
+  /** Masked share of the shoreline above which a measurement is partial. */
+  shorelineMaskedMaxShare: number;
+  /** Lakes smaller than this (m²) are near the resolution limit. */
+  reliableMinAreaM2: number;
+  /** SWIR degraded check uses water pixels at least this far inside the water outline. */
+  swirInteriorInsetM: number;
+  /** Median B11 over interior water above which the observation is degraded. */
   degradedSwirMedianMin: number;
   belowResolutionPixels: number;
   nearLimitPixels: number;
@@ -101,8 +121,15 @@ export const PARAMS: Readonly<MethodParams> = Object.freeze({
   otsu: { minSeparability: t.separabilityFloor.value, minClassFraction: t.minClassFraction.value },
   obscuringMaxFraction: t.obscuringMaxFraction.value,
   snowIceNirMin: t.snowIceNirMin.value,
+  snowIceNdsiMin: t.snowIceNdsiMin.value,
+  swirMinInteriorPixels: t.swirMinInteriorPixels.value,
+  searchRetryFactor: t.searchRetryFactor.value,
   lakeIceInteriorInsetM: t.lakeIceInteriorInsetM.value,
   lakeIceMinInteriorFraction: t.lakeIceMinInteriorFraction.value,
+  partialIceMinInteriorFraction: t.partialIceMinInteriorFraction.value,
+  shorelineMaskedMaxShare: t.shorelineMaskedMaxShare.value,
+  reliableMinAreaM2: t.reliableMinAreaM2.value,
+  swirInteriorInsetM: t.swirInteriorInsetM.value,
   degradedSwirMedianMin: t.degradedSwirMedianMin.value,
   belowResolutionPixels: t.belowResolutionPixels.value,
   nearLimitPixels: t.nearLimitPixels.value,

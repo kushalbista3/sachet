@@ -110,6 +110,37 @@ export const observationFields = () => ({
         degraded: { type: Boolean, required: true },
         swirMedian: { type: Number, default: null },
         swirThreshold: { type: Number, required: true },
+        swirBasis: {
+          type: String,
+          enum: ['interior_water', 'not_evaluated_near_resolution_limit', 'not_assessed_too_few_interior_pixels', null],
+          default: null,
+        },
+        swirPixels: { type: Number, default: null, min: 0 },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
+  areaBound: { type: String, enum: ['exact', 'lower_bound', null], default: null },
+  shoreline: {
+    type: new Schema(
+      {
+        maskedShare: { type: Number, required: true, min: 0, max: 1 },
+        threshold: { type: Number, required: true, min: 0, max: 1 },
+        byType: {
+          type: new Schema(
+            {
+              cloud: { type: Number, required: true, min: 0, max: 1 },
+              cloudShadow: { type: Number, required: true, min: 0, max: 1 },
+              terrainShadow: { type: Number, required: true, min: 0, max: 1 },
+              noData: { type: Number, required: true, min: 0, max: 1 },
+              snowIceInOutline: { type: Number, required: true, min: 0, max: 1 },
+              snowIceOnLand: { type: Number, required: true, min: 0, max: 1 },
+            },
+            { _id: false },
+          ),
+          required: true,
+        },
       },
       { _id: false },
     ),
@@ -160,7 +191,10 @@ export function observationRuleViolations(o: ObservationLike): [string, string][
   if (hasArea && (o.areaM2 == null || o.uncertainty == null || o.threshold == null || o.waterGeometry == null)) {
     out.push(['areaM2', `status "${o.status}" requires areaM2, uncertainty, threshold and waterGeometry`]);
   }
-  if (hasArea && o.reason != null) out.push(['reason', `status "${o.status}" must not carry a reason`]);
+  // An area record carries no reason, except partial ice cover (1.2.0+), which is only valid as partial.
+  if (hasArea && o.reason != null && !(o.status === 'partial' && o.reason === 'partial_ice_cover')) {
+    out.push(['reason', `status "${o.status}" must not carry reason "${o.reason}"`]);
+  }
   if (!hasArea && (o.areaM2 != null || o.waterGeometry != null)) {
     out.push(['areaM2', `status "${o.status}" must not carry an area value or polygon`]);
   }

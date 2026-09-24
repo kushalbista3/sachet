@@ -12,6 +12,7 @@ import type { LakeGeometry, Measurement } from '@sachet/shared';
 import { decide, sceneGate, thresholdGate } from './decide.js';
 import { splitReferenceParts, type ReferenceParts } from './parts.js';
 import { eeFlag, parseDelineation } from './parse.js';
+import { qualityDecision, shorelineTruncated } from './quality.js';
 import { SCL_MASK_CLASSES, clearInteriorIceFraction, sanitizeFraction, toOpticalMaskedFractions, type ZoneMaskStats } from './masking.js';
 import { fromEeFixedHistogram, otsu, type OtsuResult } from './otsu.js';
 import {
@@ -72,26 +73,45 @@ export interface S2SceneSearch {
 export type MeasurementInput = Omit<Measurement, '_id'>;
 
 const LONG_TIMEOUT_MS = 180_000;
-const MASK_BANDS = ['cloud', 'cloudShadow', 'snowIce', 'sclSnowLabel', 'terrainShadow', 'noData', 'anyMasked', 'sclSnowPending', 'brightNir', 'obscuring'] as const;
+const MASK_BANDS = ['cloud', 'cloudShadow', 'snowIce', 'sclSnowLabel', 'terrainShadow', 'noData', 'anyMasked', 'sclSnowPending', 'snowIcePx', 'obscuring'] as const;
 const INDEX_BANDS = { MNDWI: ['B3', 'B11'], NDWI: ['B3', 'B8'] } as const;
 
 /**
  * Regions. Buffers (lake zone, search region) are around the WHOLE outline so growth is
  * caught; the reference zone and the lake-ice interior are around the MAIN part only.
  */
+/**
+ * Negative buffer that can never return a larger region. Earth Engine can turn a shrunk
+ * polygon inside out (its complement: the whole Earth). Root cause of the 1.2.0-draft
+ * Tsho Rolpa 30 Aug 2023 SWIR collapse (a 510,065,621 km² "interior").
+ * Falls back to the original geometry when the shrink is empty or not smaller.
+ */
+function safeShrink(g: any, metres: number) {
+  const e = PARAMS.geometryMaxErrorM;
+  const shrunk = g.buffer(-metres, e);
+  const ok = shrunk.area(e).gt(0).and(shrunk.area(e).lt(g.area(e)));
+  return { geometry: ee.Geometry(ee.Algorithms.If(ok, shrunk, g)), ok };
+}
+
 function regions(lake: S2Target, b: RegionBuffers, parts: ReferenceParts) {
   const e = PARAMS.geometryMaxErrorM;
   const reference = ee.Geometry(lake.referenceGeometry);
   const main = ee.Geometry(parts.main);
-  const shrunk = main.buffer(-PARAMS.lakeIceInteriorInsetM, e);
+  const interior = safeShrink(main, PARAMS.lakeIceInteriorInsetM);
+  const searchRegion = reference.buffer(b.searchBufferM, e);
+  const searchInner = safeShrink(searchRegion, 1.5 * PARAMS.resolutionM);
   return {
     reference,
     main,
     others: parts.others.map((o) => ee.Geometry(o.polygon)),
     referenceZone: main.buffer(b.referenceZoneBufferM, e),
-    interior: ee.Geometry(ee.Algorithms.If(shrunk.area(e).gt(0), shrunk, main)),
+    interior: interior.geometry,
+    interiorShrinkOk: interior.ok,
     lakeZone: reference.buffer(b.lakeZoneBufferM, e),
-    searchRegion: reference.buffer(b.searchBufferM, e),
+    searchRegion,
+    /** Ring just inside the search boundary; water reaching it may be truncated. */
+    edgeRing: searchRegion.difference(searchInner.geometry, e),
+    edgeRingOk: searchInner.ok,
   };
 }
 
@@ -108,7 +128,7 @@ function sclIn(scl: any, classes: readonly number[]) {
  *   sclSnowPending  SCL 11 but dark in NIR: not masked yet, decided by the water threshold
  *   anyMasked       union of the hard masks (pending pixels are NOT included)
  */
-function maskImage(img: any, region: any, rules: MethodRules, source: SourceOptions = DEFAULT_SOURCE) {
+export function maskImage(img: any, region: any, rules: MethodRules, source: SourceOptions = DEFAULT_SOURCE) {
   let noData: any, cloud: any, cloudShadow: any, sclSnowLabel: any;
   if (source.cloudMask === 'SCL') {
     const scl = img.select('SCL');
@@ -125,7 +145,10 @@ function maskImage(img: any, region: any, rules: MethodRules, source: SourceOpti
     cloudShadow = ee.Image(0);
     sclSnowLabel = ee.Image(0);
   }
-  const brightNir = img.select('B8').divide(10000).gte(PARAMS.snowIceNirMin).unmask(0);
+  // Snow/ice (1.2.0): bright in NIR AND high on the snow index. NIR alone also catches
+  // vegetation and bright dry moraine; water is excluded because it is dark in NIR.
+  const ndsi = img.normalizedDifference(['B3', 'B11']);
+  const snowIcePx = img.select('B8').divide(10000).gte(PARAMS.snowIceNirMin).and(ndsi.gte(PARAMS.snowIceNdsiMin)).unmask(0);
 
   const ts = PARAMS.terrainShadow;
   const dem = ee.ImageCollection(DEM_COLLECTION).filterBounds(region.buffer(ts.neighborhoodPixels * ts.demScaleM)).select('DEM');
@@ -141,11 +164,11 @@ function maskImage(img: any, region: any, rules: MethodRules, source: SourceOpti
   const terrainShadow = lit.eq(0).unmask(0);
 
   const zero = ee.Image(0);
-  const snowIce = (rules.nirSnowIce ? brightNir : zero).or(rules.sclOverride ? zero : sclSnowLabel);
+  const snowIce = (rules.nirSnowIce ? snowIcePx : zero).or(rules.sclOverride ? zero : sclSnowLabel);
   const sclSnowPending = rules.sclOverride ? sclSnowLabel.and(snowIce.not()) : zero;
   const anyMasked = noData.or(cloud).or(cloudShadow).or(snowIce).or(terrainShadow);
   const obscuring = noData.or(cloud).or(cloudShadow).or(terrainShadow).or(rules.sclOverride ? zero : sclSnowLabel);
-  return ee.Image.cat([cloud, cloudShadow, snowIce, sclSnowLabel, terrainShadow, noData, anyMasked, sclSnowPending, brightNir, obscuring]).rename([
+  return ee.Image.cat([cloud, cloudShadow, snowIce, sclSnowLabel, terrainShadow, noData, anyMasked, sclSnowPending, snowIcePx, obscuring]).rename([
     ...MASK_BANDS,
   ]);
 }
@@ -212,8 +235,9 @@ export async function findS2Scenes(
         referenceZone: reduce(r.referenceZone),
         lakeZone: reduce(r.lakeZone),
         // Ice evidence only from clear interior pixels (1.1.1 fix): cloud is bright in NIR too.
+        interiorShrinkOk: r.interiorShrinkOk,
         interiorClear: ee.Dictionary(
-          masks.select('obscuring').not().rename('clear').addBands(masks.select('brightNir').and(masks.select('obscuring').not()).rename('brightClear'))
+          masks.select('obscuring').not().rename('clear').addBands(masks.select('snowIcePx').and(masks.select('obscuring').not()).rename('brightClear'))
             .reduceRegion({ reducer: ee.Reducer.mean(), geometry: r.interior, crs: proj.crs(), scale: PARAMS.resolutionM, maxPixels: 1e10 }),
         ),
       });
@@ -337,6 +361,8 @@ export async function measureS2Scene(
     quality: null,
     overrides: null,
     otherParts: [],
+    shoreline: null,
+    areaBound: null,
     ...partial,
     method: { name: METHOD_NAME, version: METHOD_VERSION, params: { ...baseParams, ...stepParams } },
   });
@@ -382,79 +408,132 @@ export async function measureS2Scene(
 
   // Step C: delineate with the primary index and, if separable, the cross-check index.
   const thresholds = { primary: primaryOtsu.threshold!, cross: crossOtsu.separable ? crossOtsu.threshold : null };
-  const out = await evaluate<{ primary: Record<string, unknown>; cross: Record<string, unknown> | null; others: Record<string, unknown>[] }>(() => {
-    const r = regions(lake, buffers, parts);
-    const img = ee.Image(`${collection}/${scene.sceneId}`);
-    const masks = maskImage(img, r.searchRegion, rules, source);
-    const valid = masks.select('anyMasked').not();
-    const pending = masks.select('sclSnowPending');
-    const swir = img.select('B11').divide(10000).rename('swir');
-    const e = PARAMS.geometryMaxErrorM;
-    const res = PARAMS.resolutionM;
-    const edgeRing = r.searchRegion.difference(r.searchRegion.buffer(-1.5 * res, e), e);
+  type StepC = { primary: Record<string, unknown>; cross: Record<string, unknown> | null; others: Record<string, unknown>[]; covers: unknown; edgeRingOk: unknown };
+  const runStepC = (buf: RegionBuffers) =>
+    evaluate<StepC>(() => {
+      const r = regions(lake, buf, parts);
+      const img = ee.Image(`${collection}/${scene.sceneId}`);
+      const masks = maskImage(img, r.searchRegion, rules, source);
+      const valid = masks.select('anyMasked').not();
+      const pending = masks.select('sclSnowPending');
+      const swir = img.select('B11').divide(10000).rename('swir');
+      const e = PARAMS.geometryMaxErrorM;
+      const res = PARAMS.resolutionM;
+      // 1 inside the lake's reference outline (all parts), 0 outside.
+      const insideOutline = ee.Image(0).paint(ee.FeatureCollection([ee.Feature(r.reference)]), 1).rename('inOutline');
 
-    const delineate = (bands: readonly [string, string], t: number) => {
-      const index = img.normalizedDifference([...bands]);
-      const water = index.gt(t).updateMask(valid).selfMask().rename('water');
-      // Pixels that stop the water extent: hard masks, plus SCL-snow pixels the index did not call water.
-      const blocking = masks.select('anyMasked').or(pending.and(index.lte(t))).selfMask().rename('blocking');
-      const vectors = water.reduceToVectors({
-        geometry: r.searchRegion,
-        crs: scene.crs,
-        scale: res,
-        geometryType: 'polygon',
-        eightConnected: true,
-        maxPixels: 1e10,
+      const delineate = (bands: readonly [string, string], t: number) => {
+        const index = img.normalizedDifference([...bands]);
+        const water = index.gt(t).updateMask(valid).selfMask().rename('water');
+        // Shoreline masks that can HIDE water (1.2.0): cloud, cloud shadow, terrain shadow, no data,
+        // and confirmed snow/ice inside the reference outline. Snow/ice on land is recorded, not counted.
+        const snowIn = masks.select('snowIce').and(insideOutline).rename('snowIceInOutline');
+        const snowLand = masks.select('snowIce').and(insideOutline.not()).rename('snowIceOnLand');
+        const hides = masks.select('cloud').or(masks.select('cloudShadow')).or(masks.select('terrainShadow')).or(masks.select('noData')).or(snowIn).rename('blocking');
+        const shoreBands = masks.select(['cloud', 'cloudShadow', 'terrainShadow', 'noData']).addBands(snowIn).addBands(snowLand).addBands(hides);
+        const vectors = water.reduceToVectors({
+          geometry: r.searchRegion,
+          crs: scene.crs,
+          scale: res,
+          geometryType: 'polygon',
+          eightConnected: true,
+          maxPixels: 1e10,
+        });
+        // Main lake: water connected to the largest outline part.
+        const connected = vectors.filterBounds(r.main);
+        const n = connected.size();
+        return ee.Algorithms.If(
+          n.gt(0),
+          (() => {
+            // Set operations on the merged water outline (intersects / difference / negative buffer)
+            // can treat it as its complement — the whole Earth. So every test below works on PIXELS:
+            // the connected polygons are painted into a raster and reduced over the (well-behaved)
+            // search region. The merged outline is only used for its perimeter and for output.
+            const union = connected.geometry(ee.ErrorMargin(e));
+            const lakeBin = ee.Image(0).byte().paint(connected, 1).reproject(img.select('B3').projection()).rename('lake');
+            const lakePx = lakeBin.selfMask();
+            const lakeWater = water.updateMask(lakePx);
+            const over = (image: any, reducer: any, band: string, scale = res) =>
+              image.reduceRegion({ reducer, geometry: r.searchRegion, crs: scene.crs, scale, maxPixels: 1e10 }).get(band);
+            // Shoreline: pixels within 15 m of the lake that are not lake.
+            const ringPx = lakeBin.focalMax({ radius: 1.5 * res, units: 'meters', kernelType: 'square' }).and(lakeBin.not()).selfMask();
+            const shoreline = shoreBands.updateMask(ringPx).reduceRegion({ reducer: ee.Reducer.mean(), geometry: r.searchRegion, crs: scene.crs, scale: res, maxPixels: 1e10 });
+            // SWIR on interior lake pixels only, by pixel erosion.
+            const interiorPx = lakeBin.focalMin({ radius: PARAMS.swirInteriorInsetM, units: 'meters', kernelType: 'square' }).selfMask();
+            const interiorSwir = swir.updateMask(lakeWater).updateMask(interiorPx).reduceRegion({
+              reducer: ee.Reducer.median().combine(ee.Reducer.count(), null, true),
+              geometry: r.searchRegion,
+              crs: scene.crs,
+              scale: PARAMS.edgeResolutionM,
+              maxPixels: 1e10,
+            });
+            // Touches the search edge: any lake pixel in the ring just inside the search boundary.
+            const edgePx = lakePx.reduceRegion({ reducer: ee.Reducer.count(), geometry: r.edgeRing, crs: scene.crs, scale: res, maxPixels: 1e10 }).get('lake');
+            return ee.Dictionary({
+              polygonCount: n,
+              pixelCount: over(lakeWater, ee.Reducer.count(), 'water'),
+              overridePixels: over(pending.updateMask(lakeWater).selfMask().rename('ovr'), ee.Reducer.count(), 'ovr'),
+              swirMedian: over(swir.updateMask(lakeWater), ee.Reducer.median(), 'swir', PARAMS.edgeResolutionM),
+              interiorSwirMedian: interiorSwir.get('swir_median'),
+              interiorSwirPixels: interiorSwir.get('swir_count'),
+              shoreline,
+              perimeterM: union.perimeter(e, ee.Projection(scene.crs)),
+              touchesBufferEdge: ee.Number(edgePx).gt(0),
+              geometry: union.transform('EPSG:4326', 0.1),
+            });
+          })(),
+          ee.Dictionary({
+            polygonCount: 0, pixelCount: 0, overridePixels: 0, swirMedian: null, interiorSwirMedian: null, interiorSwirPixels: 0,
+            shoreline: null, perimeterM: 0, touchesBufferEdge: false, geometry: null,
+          }),
+        );
+      };
+      // Other outline parts: water connected to that part but NOT to the main part (primary index only).
+      const otherPart = (part: any) => {
+        const water = img.normalizedDifference([...INDEX_BANDS[primary]]).gt(thresholds.primary).updateMask(valid).selfMask().rename('water');
+        const vectors = water.reduceToVectors({ geometry: r.searchRegion, crs: scene.crs, scale: res, geometryType: 'polygon', eightConnected: true, maxPixels: 1e10 });
+        const own = vectors.filterBounds(part).filter(ee.Filter.bounds(r.main).not());
+        const n = own.size();
+        return ee.Algorithms.If(
+          n.gt(0),
+          (() => {
+            const union = own.geometry(ee.ErrorMargin(e));
+            const ownPx = ee.Image(0).byte().paint(own, 1).reproject(img.select('B3').projection()).selfMask();
+            return ee.Dictionary({
+              polygonCount: n,
+              pixelCount: water.updateMask(ownPx).reduceRegion({ reducer: ee.Reducer.count(), geometry: r.searchRegion, crs: scene.crs, scale: res, maxPixels: 1e10 }).get('water'),
+              geometry: union.transform('EPSG:4326', 0.1),
+            });
+          })(),
+          ee.Dictionary({ polygonCount: 0, pixelCount: 0, geometry: null }),
+        );
+      };
+      return ee.Dictionary({
+        primary: delineate(INDEX_BANDS[primary], thresholds.primary),
+        cross: thresholds.cross === null ? null : delineate(INDEX_BANDS[cross], thresholds.cross),
+        others: ee.List(r.others.map((g: any) => otherPart(g))),
+        covers: img.geometry().contains(r.searchRegion, PARAMS.geometryMaxErrorM),
+        edgeRingOk: r.edgeRingOk,
       });
-      // Main lake: water connected to the largest outline part.
-      const connected = vectors.filterBounds(r.main);
-      const n = connected.size();
-      return ee.Algorithms.If(
-        n.gt(0),
-        (() => {
-          const union = connected.geometry(ee.ErrorMargin(e));
-          const stat = (image: any, reducer: any, geometry: any, band: string, scale = res) =>
-            image.reduceRegion({ reducer, geometry, crs: scene.crs, scale, maxPixels: 1e10 }).get(band);
-          return ee.Dictionary({
-            polygonCount: n,
-            pixelCount: stat(water, ee.Reducer.count(), union, 'water'),
-            overridePixels: stat(pending.updateMask(water).selfMask().rename('ovr'), ee.Reducer.count(), union, 'ovr'),
-            swirMedian: stat(swir.updateMask(water), ee.Reducer.median(), union, 'swir', PARAMS.edgeResolutionM),
-            perimeterM: union.perimeter(e, ee.Projection(scene.crs)),
-            touchesBufferEdge: union.intersects(edgeRing, e),
-            touchesMask: ee.Number(stat(blocking, ee.Reducer.count(), union.buffer(1.5 * res, e), 'blocking')).gt(0),
-            geometry: union.transform('EPSG:4326', 0.1),
-          });
-        })(),
-        ee.Dictionary({ polygonCount: 0, pixelCount: 0, overridePixels: 0, swirMedian: null, perimeterM: 0, touchesBufferEdge: false, touchesMask: false, geometry: null }),
-      );
-    };
-    // Other outline parts: water connected to that part but NOT to the main part (primary index only).
-    const otherPart = (part: any) => {
-      const water = img.normalizedDifference([...INDEX_BANDS[primary]]).gt(thresholds.primary).updateMask(valid).selfMask().rename('water');
-      const vectors = water.reduceToVectors({ geometry: r.searchRegion, crs: scene.crs, scale: res, geometryType: 'polygon', eightConnected: true, maxPixels: 1e10 });
-      const own = vectors.filterBounds(part).filter(ee.Filter.bounds(r.main).not());
-      const n = own.size();
-      return ee.Algorithms.If(
-        n.gt(0),
-        (() => {
-          const union = own.geometry(ee.ErrorMargin(e));
-          return ee.Dictionary({
-            polygonCount: n,
-            pixelCount: water.reduceRegion({ reducer: ee.Reducer.count(), geometry: union, crs: scene.crs, scale: res, maxPixels: 1e10 }).get('water'),
-            geometry: union.transform('EPSG:4326', 0.1),
-          });
-        })(),
-        ee.Dictionary({ polygonCount: 0, pixelCount: 0, geometry: null }),
-      );
-    };
-    return ee.Dictionary({
-      primary: delineate(INDEX_BANDS[primary], thresholds.primary),
-      cross: thresholds.cross === null ? null : delineate(INDEX_BANDS[cross], thresholds.cross),
-      others: ee.List(r.others.map((g: any) => otherPart(g))),
-    });
-  }, LONG_TIMEOUT_MS);
+    }, LONG_TIMEOUT_MS);
 
+  let out = await runStepC(buffers);
+  // Water reaching the search edge: retry ONCE with a larger search buffer, if the scene covers it.
+  let searchRetry: Record<string, unknown> = { retried: false };
+  if (parseDelineation(out.primary).touchesBufferEdge) {
+    const bigger = { ...buffers, searchBufferM: buffers.searchBufferM * PARAMS.searchRetryFactor };
+    const retry = await runStepC(bigger);
+    const covered = eeFlag(retry.covers);
+    searchRetry = {
+      retried: true,
+      firstSearchBufferM: buffers.searchBufferM,
+      retrySearchBufferM: bigger.searchBufferM,
+      sceneCoversRetryRegion: covered,
+      used: covered,
+      stillTouchesEdge: covered ? parseDelineation(retry.primary).touchesBufferEdge : null,
+    };
+    if (covered) out = retry;
+  }
   const main = parseDelineation(out.primary);
   const otherParts = parts.others.map((o, i) => {
     const d = parseDelineation(out.others[i] ?? {});
@@ -467,42 +546,76 @@ export async function measureS2Scene(
   const indexDisagreement =
     check !== null && main.pixelCount > 0 && Math.abs(check.pixelCount - main.pixelCount) / main.pixelCount > PARAMS.indexDisagreementTolerance;
 
+  // 1.2.0: partial only when masked pixels cover more than the set share of the shoreline.
+  const shoreline = main.shoreline ? { ...main.shoreline, threshold: PARAMS.shorelineMaskedMaxShare } : null;
+  const touchesMask = shoreline ? shorelineTruncated(shoreline.maskedShare, PARAMS) : false;
+  const interiorLakeIce = rules.nirSnowIce ? scene.interiorBrightNir : null;
+
   const d = decide(
     {
       covered: true,
       referenceZone: scene.referenceZone,
+      interiorLakeIce,
+      snowLabelObscures: !rules.sclOverride,
       otsu: primaryOtsu,
       waterPixelCount: main.pixelCount,
       touchesBufferEdge: main.touchesBufferEdge,
-      touchesMask: main.touchesMask,
+      touchesMask,
     },
     PARAMS,
   );
-  const flags = { touchesBufferEdge: main.touchesBufferEdge, touchesMask: main.touchesMask, indexDisagreement };
-  const params = { ...otsuParams, crossCheck, polygonCount: main.polygonCount, perimeterM: main.perimeterM, stoppedAt: d.stoppedAt };
+  const flags = { touchesBufferEdge: main.touchesBufferEdge, touchesMask, indexDisagreement };
+  const params = {
+    ...otsuParams,
+    crossCheck,
+    polygonCount: main.polygonCount,
+    perimeterM: main.perimeterM,
+    wholeWaterSwirMedian: main.swirMedian,
+    searchRetry,
+    edgeRingOk: eeFlag(out.edgeRingOk),
+    stoppedAt: d.stoppedAt,
+  };
   const threshold = { index: primary, value: thresholds.primary, method: 'otsu' as const, bufferM: buffers.lakeZoneBufferM };
 
   if (!d.hasArea) {
-    return record({ status: d.status, reason: d.reason, threshold, flags, separation, otherParts }, params);
+    return record({ status: d.status, reason: d.reason, threshold, flags, separation, otherParts, shoreline }, params);
   }
   const u = areaUncertainty(main.pixelCount, main.perimeterM, PARAMS);
-  const degraded = rules.degradedSwir && main.swirMedian !== null && main.swirMedian > PARAMS.degradedSwirMedianMin;
+  const q = qualityDecision(
+    {
+      areaM2: u.areaM2,
+      interiorSwirPixels: main.interiorSwirPixels,
+      interiorSwirMedian: main.interiorSwirMedian,
+      nearLimitByUncertainty: u.nearResolutionLimit,
+      degradedRuleOn: rules.degradedSwir,
+    },
+    PARAMS,
+  );
   return record(
     {
       status: d.status,
-      reason: null,
+      reason: d.reason,
       areaM2: u.areaM2,
       uncertainty: {
         pixelCount: u.pixelCount,
         resolutionM: u.resolutionM,
         edgeResolutionM: u.edgeResolutionM,
         areaUncertaintyM2: u.areaUncertaintyM2,
-        nearResolutionLimit: u.nearResolutionLimit,
+        nearResolutionLimit: q.nearResolutionLimit,
       },
       threshold,
       flags,
       separation,
-      quality: { degraded, swirMedian: main.swirMedian, swirThreshold: PARAMS.degradedSwirMedianMin },
+      quality: {
+        degraded: q.degraded,
+        swirMedian: q.swirMedian,
+        swirThreshold: PARAMS.degradedSwirMedianMin,
+        swirBasis: q.swirBasis,
+        swirPixels: main.interiorSwirPixels,
+      },
+      shoreline,
+      // Masking and the search edge can only hide water: a partial area is a lower bound.
+      areaBound: d.status === 'partial' ? 'lower_bound' : 'exact',
       overrides: {
         sclSnowToWaterPixels: main.overridePixels,
         sclSnowToWaterFraction: main.pixelCount > 0 ? main.overridePixels / main.pixelCount : 0,
@@ -510,7 +623,7 @@ export async function measureS2Scene(
       waterGeometry: main.geometry,
       otherParts,
     },
-    params,
+    { ...params, nearResolutionReasons: q.nearResolutionReasons },
   );
 }
 

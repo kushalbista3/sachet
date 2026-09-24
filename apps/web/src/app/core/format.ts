@@ -19,6 +19,7 @@ export const REASON_LABEL: Record<MeasurementReason, string> = {
   threshold_not_separable: 'water and land not separable in the index histogram',
   no_water_detected: 'no water detected connected to the reference outline (needs review)',
   below_resolution: 'too few water pixels to resolve',
+  partial_ice_cover: 'part of the lake is ice, so this is not open-water extent (not used for growth)',
 };
 
 export function km2(m2: number | null | undefined, digits = 4): string {

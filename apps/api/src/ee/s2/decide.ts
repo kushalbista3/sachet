@@ -19,6 +19,7 @@ export interface DecisionInput {
   /** Water pixels connected to the reference geometry; absent if not reached. */
   waterPixelCount?: number;
   touchesBufferEdge?: boolean;
+  /** Masked pixels cover more than the allowed share of the shoreline (1.2.0: see quality.shorelineTruncated). */
   touchesMask?: boolean;
 }
 
@@ -88,6 +89,11 @@ export function decide(input: DecisionInput, p: MethodParams = PARAMS): Decision
     return { status: 'below_resolution', reason: 'below_resolution', hasArea: false, stoppedAt: 'resolution' };
   }
 
+  // Partial ice cover (1.2.0): some of the clear interior is ice, but not most of it
+  // (that case never gets here: it is lake_ice with no area). The area is not open water.
+  if (input.interiorLakeIce != null && input.interiorLakeIce > p.partialIceMinInteriorFraction) {
+    return { status: 'partial', reason: 'partial_ice_cover', hasArea: true, stoppedAt: 'complete' };
+  }
   const truncated = Boolean(input.touchesBufferEdge || input.touchesMask);
   return { status: truncated ? 'partial' : 'ok', reason: null, hasArea: true, stoppedAt: 'complete' };
 }

@@ -101,8 +101,8 @@ describe('lake ice (judged over the interior: outline part shrunk inward)', () =
     expect(d).toMatchObject({ status: 'obscured', reason: 'lake_ice', hasArea: false });
   });
 
-  test('less than most of the interior bright → not frozen, measured', () => {
-    expect(decide({ ...clearScene, interiorLakeIce: PARAMS.lakeIceMinInteriorFraction - 0.01 })).toMatchObject({ status: 'ok', hasArea: true });
+  test('less than most of the interior bright → not frozen, measured (as partial ice cover since 1.2.0)', () => {
+    expect(decide({ ...clearScene, interiorLakeIce: PARAMS.lakeIceMinInteriorFraction - 0.01 })).toMatchObject({ status: 'partial', reason: 'partial_ice_cover', hasArea: true });
   });
 
   test('bright shoreline pixels (outline + 30 m) never make an open lake frozen or obscured', () => {
@@ -113,7 +113,7 @@ describe('lake ice (judged over the interior: outline part shrunk inward)', () =
 
   test('icebergs: SCL snow label on the water does not obscure the lake (counted as overrides instead)', () => {
     const referenceZone = { ...clear, sclSnowLabel: 0.9, obscuring: 0 };
-    expect(decide({ ...clearScene, referenceZone, interiorLakeIce: 0.1 })).toMatchObject({ status: 'ok', hasArea: true });
+    expect(decide({ ...clearScene, referenceZone, interiorLakeIce: 0.02 })).toMatchObject({ status: 'ok', hasArea: true });
   });
 
   test('with the NIR rule off (null) there is no lake-ice test', () => {

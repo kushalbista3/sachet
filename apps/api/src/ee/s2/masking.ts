@@ -103,3 +103,11 @@ export function clearInteriorIceFraction(brightClearMean: unknown, clearMean: un
   const c = typeof clearMean === 'number' && Number.isFinite(clearMean) ? clearMean : 0;
   return c > 0 ? Math.min(1, Math.max(0, b / c)) : 0;
 }
+
+/**
+ * The 1.2.0 snow/ice pixel rule (the Earth Engine mask applies the same two thresholds):
+ * bright in NIR AND high on the snow index. Surface reflectance B8, NDSI = (B3−B11)/(B3+B11).
+ */
+export function isSnowIcePixel(b8: number, ndsi: number, p: { snowIceNirMin: number; snowIceNdsiMin: number }): boolean {
+  return b8 >= p.snowIceNirMin && ndsi >= p.snowIceNdsiMin;
+}
