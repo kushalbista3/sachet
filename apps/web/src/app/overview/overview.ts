@@ -1,82 +1,109 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { CURRENT_METHOD, type LakeListResponse } from '@sachet/shared';
+import { CURRENT_METHOD, type Candidate, type LakeListResponse } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
-import { SCOPE_STATEMENT } from '../core/format';
+import { SCOPE_STATEMENT, km2, windowLabel } from '../core/format';
 import { Health } from '../health/health';
+import { Icon } from '../shared/icon';
 import { MetricCard } from '../shared/metric-card';
-import { ErrorState } from '../shared/states';
+import { ErrorState, Skeleton } from '../shared/states';
+import { StatusBadge } from '../shared/status-badge';
+import { RECENT_CLEAR_DAYS, loadLakeStates, type LakeState } from './lake-states';
+import { OverviewMap } from './overview-map';
+
+const ALL = '';
 
 @Component({
   selector: 'app-overview',
-  imports: [RouterLink, Health, MetricCard, ErrorState],
-  template: `
-    <div class="page">
-      <div class="page-head">
-        <h1>Overview</h1>
-        <p>Satellite screening of glacial lakes in the Nepal-relevant Himalaya. Every figure links back to the observation it came from.</p>
-      </div>
-
-      @if (error()) {
-        <sx-error-state title="Lake registry unavailable" [message]="error()!" [retryable]="true" (retry)="load()" />
-      }
-      <div class="metrics">
-        <sx-metric-card label="Lakes in the registry" icon="waves" [value]="list()?.total ?? null" [loading]="!list() && !error()">
-          Inventory lakes and reviewed discoveries · <a routerLink="/lakes">Lakes</a>
-        </sx-metric-card>
-        <sx-metric-card label="Monitored (active)" icon="circle-check" [value]="counts()?.active ?? null" [loading]="!list() && !error()">
-          {{ counts() ? counts()!.retired + ' retired after a merge or split' : '' }}
-        </sx-metric-card>
-        <sx-metric-card label="Discovered lakes" icon="badge-check" [value]="counts()?.discovered ?? null" [loading]="!list() && !error()">
-          Found outside the inventory and confirmed by a reviewer · <a routerLink="/candidates">Candidates</a>
-        </sx-metric-card>
-        <sx-metric-card label="Current method" icon="layers" [value]="method.version">
-          <code>{{ method.name }}</code> · <a routerLink="/methods">Methods &amp; sources</a>
-        </sx-metric-card>
-      </div>
-
-      <div class="cols">
-        <section class="card">
-          <h2>What Sachet is and is not</h2>
-          <div class="prose small">
-            @for (line of scope; track $index) { <p>{{ line }}</p> }
-          </div>
-        </section>
-        <section class="card">
-          <h2>System status</h2>
-          <app-health view="status" />
-        </section>
-      </div>
-    </div>
-  `,
-  styles: `
-    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
-    .cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
-  `,
+  imports: [RouterLink, DatePipe, DecimalPipe, Health, MetricCard, ErrorState, Skeleton, StatusBadge, Icon, OverviewMap],
+  templateUrl: './overview.html',
+  styleUrl: './overview.css',
 })
 export class Overview {
   private readonly api = inject(ApiService);
   protected readonly method = CURRENT_METHOD;
   protected readonly scope = SCOPE_STATEMENT;
+  protected readonly RECENT_CLEAR_DAYS = RECENT_CLEAR_DAYS;
+  protected readonly km2 = km2;
+  protected readonly windowLabel = windowLabel;
+
   protected readonly list = signal<LakeListResponse | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly states = signal<ReadonlyMap<string, LakeState>>(new Map());
+  protected readonly candidates = signal<Omit<Candidate, 'observations'>[]>([]);
+  protected readonly candidatesError = signal<string | null>(null);
+  protected readonly basin = signal(ALL);
+  protected readonly country = signal(ALL);
+  protected readonly selectedId = signal<string | null>(null);
+
+  /** Filter options from the registry itself. */
+  protected readonly basins = computed(() => [...new Set((this.list()?.items ?? []).map((l) => l.basin).filter((b): b is string => !!b))].sort());
+  protected readonly countries = computed(() => [...new Set((this.list()?.items ?? []).map((l) => l.country).filter((c): c is string => !!c))].sort());
+
+  /** Lakes passing the filters (whether or not their details have loaded). */
+  protected readonly filtered = computed(() =>
+    (this.list()?.items ?? []).filter((l) => (this.basin() === ALL || l.basin === this.basin()) && (this.country() === ALL || l.country === this.country())),
+  );
+  protected readonly filteredStates = computed(() => this.filtered().map((l) => this.states().get(l.lakeId)).filter((s): s is LakeState => !!s));
+  protected readonly loaded = computed(() => this.filteredStates().length);
+  protected readonly allLoaded = computed(() => this.list() !== null && this.loaded() === this.filtered().length);
+  protected readonly fitKey = computed(() => `${this.basin()}|${this.country()}|${this.allLoaded()}`);
+
   protected readonly counts = computed(() => {
-    const l = this.list();
-    if (!l) return null;
-    // Counts from the returned page; the API returns up to 500 lakes, and total covers all of them.
+    const f = this.filtered();
+    const s = this.filteredStates();
     return {
-      active: l.items.filter((x) => x.status === 'ACTIVE').length,
-      retired: l.items.filter((x) => x.status === 'RETIRED').length,
-      discovered: l.items.filter((x) => x.origin === 'DISCOVERED').length,
+      total: f.length,
+      active: f.filter((x) => x.status === 'ACTIVE').length,
+      retired: f.filter((x) => x.status === 'RETIRED').length,
+      discovered: f.filter((x) => x.origin === 'DISCOVERED').length,
+      flagged: s.filter((x) => x.flags.length > 0).length,
+      notRecent: s.filter((x) => x.historyBuilt && (x.daysSinceLastClear === null || x.daysSinceLastClear > RECENT_CLEAR_DAYS)).length,
+      built: s.filter((x) => x.historyBuilt).length,
+      notBuilt: s.filter((x) => !x.historyBuilt).length,
+      failed: s.filter((x) => x.errors.length > 0).length,
     };
+  });
+  protected readonly filterLabel = computed(() => [this.basin() && `${this.basin()} basin`, this.country() && this.country()].filter(Boolean).join(', ') || 'all lakes');
+
+  protected readonly selected = computed(() => (this.selectedId() ? (this.states().get(this.selectedId()!) ?? null) : null));
+  protected readonly selectedSummary = computed(() => (this.selectedId() ? (this.list()?.items.find((l) => l.lakeId === this.selectedId()) ?? null) : null));
+  /** Sustained-growth evidence of the selected lake, when it has an open flag. */
+  protected readonly growth = computed(() => {
+    const f = this.selected()?.flags.find((x) => x.type === 'sustained_growth' && x.evidence.slopeKm2PerYear != null);
+    if (!f) return null;
+    const e = f.evidence;
+    return { slope: e.slopeKm2PerYear!, ci: e.ci95 ?? null, rel: e.relativeRatePerYear ?? null, window: windowLabel(e.window, e.months), years: (e.years ?? []).filter((y) => y.qualifies).map((y) => y.year) };
   });
 
   constructor() {
     this.load();
+    this.api.candidates().subscribe({ next: (r) => this.candidates.set(r.items), error: (e: unknown) => this.candidatesError.set(apiErrorMessage(e)) });
   }
 
   protected load(): void {
     this.error.set(null);
-    this.api.lakes().subscribe({ next: (l) => this.list.set(l), error: (e: unknown) => this.error.set(apiErrorMessage(e)) });
+    this.api.lakes().subscribe({
+      next: (l) => {
+        this.list.set(l);
+        loadLakeStates(this.api, l.items).subscribe((s) => this.states.update((m) => new Map(m).set(s.lake.lakeId, s)));
+      },
+      error: (e: unknown) => this.error.set(apiErrorMessage(e)),
+    });
+  }
+
+  protected onBasin(ev: Event): void {
+    this.basin.set((ev.target as HTMLSelectElement).value);
+    this.dropHiddenSelection();
+  }
+
+  protected onCountry(ev: Event): void {
+    this.country.set((ev.target as HTMLSelectElement).value);
+    this.dropHiddenSelection();
+  }
+
+  private dropHiddenSelection(): void {
+    if (this.selectedId() && !this.filtered().some((l) => l.lakeId === this.selectedId())) this.selectedId.set(null);
   }
 }

@@ -49,7 +49,7 @@ export class ApiService {
   timeseries(lakeId: string) {
     return this.http.get<{
       method: { name: string; version: string };
-      points: { id: string; date: string; status: string; reason: string | null; areaM2: number | null; areaBound: string | null; growthEligible: boolean }[];
+      points: { id: string; date: string; status: string; reason: string | null; areaM2: number | null; sigmaM2: number | null; areaBound: string | null; growthEligible: boolean }[];
       gaps: { clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null };
     }>(`/api/lakes/${encodeURIComponent(lakeId)}/timeseries`);
   }

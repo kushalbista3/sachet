@@ -1,0 +1,149 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Overview</h1>
+    <p>Satellite screening of glacial lakes in the Nepal-relevant Himalaya. Select a lake on the map to see its latest measurement and open its evidence.</p>
+  </div>
+
+  @if (error()) {
+    <sx-error-state title="Lake registry unavailable" [message]="error()!" [retryable]="true" (retry)="load()" />
+  }
+
+  <div class="filters">
+    <label>Basin
+      <select (change)="onBasin($event)" [disabled]="!list()">
+        <option value="">All basins</option>
+        @for (b of basins(); track b) { <option [value]="b">{{ b }}</option> }
+      </select>
+    </label>
+    <label>Country <span class="hint">(inventory field)</span>
+      <select (change)="onCountry($event)" [disabled]="!list()">
+        <option value="">All countries</option>
+        @for (c of countries(); track c) { <option [value]="c">{{ c }}</option> }
+      </select>
+    </label>
+    <p class="small text-slate scope-of-counts">
+      Counts and map: {{ filterLabel() }}.
+      @if (list() && !allLoaded()) { Loading lake records: <span class="num">{{ loaded() }}</span> of <span class="num">{{ filtered().length }}</span>. }
+    </p>
+  </div>
+
+  <div class="metrics">
+    <sx-metric-card label="Lakes in the registry" icon="waves" [value]="list() ? counts().total : null" [loading]="!list() && !error()">
+      Inventory lakes and reviewed discoveries · <a routerLink="/lakes">Lakes</a>
+    </sx-metric-card>
+    <sx-metric-card label="Monitored (active)" icon="circle-check" [value]="list() ? counts().active : null" [loading]="!list() && !error()">
+      {{ counts().retired }} retired after a merge or split
+    </sx-metric-card>
+    <sx-metric-card label="Flagged for review" icon="flag" [value]="allLoaded() ? counts().flagged : null" [loading]="!allLoaded() && !error()">
+      Open change signals, not forecasts · <a routerLink="/review">Review queue</a>
+    </sx-metric-card>
+    <sx-metric-card [label]="'Not clearly seen, ' + RECENT_CLEAR_DAYS + ' days'" icon="cloud-off" [value]="allLoaded() ? counts().notRecent : null" [loading]="!allLoaded() && !error()">
+      of {{ counts().built }} lakes with a built history.
+      @if (counts().notBuilt) { {{ counts().notBuilt }} lakes: history not built yet. }
+    </sx-metric-card>
+    <sx-metric-card label="Discovered lakes" icon="badge-check" [value]="list() ? counts().discovered : null" [loading]="!list() && !error()">
+      Confirmed by a reviewer · <a routerLink="/candidates">Candidates</a>
+    </sx-metric-card>
+    <sx-metric-card label="Current method" icon="layers" [value]="method.version">
+      <code>{{ method.name }}</code> · <a routerLink="/methods">Methods</a>
+    </sx-metric-card>
+  </div>
+  @if (allLoaded() && counts().failed) {
+    <p class="small text-error">{{ counts().failed }} lakes could not be fully loaded; their status may be incomplete.</p>
+  }
+
+  <section class="card map-card">
+    <div class="map-wrap">
+      <app-overview-map [lakes]="filteredStates()" [candidates]="candidates()" [selectedId]="selectedId()" [fitKey]="fitKey()" (select)="selectedId.set($event)" />
+      <aside class="side">
+        @if (selected(); as s) {
+          <div class="preview">
+            <div class="p-head">
+              @if (s.lake.name) { <h2>{{ s.lake.name }}</h2><code class="id">{{ s.lake.lakeId }}</code> }
+              @else { <h2><code>{{ s.lake.lakeId }}</code></h2><span class="small text-slate">No name in the inventory</span> }
+            </div>
+            <div class="p-badges">
+              @if (s.flags.length) { <sx-status-badge kind="flagged_for_review" /> }
+              @if (!s.historyBuilt) { <span class="nb"><sx-icon name="clock" [size]="13" />History not built yet</span> }
+              @else if (s.daysSinceLastClear === null || s.daysSinceLastClear > RECENT_CLEAR_DAYS) { <sx-status-badge kind="no_clear_observation" [text]="'No clear observation in ' + RECENT_CLEAR_DAYS + ' days'" /> }
+            </div>
+            <dl class="facts">
+              <dt>Latest area</dt>
+              <dd>
+                @if (!s.historyBuilt) {
+                  <span class="text-slate">History not built yet: the background run has not reached this lake{{ s.records ? ' (' + s.records + ' test measurements only)' : '' }}.</span>
+                } @else if (s.latest; as a) {
+                  <span class="num">{{ a.bound === 'lower_bound' ? '≥ ' : '' }}{{ km2(a.areaM2, 3) }}{{ a.sigmaM2 != null ? ' ± ' + km2(a.sigmaM2, 3) : '' }} km²</span>
+                  <div class="p-line"><sx-status-badge [kind]="a.status === 'partial' ? 'partial' : 'ok'" /><time>{{ a.date | date: 'd MMM yyyy' : 'UTC' }}</time></div>
+                } @else {
+                  <span class="text-slate">No measured area yet.</span>
+                }
+              </dd>
+              @if (s.historyBuilt) {
+                <dt>Last clear observation</dt>
+                <dd>@if (s.lastClear) { <time>{{ s.lastClear }}</time> · <span class="num">{{ s.daysSinceLastClear }}</span> days ago } @else { <span class="text-slate">none</span> }</dd>
+              }
+              <dt>Growth rate</dt>
+              <dd>
+                @if (growth(); as g) {
+                  <span class="num">{{ g.slope >= 0 ? '+' : '' }}{{ g.slope | number: '1.3-3' }} km²/yr</span>
+                  @if (g.ci) { <div class="text-slate">95% interval {{ g.ci[0] | number: '1.3-3' }} to {{ g.ci[1] | number: '1.3-3' }} · {{ g.window }} medians, {{ g.years.join(', ') }}</div> }
+                } @else if (!s.historyBuilt) {
+                  <span class="text-slate">History not built yet.</span>
+                } @else {
+                  <span class="text-slate">Not available: a rate is recorded only with a growth flag.</span>
+                }
+              </dd>
+              @if (selectedSummary(); as l) {
+                <dt>Location</dt>
+                <dd>{{ l.basin ? l.basin + ' basin' : '—' }}{{ l.country ? ' · ' + l.country : '' }}{{ l.elevationM != null ? ' · ' : '' }}@if (l.elevationM != null) { <span class="num">{{ l.elevationM | number: '1.0-0' }}</span> m }</dd>
+              }
+            </dl>
+            @if (s.errors.length) { <p class="small text-error">Could not load: {{ s.errors.join(', ') }}.</p> }
+            <div class="p-actions">
+              <a class="btn" [routerLink]="['/lakes', s.lake.lakeId]">View evidence<sx-icon name="arrow-left" [size]="14" class="flip" /></a>
+              <button type="button" (click)="selectedId.set(null)">Close</button>
+            </div>
+          </div>
+        } @else if (selectedId()) {
+          <sx-skeleton [widths]="['60%', '90%', '75%']" />
+        } @else {
+          <p class="hint-select small text-slate"><sx-icon name="info" [size]="14" />Select a lake on the map to see its latest measurement.</p>
+        }
+
+        <div class="legend">
+          <p class="eyebrow">Legend</p>
+          <ul>
+            <li><span class="sw"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="var(--water)" stroke="#fff" stroke-width="2"/></svg><i class="ln normal"></i></span>
+              <span><b>Monitored.</b> A clear observation in the last {{ RECENT_CLEAR_DAYS }} days, no open flag.</span></li>
+            <li><span class="sw"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="var(--review)" stroke="#fff" stroke-width="1.5"/><path d="M9 16V8.5c1-.6 2-.6 3 0s2 .6 3 0v4c-1 .6-2 .6-3 0s-2-.6-3 0" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg><i class="ln flagged"></i></span>
+              <span><b>Flagged for review.</b> An open change signal for a person to check. Not a forecast.</span></li>
+            <li><span class="sw"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#fff" stroke="var(--gap)" stroke-width="2.5" stroke-dasharray="3 2"/></svg><i class="ln not-recent"></i></span>
+              <span><b>No clear observation in {{ RECENT_CLEAR_DAYS }} days.</b> Cloud, snow or ice hid the lake. A gap in the record, not a change in the lake.</span></li>
+            <li><span class="sw"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="#fff" stroke="var(--slate)" stroke-width="2.5" stroke-dasharray="1.5 2.2"/></svg><i class="ln not-built"></i></span>
+              <span><b>History not built yet.</b> The background measurement run has not reached this lake.</span></li>
+            <li><span class="sw"><span class="cl">12</span></span>
+              <span><b>Several lakes.</b> Lakes too close to show separately at this zoom; the number counts them, and a flag mark means at least one is flagged. Select to zoom in.</span></li>
+            <li><span class="sw"><i class="ln candidate"></i></span>
+              <span><b>Candidate.</b> Unmapped water waiting for review. Separate layer, off by default (layers button).
+                {{ candidatesError() ? 'Could not load candidates.' : candidates().length ? candidates().length + ' on record.' : 'None yet.' }}</span></li>
+          </ul>
+          <p class="small text-slate">Markers mark each lake's centre; outlines (ICIMOD 2020 inventory) appear as you zoom in. Labels show named lakes as "Name (ID)"; overlapping labels are hidden, flagged lakes first. Names: ICIMOD 2020, Table 5.6.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>What Sachet is and is not</h2>
+      <div class="prose small">
+        @for (line of scope; track $index) { <p>{{ line }}</p> }
+      </div>
+    </section>
+    <section class="card">
+      <h2>System status</h2>
+      <app-health view="status" />
+    </section>
+  </div>
+</div>
