@@ -8,6 +8,13 @@
  *
  * Class 2 (dark area) is deliberately NOT masked: water in shade is often classed
  * there. Terrain cast shadow is masked separately from the DEM (hillShadow).
+ *
+ * Method 1.1.0: SCL 11 (snow/ice) is NOT a mask on its own. MNDWI and NDSI are the same
+ * formula, so the SCL snow test also fires on bright, silty water. Instead:
+ *   - B8 (NIR) >= snowIceNirMin  → snow/ice, always masked (never water);
+ *   - SCL 11 with dark NIR       → decided by the water threshold; if it is water,
+ *                                  it counts as an override and is recorded.
+ * SCL_MASK_CLASSES.snowIce is kept for the 1.0.0 behaviour and for display.
  */
 import type { MaskedFractions } from '@sachet/shared';
 
@@ -32,11 +39,20 @@ export function sclMaskReason(scl: number): OpticalMaskReason | null {
 export interface ZoneMaskStats {
   cloud: number;
   cloudShadow: number;
+  /** Snow/ice that is masked: bright-NIR pixels (1.1.0) or the SCL label (rules off / 1.0.0). */
   snowIce: number;
+  /** Fraction carrying the SCL snow/ice label, whether or not it was masked. Recorded for comparison. */
+  sclSnowLabel: number;
   terrainShadow: number;
   noData: number;
   /** Fraction of pixels excluded for any reason (reasons can overlap). */
   anyMasked: number;
+  /**
+   * Fraction that makes the scene a gap: cloud, cloud shadow, terrain shadow, no data
+   * (and the SCL snow label only when it masks on its own, i.e. with the override rule off).
+   * Bright-NIR snow/ice is NOT obscuring: it can only make the lake "frozen" via the interior test.
+   */
+  obscuring: number;
 }
 
 /** Map zone stats to the stored MaskedFractions shape. SAR-only fields are null for optical. */
@@ -52,23 +68,23 @@ export function toOpticalMaskedFractions(z: ZoneMaskStats): MaskedFractions {
   };
 }
 
-const REASON_CODES = {
-  cloud: 'cloud',
-  cloudShadow: 'cloud_shadow',
-  snowIce: 'snow_ice',
-  terrainShadow: 'terrain_shadow',
-  noData: 'no_data',
-} as const;
+type MaskKey = 'cloud' | 'cloudShadow' | 'snowIce' | 'terrainShadow' | 'noData';
 
 /**
  * The reason with the largest fraction. Ties resolve by the fixed order
  * noData, cloud, cloudShadow, snowIce, terrainShadow for determinism.
+ * Callers zero out snowIce when it does not count as obscuring (1.1.0); `lake_ice`
+ * is decided separately, over the lake interior (see decide.sceneGate).
  */
-export function dominantMaskReason(z: ZoneMaskStats): (typeof REASON_CODES)[keyof typeof REASON_CODES] {
-  const order: (keyof typeof REASON_CODES)[] = ['noData', 'cloud', 'cloudShadow', 'snowIce', 'terrainShadow'];
+export function dominantMaskReason(
+  z: Omit<ZoneMaskStats, 'obscuring' | 'sclSnowLabel' | 'anyMasked'>,
+  snowReason: 'lake_ice' | 'snow_ice' = 'snow_ice',
+): 'cloud' | 'cloud_shadow' | 'snow_ice' | 'lake_ice' | 'terrain_shadow' | 'no_data' {
+  const codes = { cloud: 'cloud', cloudShadow: 'cloud_shadow', snowIce: snowReason, terrainShadow: 'terrain_shadow', noData: 'no_data' } as const;
+  const order: MaskKey[] = ['noData', 'cloud', 'cloudShadow', 'snowIce', 'terrainShadow'];
   let best = order[0]!;
   for (const k of order) if (z[k] > z[best]) best = k;
-  return REASON_CODES[best];
+  return codes[best];
 }
 
 /** Clamp EE mean-reducer output into [0, 1]; null/undefined (empty region) is treated as fully masked no-data. */

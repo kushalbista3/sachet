@@ -1,0 +1,66 @@
+{
+  "method": {
+    "name": "s2-mndwi-otsu",
+    "version": "1.1.0",
+    "supersedes": "s2-ndwi-otsu@1.0.0"
+  },
+  "status": "provisional",
+  "note": "Thresholds for the Sentinel-2 lake area method. Every value here is PROVISIONAL: set from very little real data (mostly one lake, Imja Tsho, 2023-2024) or from synthetic tests. Changing any value requires a new method version, because stored measurements are keyed by method name + version. Icebergs: water among icebergs counts as lake area (maintainer decision 2026-09-24, consistent with GLO): SCL snow/ice-labelled pixels that are dark in NIR and above the MNDWI threshold are counted as water and recorded as overrides. Multipart outlines: area is reported for water connected to the largest outline part (main lake); water connected only to other parts is reported separately.",
+  "thresholds": {
+    "separabilityFloor": {
+      "value": 0.8,
+      "status": "provisional",
+      "basis": "Synthetic Gaussian histograms only (Phase 2): a single Gaussian scores 0.64 and a uniform histogram 0.75. To be set from real scenes; the score is stored on every measurement for that purpose."
+    },
+    "minClassFraction": {
+      "value": 0.02,
+      "status": "provisional",
+      "basis": "Chosen in Phase 2 without real-scene calibration."
+    },
+    "snowIceNirMin": {
+      "value": 0.25,
+      "status": "provisional",
+      "basis": "Imja Tsho only. Surface reflectance B8 (NIR) at or above this is snow or ice, never water. Degraded summer water reached p95 0.23 (16/21 Jul 2023); snow-covered frozen lake p5 0.27 (17 Jan 2024); open water p95 0.14 (3 Nov 2023). Bright-NIR pixels are masked everywhere; they declare the lake frozen only through lakeIceMinInteriorFraction."
+    },
+    "degradedSwirMedianMin": {
+      "value": 0.03,
+      "status": "provisional",
+      "basis": "Imja Tsho only. Median B11 (SWIR, 1.6 um) over the delineated water above this marks the observation degraded. Open water median 0.006 (3 Nov 2023); degraded summer water 0.08 (Jul 2023)."
+    },
+    "indexDisagreementTolerance": {
+      "value": 0.2,
+      "status": "provisional",
+      "basis": "Chosen in Phase 2. Relative difference between the MNDWI (primary) and NDWI (cross-check) areas that raises the indexDisagreement flag."
+    },
+    "belowResolutionPixels": {
+      "value": 9,
+      "status": "provisional",
+      "basis": "Chosen in Phase 2 (10 m pixels). Fewer water pixels than this: no area stored."
+    },
+    "nearLimitPixels": {
+      "value": 100,
+      "status": "provisional",
+      "basis": "Chosen in Phase 2 (10 m pixels). Fewer water pixels than this: labelled near the resolution limit."
+    },
+    "nearLimitRelativeUncertainty": {
+      "value": 0.2,
+      "status": "provisional",
+      "basis": "Chosen in Phase 2. Relative area uncertainty above this: labelled near the resolution limit."
+    },
+    "lakeIceInteriorInsetM": {
+      "value": 20,
+      "status": "provisional",
+      "basis": "Maintainer decision (2026-09-24): lake ice is judged over the main outline part shrunk inward, so bright shoreline pixels cannot make an open lake look frozen. 20 m = two 10 m pixels; chosen without calibration. If the shrunk interior is empty (very small lakes), the un-shrunk part is used."
+    },
+    "lakeIceMinInteriorFraction": {
+      "value": 0.5,
+      "status": "provisional",
+      "basis": "Maintainer decision (2026-09-24): a lake is called frozen only when MOST of its interior is bright in NIR (B8 >= snowIceNirMin). 0.5 is the literal reading of 'most'; not calibrated."
+    },
+    "obscuringMaxFraction": {
+      "value": 0.1,
+      "status": "provisional",
+      "basis": "Chosen in Phase 2 without real-scene calibration. Above this fraction of cloud, cloud shadow, terrain shadow or no data over the main outline part + 30 m, the scene is a gap. Bright-NIR snow/ice does not count here (see lakeIce*)."
+    }
+  }
+}

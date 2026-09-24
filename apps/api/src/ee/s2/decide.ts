@@ -11,6 +11,9 @@ export interface DecisionInput {
   /** Scene footprint contains the whole search region. */
   covered: boolean;
   referenceZone: ZoneMaskStats;
+  /** See SceneGateInput. Defaults: NIR rule on with no interior ice measured → null; SCL label does not obscure. */
+  interiorLakeIce?: number | null;
+  snowLabelObscures?: boolean;
   /** Otsu on the primary index; absent if not reached. */
   otsu?: OtsuResult;
   /** Water pixels connected to the reference geometry; absent if not reached. */
@@ -28,11 +31,28 @@ export interface Decision {
   stoppedAt: 'coverage' | 'obscuration' | 'threshold' | 'delineation' | 'resolution' | 'complete';
 }
 
-/** Gate 1: is the scene usable at all over the lake? Null = continue. */
-export function sceneGate(covered: boolean, referenceZone: ZoneMaskStats, p: MethodParams = PARAMS): Decision | null {
-  if (!covered) return { status: 'failed', reason: 'not_covered', hasArea: false, stoppedAt: 'coverage' };
-  if (referenceZone.anyMasked > p.maxReferenceZoneMaskedFraction) {
-    return { status: 'obscured', reason: dominantMaskReason(referenceZone), hasArea: false, stoppedAt: 'obscuration' };
+export interface SceneGateInput {
+  covered: boolean;
+  referenceZone: ZoneMaskStats;
+  /** Fraction of the lake interior (main part shrunk inward) bright in NIR; null when the NIR rule is off. */
+  interiorLakeIce: number | null;
+  /** True only when the SCL snow label masks on its own (override rule off, 1.0.0 behaviour). */
+  snowLabelObscures: boolean;
+}
+
+/**
+ * Gate 1: is the scene usable over the lake? Null = continue.
+ *   coverage → lake ice (MOST of the interior bright in NIR) → obscuration
+ *   (cloud / cloud shadow / terrain shadow / no data over the main part + 30 m).
+ */
+export function sceneGate(g: SceneGateInput, p: MethodParams = PARAMS): Decision | null {
+  if (!g.covered) return { status: 'failed', reason: 'not_covered', hasArea: false, stoppedAt: 'coverage' };
+  if (g.interiorLakeIce !== null && g.interiorLakeIce >= p.lakeIceMinInteriorFraction) {
+    return { status: 'obscured', reason: 'lake_ice', hasArea: false, stoppedAt: 'obscuration' };
+  }
+  if (g.referenceZone.obscuring > p.obscuringMaxFraction) {
+    const z = g.snowLabelObscures ? g.referenceZone : { ...g.referenceZone, snowIce: 0 };
+    return { status: 'obscured', reason: dominantMaskReason(z, 'snow_ice'), hasArea: false, stoppedAt: 'obscuration' };
   }
   return null;
 }
@@ -44,7 +64,15 @@ export function thresholdGate(otsu: OtsuResult): Decision | null {
 }
 
 export function decide(input: DecisionInput, p: MethodParams = PARAMS): Decision {
-  const scene = sceneGate(input.covered, input.referenceZone, p);
+  const scene = sceneGate(
+    {
+      covered: input.covered,
+      referenceZone: input.referenceZone,
+      interiorLakeIce: input.interiorLakeIce ?? null,
+      snowLabelObscures: input.snowLabelObscures ?? false,
+    },
+    p,
+  );
   if (scene) return scene;
 
   if (!input.otsu) throw new Error('decide: otsu result required once the scene is clear');

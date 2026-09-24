@@ -34,6 +34,7 @@ export interface SceneImagery {
   trueColor: string;
   ndwi: string;
   sclMasked: string;
+  nirSnowIce: string;
   vis: Record<string, unknown>;
 }
 

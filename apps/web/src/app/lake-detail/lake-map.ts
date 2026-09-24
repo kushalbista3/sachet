@@ -53,6 +53,7 @@ export class LakeMap implements OnDestroy {
       base['True colour (B4/B3/B2)'] = L.tileLayer(img.trueColor, { attribution, maxZoom: 18 });
       base['NDWI'] = L.tileLayer(img.ndwi, { attribution, maxZoom: 18 });
       overlays['SCL masked pixels (magenta)'] = L.tileLayer(img.sclMasked, { opacity: 0.5, maxZoom: 18 });
+      overlays['Bright in NIR: snow/ice (white)'] = L.tileLayer(img.nirSnowIce, { opacity: 0.6, maxZoom: 18 });
     }
 
     const regions = (this.measurement()?.method.params['regions'] ?? null) as Record<string, GeoJSON.Geometry> | null;
@@ -68,6 +69,13 @@ export class LakeMap implements OnDestroy {
     if (water) {
       overlays['Water polygon (measured)'] = L.geoJSON(water as GeoJSON.Geometry, { style: { color: '#00e5ff', weight: 2, fillOpacity: 0.15 } });
     }
+    const others = (this.measurement()?.otherParts ?? []).map((o) => o.waterGeometry).filter((g) => g != null);
+    if (others.length) {
+      overlays['Water at other outline parts (not in lake area)'] = L.geoJSON(
+        { type: 'GeometryCollection', geometries: others } as unknown as GeoJSON.GeometryCollection,
+        { style: { color: '#b388ff', weight: 2, dashArray: '4 3', fillOpacity: 0.1 } },
+      );
+    }
 
     const defaultBase = Object.values(base)[0];
     if (defaultBase) {
@@ -75,7 +83,7 @@ export class LakeMap implements OnDestroy {
       this.layers.push(defaultBase);
     }
     for (const [name, layer] of Object.entries(overlays)) {
-      if (name !== 'SCL masked pixels (magenta)') {
+      if (name !== 'SCL masked pixels (magenta)' && name !== 'Bright in NIR: snow/ice (white)') {
         layer.addTo(map);
         this.layers.push(layer);
       }

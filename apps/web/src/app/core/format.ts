@@ -11,7 +11,8 @@ export const STATUS_LABEL: Record<MeasurementStatus, string> = {
 export const REASON_LABEL: Record<MeasurementReason, string> = {
   cloud: 'cloud over the lake',
   cloud_shadow: 'cloud shadow over the lake',
-  snow_ice: 'snow or ice over the lake',
+  snow_ice: 'labelled snow/ice over the lake (method 1.0.0)',
+  lake_ice: 'lake surface too bright in near-infrared to be open water (frozen)',
   terrain_shadow: 'terrain shadow over the lake',
   no_data: 'no data / defective pixels',
   not_covered: 'scene does not cover the whole search region',

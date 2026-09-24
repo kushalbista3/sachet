@@ -29,6 +29,8 @@ export const observationFields = () => ({
         pixelCount: { type: Number, required: true, min: 0 },
         resolutionM: { type: Number, required: true, min: 0 },
         areaUncertaintyM2: { type: Number, required: true, min: 0 },
+        // Absent on method 1.0.0 records.
+        edgeResolutionM: { type: Number, default: null, min: 0 },
         nearResolutionLimit: { type: Boolean, required: true },
       },
       { _id: false },
@@ -88,6 +90,55 @@ export const observationFields = () => ({
     required: true,
   },
   waterGeometry: { type: polygonalGeometrySchema(), default: null },
+  // The fields below are absent (null) on method 1.0.0 records.
+  waterIndex: { type: String, enum: [...WATER_INDICES, null], default: null },
+  separation: {
+    type: new Schema(
+      {
+        index: { type: String, enum: WATER_INDICES, required: true },
+        score: { type: Number, required: true, min: 0, max: 1 },
+        floor: { type: Number, required: true, min: 0, max: 1 },
+        passed: { type: Boolean, required: true },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
+  quality: {
+    type: new Schema(
+      {
+        degraded: { type: Boolean, required: true },
+        swirMedian: { type: Number, default: null },
+        swirThreshold: { type: Number, required: true },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
+  otherParts: {
+    type: [
+      new Schema(
+        {
+          partIndex: { type: Number, required: true, min: 0 },
+          pixelCount: { type: Number, required: true, min: 0 },
+          areaM2: { type: Number, required: true, min: 0 },
+          waterGeometry: { type: polygonalGeometrySchema(), default: null },
+        },
+        { _id: false },
+      ),
+    ],
+    default: [],
+  },
+  overrides: {
+    type: new Schema(
+      {
+        sclSnowToWaterPixels: { type: Number, required: true, min: 0 },
+        sclSnowToWaterFraction: { type: Number, required: true, min: 0, max: 1 },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
 });
 
 interface ObservationLike {

@@ -10,7 +10,7 @@ import {
 import type { OtsuResult } from '../src/ee/s2/otsu.js';
 import { PARAMS } from '../src/ee/s2/params.js';
 
-const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, terrainShadow: 0, noData: 0, anyMasked: 0 };
+const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, sclSnowLabel: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
 const separable: OtsuResult = { threshold: 0.05, separability: 0.85, lowerFraction: 0.7, upperFraction: 0.3, totalCount: 5000, separable: true };
 const clearScene: DecisionInput = { covered: true, referenceZone: clear, otsu: separable, waterPixelCount: 2000, touchesBufferEdge: false, touchesMask: false };
 
@@ -73,31 +73,60 @@ describe('decide', () => {
     expect(decide({ ...clearScene, covered: false })).toMatchObject({ status: 'failed', reason: 'not_covered', hasArea: false });
   });
 
-  test('masked fraction above the limit is obscured with the dominant reason and no area', () => {
-    const referenceZone = { ...clear, cloud: 0.35, cloudShadow: 0.05, anyMasked: 0.4 };
+  test('obscuring fraction above the limit is obscured with the dominant reason and no area', () => {
+    const referenceZone = { ...clear, cloud: 0.35, cloudShadow: 0.05, anyMasked: 0.4, obscuring: 0.4 };
     expect(decide({ ...clearScene, referenceZone })).toMatchObject({ status: 'obscured', reason: 'cloud', hasArea: false });
   });
 
-  test('masked fraction exactly at the limit is still a clear observation', () => {
-    const referenceZone = { ...clear, cloud: PARAMS.maxReferenceZoneMaskedFraction, anyMasked: PARAMS.maxReferenceZoneMaskedFraction };
+  test('obscuring fraction exactly at the limit is still a clear observation', () => {
+    const f = PARAMS.obscuringMaxFraction;
+    const referenceZone = { ...clear, cloud: f, anyMasked: f, obscuring: f };
     expect(decide({ ...clearScene, referenceZone }).status).toBe('ok');
   });
 
-  test('frozen / snow-covered lake is obscured by snow_ice', () => {
-    const referenceZone = { ...clear, snowIce: 0.9, anyMasked: 0.9 };
-    expect(decide({ ...clearScene, referenceZone })).toMatchObject({ status: 'obscured', reason: 'snow_ice' });
-  });
-
   test('terrain shadow over the lake is obscured by terrain_shadow', () => {
-    const referenceZone = { ...clear, terrainShadow: 0.5, anyMasked: 0.5 };
+    const referenceZone = { ...clear, terrainShadow: 0.5, anyMasked: 0.5, obscuring: 0.5 };
     expect(decide({ ...clearScene, referenceZone })).toMatchObject({ status: 'obscured', reason: 'terrain_shadow' });
   });
 
   test('obscuration is decided before the threshold is needed', () => {
-    const referenceZone = { ...clear, cloud: 1, anyMasked: 1 };
+    const referenceZone = { ...clear, cloud: 1, anyMasked: 1, obscuring: 1 };
     expect(decide({ covered: true, referenceZone }).status).toBe('obscured');
   });
+});
 
+describe('lake ice (judged over the interior: outline part shrunk inward)', () => {
+  test('most of the interior bright in NIR → lake_ice record with no area', () => {
+    const d = decide({ ...clearScene, interiorLakeIce: PARAMS.lakeIceMinInteriorFraction });
+    expect(d).toMatchObject({ status: 'obscured', reason: 'lake_ice', hasArea: false });
+  });
+
+  test('less than most of the interior bright → not frozen, measured', () => {
+    expect(decide({ ...clearScene, interiorLakeIce: PARAMS.lakeIceMinInteriorFraction - 0.01 })).toMatchObject({ status: 'ok', hasArea: true });
+  });
+
+  test('bright shoreline pixels (outline + 30 m) never make an open lake frozen or obscured', () => {
+    // 60% of the reference zone bright in NIR (snowIce masked), but the interior is open water
+    const referenceZone = { ...clear, snowIce: 0.6, anyMasked: 0.6, obscuring: 0 };
+    expect(decide({ ...clearScene, referenceZone, interiorLakeIce: 0.02 })).toMatchObject({ status: 'ok', hasArea: true });
+  });
+
+  test('icebergs: SCL snow label on the water does not obscure the lake (counted as overrides instead)', () => {
+    const referenceZone = { ...clear, sclSnowLabel: 0.9, obscuring: 0 };
+    expect(decide({ ...clearScene, referenceZone, interiorLakeIce: 0.1 })).toMatchObject({ status: 'ok', hasArea: true });
+  });
+
+  test('with the NIR rule off (null) there is no lake-ice test', () => {
+    expect(decide({ ...clearScene, interiorLakeIce: null })).toMatchObject({ status: 'ok' });
+  });
+
+  test('legacy behaviour (override off): the SCL snow label obscures and is reported as snow_ice', () => {
+    const referenceZone = { ...clear, snowIce: 0.9, sclSnowLabel: 0.9, anyMasked: 0.9, obscuring: 0.9 };
+    expect(decide({ ...clearScene, referenceZone, snowLabelObscures: true })).toMatchObject({ status: 'obscured', reason: 'snow_ice' });
+  });
+});
+
+describe('decide (continued)', () => {
   test('non-separable histogram fails without an area', () => {
     const otsu = { ...separable, separable: false, failure: 'low_separability' as const };
     expect(decide({ ...clearScene, otsu })).toMatchObject({ status: 'failed', reason: 'threshold_not_separable', hasArea: false });

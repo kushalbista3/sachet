@@ -30,10 +30,12 @@ describe('region buffers', () => {
 });
 
 describe('area uncertainty', () => {
-  test('area is pixel count × pixel area and σ is half a pixel along the perimeter', () => {
+  test('area is pixel count × 10 m pixel area; σ is half a 20 m edge pixel (B11) along the perimeter', () => {
     const u = areaUncertainty(10_000, 4_000); // 1 km², 4 km perimeter
     expect(u.areaM2).toBe(1_000_000);
-    expect(u.areaUncertaintyM2).toBe(20_000);
+    expect(u.resolutionM).toBe(10);
+    expect(u.edgeResolutionM).toBe(20);
+    expect(u.areaUncertaintyM2).toBe(40_000); // 0.5 × 4000 m × 20 m
     expect(u.nearResolutionLimit).toBe(false);
   });
 
@@ -42,7 +44,9 @@ describe('area uncertainty', () => {
   });
 
   test('high relative uncertainty is labelled near the resolution limit', () => {
-    // 200 px = 20,000 m²; a very convoluted 1,000 m perimeter gives σ = 5,000 m² (25%)
+    // 200 px = 20,000 m²; a 1,000 m perimeter gives σ = 0.5 × 1000 × 20 = 10,000 m² (50%)
     expect(areaUncertainty(200, 1_000).nearResolutionLimit).toBe(true);
+    // 400 px = 40,000 m²; an 800 m perimeter gives σ = 8,000 m² (20%, not above the limit)
+    expect(areaUncertainty(400, 800).nearResolutionLimit).toBe(false);
   });
 });

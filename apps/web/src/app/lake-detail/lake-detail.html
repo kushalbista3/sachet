@@ -60,6 +60,16 @@
                   @if (m.areaM2 != null) {
                     {{ km2(m.areaM2) }} ± {{ km2(m.uncertainty?.areaUncertaintyM2) }} km²
                     @if (m.status === 'partial') { <span class="warn">(possibly truncated)</span> }
+                    @if (m.otherParts?.length) {
+            <dt>Other outline parts</dt>
+            <dd>
+              @for (o of m.otherParts; track o.partIndex) {
+                part {{ o.partIndex }}: {{ o.areaM2 | number: '1.0-0' }} m² of water ({{ o.pixelCount | number }} px)<br />
+              }
+              <span class="muted">Not included in the lake area above, which is the water connected to the largest outline part.</span>
+            </dd>
+          }
+          @if (m.quality?.degraded) { <span class="warn">(degraded)</span> }
                 @if (m.carriedFrom) { <span class="muted">(candidate observation)</span> }
                   } @else {
                     <span class="muted">{{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}</span>
@@ -83,7 +93,7 @@
           <dd>
             @if (m.areaM2 != null) {
               {{ m.areaM2 | number: '1.0-0' }} m² ± {{ m.uncertainty?.areaUncertaintyM2 | number: '1.0-0' }} m²
-              ({{ m.uncertainty?.pixelCount | number }} px at {{ m.uncertainty?.resolutionM }} m)
+              ({{ m.uncertainty?.pixelCount | number }} px at {{ m.uncertainty?.resolutionM }} m{{ m.uncertainty?.edgeResolutionM ? '; edge uncertainty from ' + m.uncertainty?.edgeResolutionM + ' m pixels' : '' }})
               @if (m.uncertainty?.nearResolutionLimit) { <br /><span class="warn">Near the sensor's resolution limit</span> }
             } @else {
               <span class="muted">No area: nothing is estimated for this date</span>
@@ -92,6 +102,9 @@
 
           @if (m.flags.touchesBufferEdge) { <dt></dt><dd class="warn">Water reaches the search-region edge; the true extent may be larger.</dd> }
           @if (m.flags.touchesMask) { <dt></dt><dd class="warn">Water borders masked pixels; the true extent may be larger.</dd> }
+          @if (m.quality?.degraded) {
+            <dt></dt><dd class="warn">Degraded: SWIR over the water is {{ m.quality?.swirMedian | number: '1.3-3' }} (open water is near 0; limit {{ m.quality?.swirThreshold }}). Haze, thin cloud, floating ice or heavy sediment. Kept and shown, but excluded from growth flags by default.</dd>
+          }
           @if (m.flags.indexDisagreement) { <dt></dt><dd class="warn">NDWI and MNDWI areas disagree by more than {{ params()['constants']?.indexDisagreementTolerance * 100 }}%.</dd> }
 
           <dt>Sensor</dt><dd>Sentinel-2 L2A ({{ m.meta.sensor }})</dd>
@@ -101,17 +114,30 @@
           @if (m.carriedFrom; as cf) {
             <dt>Origin</dt><dd>Observed while candidate {{ cf.candidateId }} was under review; carried over on confirmation.</dd>
           }
+          <dt>Water index</dt><dd>{{ m.waterIndex ?? 'NDWI (method 1.0.0)' }}</dd>
           <dt>Threshold</dt>
           <dd>
             @if (m.threshold) {
-              {{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }} (Otsu over reference outline + {{ m.threshold.bufferM | number: '1.0-0' }} m;
-              separability {{ params()['otsu']?.NDWI?.separability | number: '1.2-2' }})
+              {{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }} (Otsu over reference outline + {{ m.threshold.bufferM | number: '1.0-0' }} m)
             } @else { <span class="muted">not reached</span> }
           </dd>
+          <dt>Separation</dt>
+          <dd>
+            @if (m.separation; as sep) {
+              {{ sep.index }} {{ sep.score | number: '1.3-3' }} against floor {{ sep.floor }} (provisional):
+              <span [class.ok]="sep.passed" [class.bad]="!sep.passed">{{ sep.passed ? 'passed' : 'not separable' }}</span>
+            } @else if (params()['otsu']) {
+              {{ params()['otsu']?.NDWI?.separability | number: '1.3-3' }} (NDWI, method 1.0.0)
+            } @else { <span class="muted">not reached</span> }
+          </dd>
+          @if (m.overrides; as o) {
+            <dt>SCL snow overrides</dt>
+            <dd>{{ o.sclSnowToWaterPixels | number }} water px were labelled snow/ice by SCL ({{ pct(o.sclSnowToWaterFraction) }} of the water)</dd>
+          }
           @if (params()['crossCheck']; as cc) {
             <dt>Cross-check</dt>
             <dd>
-              @if (cc.threshold != null) { MNDWI &gt; {{ cc.threshold | number: '1.3-3' }}: {{ cc.areaM2 | number: '1.0-0' }} m² }
+              @if (cc.threshold != null) { {{ cc.index }} &gt; {{ cc.threshold | number: '1.3-3' }}: {{ cc.areaM2 | number: '1.0-0' }} m² }
               @else { <span class="muted">{{ cc.note }}</span> }
             </dd>
           }

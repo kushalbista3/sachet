@@ -11,7 +11,7 @@ import { env } from '../config/env.js';
 import { CATALOG } from './catalog.js';
 import { findS2Scenes, measureS2Scene, type MeasurementInput, type S2Target, type S2SceneSearch } from './s2/measureS2.js';
 import { SCL_MASK_CLASSES } from './s2/masking.js';
-import { METHOD_NAME as S2_METHOD_NAME, METHOD_VERSION as S2_METHOD_VERSION, S2_COLLECTION } from './s2/params.js';
+import { METHOD_NAME as S2_METHOD_NAME, METHOD_VERSION as S2_METHOD_VERSION, PARAMS as S2_PARAMS, S2_COLLECTION } from './s2/params.js';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const INIT_RETRY_INTERVAL_MS = 60_000;
@@ -208,14 +208,17 @@ export const S2_VIS = {
   trueColor: { bands: ['B4', 'B3', 'B2'], min: 0, max: 3000, gamma: 1.2 },
   ndwi: { min: -0.5, max: 0.5, palette: ['8c510a', 'f6e8c3', 'c7eae5', '01665e'] },
   masked: { min: 0, max: 1, palette: ['ff00ff'] },
+  nirSnowIce: { min: 0, max: 1, palette: ['ffffff'] },
 } as const;
 
 export interface SceneTiles {
   sceneAssetId: string;
   trueColor: string;
   ndwi: string;
-  /** Pixels excluded by SCL cloud / shadow / snow / no-data classes (terrain shadow not shown). */
+  /** Pixels carrying SCL cloud / shadow / snow-ice / no-data labels (terrain shadow not shown). */
   sclMasked: string;
+  /** Pixels bright enough in NIR (B8 ≥ snowIceNirMin) to be snow/ice: never counted as water (1.1.0). */
+  nirSnowIce: string;
   vis: typeof S2_VIS;
 }
 
@@ -223,7 +226,7 @@ export interface SceneTiles {
 export async function s2SceneTiles(sceneId: string): Promise<SceneTiles> {
   const sceneAssetId = `${S2_COLLECTION}/${sceneId}`;
   const img = () => ee.Image(sceneAssetId);
-  const [trueColor, ndwi, sclMasked] = await Promise.all([
+  const [trueColor, ndwi, sclMasked, nirSnowIce] = await Promise.all([
     getMapTiles(img, S2_VIS.trueColor),
     getMapTiles(() => img().normalizedDifference(['B3', 'B8']), S2_VIS.ndwi),
     getMapTiles(() => {
@@ -231,6 +234,7 @@ export async function s2SceneTiles(sceneId: string): Promise<SceneTiles> {
       const classes = Object.values(SCL_MASK_CLASSES).flat();
       return classes.reduce((acc: any, c) => acc.or(scl.eq(c)), ee.Image(0)).selfMask();
     }, S2_VIS.masked),
+    getMapTiles(() => img().select('B8').divide(10000).gte(S2_PARAMS.snowIceNirMin).selfMask(), S2_VIS.nirSnowIce),
   ]);
-  return { sceneAssetId, trueColor, ndwi, sclMasked, vis: S2_VIS };
+  return { sceneAssetId, trueColor, ndwi, sclMasked, nirSnowIce, vis: S2_VIS };
 }
