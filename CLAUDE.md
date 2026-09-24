@@ -96,3 +96,37 @@ before using them. Ask me before adding any source I have not named.
 - Small supraglacial lakes are the weakest case in the literature. Claims about
   them rest on Sachet's own backtest, reported honestly, including misses.
 - Sachet complements DHM's in-situ early-warning sensors. It does not replace them.
+
+
+## UI design rules
+Audience: hydrologists and disaster officials (DHM, NDRRMA, ICIMOD) and hackathon
+judges. The interface must feel calm, precise and trustworthy — a scientific
+instrument, not an alarm system.
+
+Language: "flagged for review", "abnormal growth", "no clear observation", "lower
+bound", "near resolution limit". Never "danger", "warning", "risk score",
+"prediction", "imminent".
+
+Colour (tokens, defined once):
+- Ink #0F1B2D (text), Slate #4A5B73 (secondary text), Paper #F7F9FB (background),
+  Line #DCE3EA (borders)
+- Water #1F6FB2 (lake outlines, optical series)
+- Radar #6B5CA5 (radar series)
+- Reference #C27C0E (GLO / ICIMOD reference data)
+- Review #B7791F (flagged for review) — amber, never red
+- Gap #9AA5B1 (no clear observation, not assessed)
+- Confirmed #2F855A (reviewed and confirmed by a person)
+- Error #B42318 (system errors only, never hazard)
+Colour never carries meaning alone: every status also has a text label or icon.
+
+Type: Inter for text; a monospace (JetBrains Mono or IBM Plex Mono) for numbers,
+dates, scene IDs and coordinates.
+
+Principles:
+- Map first. Every lake is one click from its evidence.
+- Every number shows its source (sensor, scene ID, date, method version).
+- Gaps are visible, never hidden or interpolated.
+- Partial measurements are drawn as lower bounds (open markers).
+- Every page has loading, empty and error states.
+- Must work at 1440px and 1280px (projector) without horizontal scroll.
+- One icon set (lucide or the Angular equivalent). No emojis.
