@@ -13,6 +13,7 @@ secrets/
 *-key.json
 *.key.json
 *service-account*.json
+*sachet-509601-94a541079db1.json
 *.pem
 
 # Source data supplied by the maintainer is kept out of git

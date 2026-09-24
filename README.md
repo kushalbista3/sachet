@@ -24,6 +24,21 @@ apps/web          Angular (standalone components)
 4. `npm run dev:api` (port 3000) and `npm run dev:web` (port 4200, which proxies `/api`)
 
 `GET /api/health` reports MongoDB, Earth Engine reachability and per-dataset access.
+`npm test` runs the unit tests (Otsu, masking and status rules, buffers and uncertainty, model validation).
+
+## Measuring a lake (Sentinel-2)
+```
+POST /api/lakes/:lakeId/measurements   {"date": "YYYY-MM-DD", "sensor": "S2"}
+GET  /api/lakes/:lakeId/measurements
+GET  /api/measurements/:id             # full record with method parameters and water polygon
+GET  /api/measurements/:id/imagery     # fresh Earth Engine tile URLs for that scene
+```
+Each call produces one record per scene:
+- An area, with uncertainty, threshold and full provenance.
+- Or an explicit "no clear observation" (`obscured`, `failed`, `below_resolution`) with a reason and no area.
+
+A scene already measured with the same method version is never recomputed.
+In the web app, open a lake at `/lakes/:lakeId` to measure a date and compare the water polygon with the scene imagery.
 
 ## Loading a lake inventory
 The `lakes` collection stays empty until a real inventory is loaded:

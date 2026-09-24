@@ -28,7 +28,7 @@ export async function connectMongo(): Promise<void> {
     throw new Error('MONGODB_URI is not set');
   }
   try {
-    await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });
+    await mongoose.connect(env.MONGODB_URI, { dbName: env.MONGODB_DB, serverSelectionTimeoutMS: 10_000 });
     await ensureLakeCollection();
     await ensureMeasurementCollection();
     lastError = undefined;

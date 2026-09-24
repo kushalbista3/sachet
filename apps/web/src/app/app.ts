@@ -1,13 +1,12 @@
 import { Component } from '@angular/core';
-import { Health } from './health/health';
-import { Lakes } from './lakes/lakes';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  imports: [Health, Lakes],
+  imports: [RouterOutlet, RouterLink],
   template: `
     <header class="top">
-      <h1>Sachet <span lang="ne">सचेत</span></h1>
+      <h1><a routerLink="/" class="home">Sachet <span lang="ne">सचेत</span></a></h1>
       <p class="scope">
         Satellite screening of Himalayan glacial lakes for abnormal growth. Lakes are
         <strong>flagged for review</strong> by people; nothing is issued automatically.
@@ -18,8 +17,7 @@ import { Lakes } from './lakes/lakes';
       </p>
     </header>
     <main>
-      <app-lakes />
-      <app-health />
+      <router-outlet />
     </main>
   `,
 })

@@ -1,0 +1,123 @@
+import { decide, type DecisionInput } from '../src/ee/s2/decide.js';
+import {
+  SCL_MASK_CLASSES,
+  dominantMaskReason,
+  sanitizeFraction,
+  sclMaskReason,
+  toOpticalMaskedFractions,
+  type ZoneMaskStats,
+} from '../src/ee/s2/masking.js';
+import type { OtsuResult } from '../src/ee/s2/otsu.js';
+import { PARAMS } from '../src/ee/s2/params.js';
+
+const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, terrainShadow: 0, noData: 0, anyMasked: 0 };
+const separable: OtsuResult = { threshold: 0.05, separability: 0.85, lowerFraction: 0.7, upperFraction: 0.3, totalCount: 5000, separable: true };
+const clearScene: DecisionInput = { covered: true, seedZone: clear, otsu: separable, waterPixelCount: 2000, touchesBufferEdge: false, touchesMask: false };
+
+describe('SCL mask classes', () => {
+  test.each([
+    [0, 'noData'],
+    [1, 'noData'],
+    [3, 'cloudShadow'],
+    [8, 'cloud'],
+    [9, 'cloud'],
+    [10, 'cloud'],
+    [11, 'snowIce'],
+  ])('class %i is masked as %s', (scl, reason) => {
+    expect(sclMaskReason(scl)).toBe(reason);
+  });
+
+  test.each([2, 4, 5, 6, 7])('class %i is usable (dark area and water are never masked by SCL)', (scl) => {
+    expect(sclMaskReason(scl)).toBeNull();
+  });
+
+  test('every masked class maps to exactly one reason', () => {
+    const all = Object.values(SCL_MASK_CLASSES).flat();
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe('masked fractions', () => {
+  test('optical records mark SAR-only masks as not applicable (null), not zero', () => {
+    const f = toOpticalMaskedFractions({ ...clear, cloud: 0.2 });
+    expect(f.layover).toBeNull();
+    expect(f.radarShadow).toBeNull();
+    expect(f.cloud).toBe(0.2);
+  });
+
+  test('dominant reason picks the largest fraction', () => {
+    expect(dominantMaskReason({ ...clear, cloud: 0.1, snowIce: 0.4, anyMasked: 0.45 })).toBe('snow_ice');
+    expect(dominantMaskReason({ ...clear, terrainShadow: 0.3, anyMasked: 0.3 })).toBe('terrain_shadow');
+  });
+
+  test('dominant reason ties resolve in a fixed order', () => {
+    expect(dominantMaskReason({ ...clear, cloud: 0.2, cloudShadow: 0.2, anyMasked: 0.4 })).toBe('cloud');
+  });
+
+  test('sanitizeFraction clamps and treats missing values as fully masked', () => {
+    expect(sanitizeFraction(0.3)).toBe(0.3);
+    expect(sanitizeFraction(1.0000001)).toBe(1);
+    expect(sanitizeFraction(-0.1)).toBe(0);
+    expect(sanitizeFraction(null)).toBe(1);
+    expect(sanitizeFraction(undefined)).toBe(1);
+    expect(sanitizeFraction(Number.NaN)).toBe(1);
+  });
+});
+
+describe('decide', () => {
+  test('clear scene with a resolved lake is ok with an area', () => {
+    expect(decide(clearScene)).toEqual({ status: 'ok', reason: null, hasArea: true, stoppedAt: 'complete' });
+  });
+
+  test('footprint not covering the search region fails as not_covered', () => {
+    expect(decide({ ...clearScene, covered: false })).toMatchObject({ status: 'failed', reason: 'not_covered', hasArea: false });
+  });
+
+  test('masked fraction above the limit is obscured with the dominant reason and no area', () => {
+    const seedZone = { ...clear, cloud: 0.35, cloudShadow: 0.05, anyMasked: 0.4 };
+    expect(decide({ ...clearScene, seedZone })).toMatchObject({ status: 'obscured', reason: 'cloud', hasArea: false });
+  });
+
+  test('masked fraction exactly at the limit is still a clear observation', () => {
+    const seedZone = { ...clear, cloud: PARAMS.maxSeedZoneMaskedFraction, anyMasked: PARAMS.maxSeedZoneMaskedFraction };
+    expect(decide({ ...clearScene, seedZone }).status).toBe('ok');
+  });
+
+  test('frozen / snow-covered lake is obscured by snow_ice', () => {
+    const seedZone = { ...clear, snowIce: 0.9, anyMasked: 0.9 };
+    expect(decide({ ...clearScene, seedZone })).toMatchObject({ status: 'obscured', reason: 'snow_ice' });
+  });
+
+  test('terrain shadow over the lake is obscured by terrain_shadow', () => {
+    const seedZone = { ...clear, terrainShadow: 0.5, anyMasked: 0.5 };
+    expect(decide({ ...clearScene, seedZone })).toMatchObject({ status: 'obscured', reason: 'terrain_shadow' });
+  });
+
+  test('obscuration is decided before the threshold is needed', () => {
+    const seedZone = { ...clear, cloud: 1, anyMasked: 1 };
+    expect(decide({ covered: true, seedZone }).status).toBe('obscured');
+  });
+
+  test('non-separable histogram fails without an area', () => {
+    const otsu = { ...separable, separable: false, failure: 'low_separability' as const };
+    expect(decide({ ...clearScene, otsu })).toMatchObject({ status: 'failed', reason: 'threshold_not_separable', hasArea: false });
+  });
+
+  test('no water connected to the seed fails as no_water_detected, never an area of zero', () => {
+    expect(decide({ ...clearScene, waterPixelCount: 0 })).toMatchObject({ status: 'failed', reason: 'no_water_detected', hasArea: false });
+  });
+
+  test('fewer pixels than the resolution floor is below_resolution without an area', () => {
+    const d = decide({ ...clearScene, waterPixelCount: PARAMS.belowResolutionPixels - 1 });
+    expect(d).toMatchObject({ status: 'below_resolution', reason: 'below_resolution', hasArea: false });
+    expect(decide({ ...clearScene, waterPixelCount: PARAMS.belowResolutionPixels }).status).toBe('ok');
+  });
+
+  test.each([
+    [{ touchesBufferEdge: true, touchesMask: false }],
+    [{ touchesBufferEdge: false, touchesMask: true }],
+    [{ touchesBufferEdge: true, touchesMask: true }],
+  ])('water touching the buffer edge or a mask is partial with an area (%o)', (flags) => {
+    expect(decide({ ...clearScene, ...flags })).toEqual({ status: 'partial', reason: null, hasArea: true, stoppedAt: 'complete' });
+  });
+});

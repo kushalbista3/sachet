@@ -5,9 +5,13 @@
  */
 import { readFile } from 'node:fs/promises';
 import ee, { type ComputedObject } from '@google/earthengine';
+import type { LakeGeometry } from '@sachet/shared';
 import type { CollectionAccess } from '@sachet/shared';
 import { env } from '../config/env.js';
 import { CATALOG } from './catalog.js';
+import { findS2Scenes, measureS2Scene, type MeasurementInput, type S2Lake, type S2SceneSearch } from './s2/measureS2.js';
+import { SCL_MASK_CLASSES } from './s2/masking.js';
+import { METHOD_VERSION as S2_METHOD_VERSION, S2_COLLECTION } from './s2/params.js';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const INIT_RETRY_INTERVAL_MS = 60_000;
@@ -52,13 +56,13 @@ async function readServiceAccountKey(path: string): Promise<{ client_email: stri
 
 function authenticate(key: object): Promise<void> {
   return new Promise((resolve, reject) => {
-    ee.data.authenticateViaPrivateKey(key, resolve, (e) => reject(new Error(`EE authentication failed: ${e}`)));
+    ee.data.authenticateViaPrivateKey(key, resolve, (e: string) => reject(new Error(`EE authentication failed: ${e}`)));
   });
 }
 
 function initialize(project: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    ee.initialize(null, null, resolve, (e) => reject(new Error(`EE initialization failed: ${errorMessage(e)}`)), null, project);
+    ee.initialize(null, null, resolve, (e: unknown) => reject(new Error(`EE initialization failed: ${errorMessage(e)}`)), null, project);
   });
 }
 
@@ -101,9 +105,9 @@ async function ensureInitialized(): Promise<void> {
  * because constructing ee.* objects before initialization makes the client issue an
  * unauthenticated request; the builder only runs once the client is initialized.
  */
-export async function evaluate<T>(build: () => ComputedObject, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+export async function evaluate<T>(build: () => unknown, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
   await ensureInitialized();
-  const obj = build();
+  const obj = build() as ComputedObject;
   const call = new Promise<T>((resolve, reject) => {
     obj.evaluate((result, error) => (error ? reject(new Error(error)) : resolve(result as T)));
   });
@@ -114,7 +118,7 @@ export async function evaluate<T>(build: () => ComputedObject, timeoutMs = DEFAU
 export async function getAssetInfo(assetId: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Record<string, unknown>> {
   await ensureInitialized();
   const call = new Promise<Record<string, unknown>>((resolve, reject) => {
-    ee.data.getAsset(assetId, (result, error) => {
+    ee.data.getAsset(assetId, (result: Record<string, unknown> | null, error?: string) => {
       if (error) reject(new Error(error));
       else if (!result) reject(new Error('Asset not found'));
       else resolve(result);
@@ -148,14 +152,85 @@ export async function earthEngineHealth(): Promise<EarthEngineHealth> {
 /** Checks read access to every catalog asset in parallel. */
 export async function checkCollections(): Promise<CollectionAccess[]> {
   return Promise.all(
-    CATALOG.map(async ({ key, assetId }): Promise<CollectionAccess> => {
+    CATALOG.map(async ({ key, assetId, confirmed }): Promise<CollectionAccess> => {
       try {
         const info = await getAssetInfo(assetId, 15_000);
         const assetType = typeof info['type'] === 'string' ? info['type'] : undefined;
-        return { key, assetId, accessible: true, ...(assetType ? { assetType } : {}) };
+        return { key, assetId, confirmed, accessible: true, ...(assetType ? { assetType } : {}) };
       } catch (err) {
-        return { key, assetId, accessible: false, error: errorMessage(err) };
+        return { key, assetId, confirmed, accessible: false, error: errorMessage(err) };
       }
     }),
   );
+}
+
+/** Promise wrapper for ee.Image.getMapId(); returns an XYZ tile URL template. */
+async function getMapTiles(build: () => unknown, visParams: Record<string, unknown>, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<string> {
+  await ensureInitialized();
+  const image = build() as { getMapId: (vis: object, cb: (m: { urlFormat?: string } | undefined, err?: string) => void) => void };
+  const call = new Promise<string>((resolve, reject) => {
+    image.getMapId(visParams, (mapId, error) => {
+      if (error || !mapId?.urlFormat) reject(new Error(error ?? 'getMapId returned no tile URL'));
+      else resolve(mapId.urlFormat);
+    });
+  });
+  return withTimeout(call, timeoutMs, 'EE getMapId');
+}
+
+// ---- Sentinel-2 lake area measurement --------------------------------------------------
+
+export type { MeasurementInput, S2SceneSearch };
+export { S2_METHOD_VERSION };
+
+/** Throws if Earth Engine is not configured or cannot be initialized. */
+export async function ensureEarthEngine(): Promise<void> {
+  await ensureInitialized();
+}
+
+export interface S2LakeInput {
+  lakeId: string;
+  seedGeometry: LakeGeometry;
+  seedAreaM2: number;
+}
+
+/** Step A: S2 granules for one UTC date over the lake, ranked; chosen is null if none acquired. */
+export async function findS2ScenesForLake(lake: S2LakeInput, date: string): Promise<S2SceneSearch> {
+  return findS2Scenes(evaluate, lake as S2Lake, date);
+}
+
+/** Steps B+C for the chosen granule; always returns a record (area or explicit no-observation). */
+export async function measureS2(lake: S2LakeInput, search: S2SceneSearch): Promise<MeasurementInput> {
+  return measureS2Scene(evaluate, lake as S2Lake, search);
+}
+
+/** Display parameters for scene tiles; recorded here so the viewer's imagery is reproducible. */
+export const S2_VIS = {
+  trueColor: { bands: ['B4', 'B3', 'B2'], min: 0, max: 3000, gamma: 1.2 },
+  ndwi: { min: -0.5, max: 0.5, palette: ['8c510a', 'f6e8c3', 'c7eae5', '01665e'] },
+  masked: { min: 0, max: 1, palette: ['ff00ff'] },
+} as const;
+
+export interface SceneTiles {
+  sceneAssetId: string;
+  trueColor: string;
+  ndwi: string;
+  /** Pixels excluded by SCL cloud / shadow / snow / no-data classes (terrain shadow not shown). */
+  sclMasked: string;
+  vis: typeof S2_VIS;
+}
+
+/** XYZ tile URLs for one S2 scene. Tile URLs expire; request fresh ones per view. */
+export async function s2SceneTiles(sceneId: string): Promise<SceneTiles> {
+  const sceneAssetId = `${S2_COLLECTION}/${sceneId}`;
+  const img = () => ee.Image(sceneAssetId);
+  const [trueColor, ndwi, sclMasked] = await Promise.all([
+    getMapTiles(img, S2_VIS.trueColor),
+    getMapTiles(() => img().normalizedDifference(['B3', 'B8']), S2_VIS.ndwi),
+    getMapTiles(() => {
+      const scl = img().select('SCL');
+      const classes = Object.values(SCL_MASK_CLASSES).flat();
+      return classes.reduce((acc: any, c) => acc.or(scl.eq(c)), ee.Image(0)).selfMask();
+    }, S2_VIS.masked),
+  ]);
+  return { sceneAssetId, trueColor, ndwi, sclMasked, vis: S2_VIS };
 }

@@ -1,7 +1,8 @@
 import mongoose, { Schema, type InferSchemaType } from 'mongoose';
-import { MEASUREMENT_STATUSES, SENSORS, WATER_INDICES } from '@sachet/shared';
+import { MEASUREMENT_REASONS, MEASUREMENT_STATUSES, SENSORS, WATER_INDICES } from '@sachet/shared';
 
-const fraction = { type: Number, required: true, min: 0, max: 1 };
+// Null = not applicable to this sensor; never coerced to 0.
+const fraction = { type: Number, default: null, min: 0, max: 1 };
 
 const MeasurementSchema = new Schema(
   {
@@ -58,6 +59,7 @@ const MeasurementSchema = new Schema(
         {
           cloud: fraction,
           cloudShadow: fraction,
+          snowIce: fraction,
           terrainShadow: fraction,
           layover: fraction,
           radarShadow: fraction,
@@ -67,7 +69,30 @@ const MeasurementSchema = new Schema(
       ),
       required: true,
     },
+    cloudFraction: { type: Number, default: null, min: 0, max: 1 },
     status: { type: String, enum: MEASUREMENT_STATUSES, required: true },
+    reason: { type: String, enum: [...MEASUREMENT_REASONS, null], default: null },
+    flags: {
+      type: new Schema(
+        {
+          touchesBufferEdge: { type: Boolean, required: true },
+          touchesMask: { type: Boolean, required: true },
+          indexDisagreement: { type: Boolean, required: true },
+        },
+        { _id: false },
+      ),
+      required: true,
+    },
+    waterGeometry: {
+      type: new Schema(
+        {
+          type: { type: String, enum: ['Polygon', 'MultiPolygon'], required: true },
+          coordinates: { type: Schema.Types.Mixed, required: true },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   {
     collection: 'measurements',
@@ -79,20 +104,27 @@ const MeasurementSchema = new Schema(
   },
 );
 
-// An area value must carry its uncertainty and threshold; a gap must not carry an area.
+// An area value must carry its uncertainty, threshold and polygon; a record without an
+// area must say why and must not carry an area or polygon.
 MeasurementSchema.pre('validate', function () {
   const hasArea = this.status === 'ok' || this.status === 'partial';
-  if (hasArea && (this.areaM2 == null || this.uncertainty == null || this.threshold == null)) {
-    this.invalidate('areaM2', `status "${this.status}" requires areaM2, uncertainty and threshold`);
+  if (hasArea && (this.areaM2 == null || this.uncertainty == null || this.threshold == null || this.waterGeometry == null)) {
+    this.invalidate('areaM2', `status "${this.status}" requires areaM2, uncertainty, threshold and waterGeometry`);
   }
-  if (!hasArea && this.areaM2 != null) {
-    this.invalidate('areaM2', `status "${this.status}" must not carry an area value`);
+  if (hasArea && this.reason != null) {
+    this.invalidate('reason', `status "${this.status}" must not carry a reason`);
+  }
+  if (!hasArea && (this.areaM2 != null || this.waterGeometry != null)) {
+    this.invalidate('areaM2', `status "${this.status}" must not carry an area value or polygon`);
+  }
+  if (!hasArea && this.reason == null) {
+    this.invalidate('reason', `status "${this.status}" requires a reason`);
   }
 });
 
 // Time-series collections cannot have unique indexes; the "never re-measure a scene"
 // check is done in the service against this secondary index.
-MeasurementSchema.index({ 'meta.lakeId': 1, sceneId: 1 });
+MeasurementSchema.index({ 'meta.lakeId': 1, sceneId: 1, 'method.version': 1 });
 
 export type MeasurementDoc = InferSchemaType<typeof MeasurementSchema>;
 export const MeasurementModel = mongoose.model('Measurement', MeasurementSchema);

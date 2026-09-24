@@ -1,0 +1,113 @@
+<p><a routerLink="/">← All lakes</a></p>
+
+@if (lakeError()) {
+  <section class="card"><p class="bad">{{ lakeError() }}</p></section>
+}
+
+@if (lake(); as l) {
+  <section class="card">
+    <h2>{{ l.name ?? 'Unnamed lake' }} <span class="muted">· {{ l.lakeId }}</span></h2>
+    <p class="muted">
+      Seed outline from {{ l.source }} ({{ l.sourceDate | date: 'yyyy-MM-dd' : 'UTC' }})
+      @if (l.basin) { · basin {{ l.basin }} }
+      @if (l.elevationM != null) { · {{ l.elevationM }} m (inventory) }
+    </p>
+
+    <form class="measure" (submit)="$event.preventDefault(); measure()">
+      <label>Sentinel-2 acquisition date (UTC)
+        <input type="date" [max]="today" [value]="date()" (input)="onDate($event)" required />
+      </label>
+      <button type="submit" [disabled]="busy() || !date()">{{ busy() ? 'Measuring…' : 'Measure' }}</button>
+    </form>
+    @if (notice()) { <p class="muted">{{ notice() }}</p> }
+  </section>
+
+  <div class="grid">
+    <section class="card map-card">
+      <app-lake-map [lake]="l" [measurement]="selected()" [imagery]="imagery()" />
+      @if (imageryError()) { <p class="bad">Imagery unavailable: {{ imageryError() }}</p> }
+      @if (!selected()) { <p class="muted">No measurement selected: showing the seed outline only.</p> }
+    </section>
+
+    <section class="card">
+      <h3>Measurements</h3>
+      @if (items().length === 0) {
+        <p class="muted">No measurements yet for this lake.</p>
+      } @else {
+        <table>
+          <thead><tr><th>Acquired (UTC)</th><th>Result</th></tr></thead>
+          <tbody>
+            @for (m of items(); track m._id) {
+              <tr [class.sel]="selected()?._id === m._id" (click)="select(m._id)">
+                <td>{{ m.acquiredAt | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>
+                <td>
+                  @if (m.areaM2 != null) {
+                    {{ km2(m.areaM2) }} ± {{ km2(m.uncertainty?.areaUncertaintyM2) }} km²
+                    @if (m.status === 'partial') { <span class="warn">(possibly truncated)</span> }
+                  } @else {
+                    <span class="muted">{{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      @if (selected(); as m) {
+        <h3>Provenance</h3>
+        <dl>
+          <dt>Status</dt>
+          <dd [class.ok]="m.status === 'ok'" [class.warn]="m.status === 'partial'" [class.bad]="m.areaM2 == null">
+            {{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}
+          </dd>
+
+          <dt>Area</dt>
+          <dd>
+            @if (m.areaM2 != null) {
+              {{ m.areaM2 | number: '1.0-0' }} m² ± {{ m.uncertainty?.areaUncertaintyM2 | number: '1.0-0' }} m²
+              ({{ m.uncertainty?.pixelCount | number }} px at {{ m.uncertainty?.resolutionM }} m)
+              @if (m.uncertainty?.nearResolutionLimit) { <br /><span class="warn">Near the sensor's resolution limit</span> }
+            } @else {
+              <span class="muted">No area: nothing is estimated for this date</span>
+            }
+          </dd>
+
+          @if (m.flags.touchesBufferEdge) { <dt></dt><dd class="warn">Water reaches the search-region edge; the true extent may be larger.</dd> }
+          @if (m.flags.touchesMask) { <dt></dt><dd class="warn">Water borders masked pixels; the true extent may be larger.</dd> }
+          @if (m.flags.indexDisagreement) { <dt></dt><dd class="warn">NDWI and MNDWI areas disagree by more than {{ params()['constants']?.indexDisagreementTolerance * 100 }}%.</dd> }
+
+          <dt>Sensor</dt><dd>Sentinel-2 L2A ({{ m.meta.sensor }})</dd>
+          <dt>Scene</dt><dd><code>{{ m.sceneId }}</code></dd>
+          <dt>Acquired</dt><dd>{{ m.acquiredAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC</dd>
+          <dt>Method</dt><dd>{{ m.method.name }} v{{ m.method.version }}</dd>
+          <dt>Threshold</dt>
+          <dd>
+            @if (m.threshold) {
+              {{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }} (Otsu over seed + {{ m.threshold.bufferM | number: '1.0-0' }} m;
+              separability {{ params()['otsu']?.NDWI?.separability | number: '1.2-2' }})
+            } @else { <span class="muted">not reached</span> }
+          </dd>
+          @if (params()['crossCheck']; as cc) {
+            <dt>Cross-check</dt>
+            <dd>
+              @if (cc.threshold != null) { MNDWI &gt; {{ cc.threshold | number: '1.3-3' }}: {{ cc.areaM2 | number: '1.0-0' }} m² }
+              @else { <span class="muted">{{ cc.note }}</span> }
+            </dd>
+          }
+          <dt>Cloud over buffer</dt><dd>{{ pct(m.cloudFraction) }}</dd>
+          <dt>Masked over lake</dt>
+          <dd>
+            cloud {{ pct(m.maskedFractions.cloud) }} · cloud shadow {{ pct(m.maskedFractions.cloudShadow) }} ·
+            snow/ice {{ pct(m.maskedFractions.snowIce) }} · terrain shadow {{ pct(m.maskedFractions.terrainShadow) }} ·
+            no data {{ pct(m.maskedFractions.noData) }}
+          </dd>
+        </dl>
+        <details>
+          <summary>All method parameters</summary>
+          <pre>{{ params() | json }}</pre>
+        </details>
+      }
+    </section>
+  </div>
+}

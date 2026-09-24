@@ -9,6 +9,8 @@ const optionalString = z
 const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   MONGODB_URI: optionalString,
+  /** Database name; set explicitly so it never depends on the URI path. */
+  MONGODB_DB: z.string().trim().min(1).default('sachet'),
   EE_PROJECT_ID: optionalString,
   EE_SERVICE_ACCOUNT_KEY_PATH: optionalString,
 });

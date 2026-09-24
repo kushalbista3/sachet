@@ -1,11 +1,17 @@
 import express from 'express';
+import { errorHandler } from './http/errors.js';
 import { healthRouter } from './routes/health.routes.js';
+import { lakesRouter } from './routes/lakes.routes.js';
+import { measurementsRouter } from './routes/measurements.routes.js';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/health', healthRouter);
-  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use('/api/lakes', lakesRouter);
+  app.use('/api/measurements', measurementsRouter);
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
+  app.use(errorHandler);
   return app;
 }

@@ -15,6 +15,7 @@
     "typecheck": "npm run build -w @sachet/shared && npm run typecheck -w @sachet/api && npm run typecheck -w web",
     "dev:api": "npm run dev -w @sachet/api",
     "dev:web": "npm run start -w web",
-    "load:inventory": "npm run load:inventory -w @sachet/api --"
+    "load:inventory": "npm run load:inventory -w @sachet/api --",
+    "test": "npm test -w @sachet/api"
   }
 }

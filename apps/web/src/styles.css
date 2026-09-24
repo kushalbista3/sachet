@@ -1,3 +1,5 @@
+@import 'leaflet/dist/leaflet.css';
+
 :root {
   --bg: #f7f7f5;
   --fg: #1d1d1b;
@@ -6,6 +8,7 @@
   --line: #e2e2dc;
   --ok: #1f7a3a;
   --bad: #a3261b;
+  --warn: #8a5a00;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,6 +20,7 @@
     --line: #34342f;
     --ok: #6cc98a;
     --bad: #f08a7e;
+    --warn: #e0b35c;
   }
 }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
@@ -28,3 +32,8 @@ main { display: grid; gap: 1rem; }
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
 .muted { color: var(--muted); }
+a { color: inherit; }
+a.home { text-decoration: none; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.warn { color: var(--warn); }
