@@ -71,3 +71,5 @@ npm run load:inventory -- ... --commit                                    # writ
 - The input is a GeoJSON FeatureCollection in WGS84 with Polygon or MultiPolygon features.
 - `mapping.json` maps fields to the file's property names, for example
   `{"lakeId": "<id property>", "name": "<name property or null>", "basin": null, "country": null, "elevationM": null}`.
+
+ICIMOD (2020). Potentially dangerous glacial lakes in the Koshi, Gandaki, and Karnali river basins of Nepal, the Tibet Autonomous Region of China, and India. Kathmandu: ICIMOD.
