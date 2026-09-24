@@ -1,6 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { type Observable, shareReplay } from 'rxjs';
 import type {
+  Candidate,
+  CandidateStatus,
   HealthResponse,
   Lake,
   LakeListResponse,
@@ -14,8 +17,12 @@ import type {
 export class ApiService {
   private readonly http = inject(HttpClient);
 
-  health() {
-    return this.http.get<HealthResponse>('/api/health');
+  private health$?: Observable<HealthResponse>;
+
+  /** System health (checks MongoDB and Earth Engine, so it can be slow). Shared across pages until refreshed. */
+  health(refresh = false): Observable<HealthResponse> {
+    if (refresh || !this.health$) this.health$ = this.http.get<HealthResponse>('/api/health').pipe(shareReplay({ bufferSize: 1, refCount: false }));
+    return this.health$;
   }
 
   lakes() {
@@ -51,6 +58,11 @@ export class ApiService {
       ruleSet: string;
       items: { _id: string; type: string; status: string; reasons: string[]; periodStart: string; periodEnd: string; method: { name: string; version: string } }[];
     }>(`/api/lakes/${encodeURIComponent(lakeId)}/flags`);
+  }
+
+  /** Candidates without their observation arrays (the list endpoint omits them). */
+  candidates(status?: CandidateStatus) {
+    return this.http.get<{ items: Omit<Candidate, 'observations'>[] }>('/api/candidates', status ? { params: { status } } : {});
   }
 
   imagery(id: string) {

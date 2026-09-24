@@ -1,199 +1,232 @@
-<p><a routerLink="/">← All lakes</a></p>
+<div class="page">
+  <a routerLink="/lakes" class="back"><sx-icon name="arrow-left" [size]="14" />All lakes</a>
 
-@if (lakeError()) {
-  <section class="card"><p class="bad">{{ lakeError() }}</p></section>
-}
+  @if (lakeError()) {
+    <sx-error-state title="Lake unavailable" [message]="lakeError()!" />
+  } @else if (!lake()) {
+    <section class="card"><sx-skeleton [widths]="['35%', '60%']" [height]="16" /></section>
+  }
 
-@if (lake(); as l) {
-  <section class="card">
-    <h2>{{ l.name ?? 'Unnamed lake' }} <span class="muted">· {{ l.lakeId }}</span></h2>
-    <p class="muted">
-      {{ ORIGIN_LABEL[l.origin] }} · reference outline: {{ referenceSourceLabel(l) }}
-      @if (l.basin) { · basin {{ l.basin }} }
-      @if (l.elevationM != null) { · {{ l.elevationM }} m{{ l.origin === 'INVENTORY' ? ' (inventory)' : '' }} }
-    </p>
-    @if (l.discovery; as d) {
-      <p class="muted">
-        Confirmed by {{ d.reviewer }} on {{ d.reviewedAt | date: 'yyyy-MM-dd' : 'UTC' }} ({{ d.reason }}).
-        First detected {{ d.firstDetectedAt | date: 'yyyy-MM-dd' : 'UTC' }}; observations before confirmation are included below.
+  @if (lake(); as l) {
+    <section class="card head">
+      <div class="title">
+        @if (l.name) { <h1>{{ l.name }}</h1><code class="id">{{ l.lakeId }}</code> }
+        @else { <h1><code>{{ l.lakeId }}</code></h1><span class="small text-slate">No name in the inventory</span> }
+        @if (l.status === 'RETIRED') { <span class="retired"><sx-icon name="archive" [size]="14" />Retired</span> }
+      </div>
+      <p class="small text-slate">
+        {{ ORIGIN_LABEL[l.origin] }} · reference outline: {{ referenceSourceLabel(l) }}
+        @if (l.basin) { · basin {{ l.basin }} }
+        @if (l.elevationM != null) { · <span class="num">{{ l.elevationM }}</span> m{{ l.origin === 'INVENTORY' ? ' (inventory)' : '' }} }
       </p>
-    }
-    @if (l.lineage.mergedFrom.length) { <p class="muted">Formed by merging: {{ l.lineage.mergedFrom.join(', ') }}</p> }
-    @if (l.lineage.splitFrom) { <p class="muted">Split from: <a [routerLink]="['/lakes', l.lineage.splitFrom]">{{ l.lineage.splitFrom }}</a></p> }
-    @if (l.status === 'RETIRED') {
-      <p class="warn">
-        Retired {{ l.retiredAt | date: 'yyyy-MM-dd' : 'UTC' }}:
-        @if (l.lineage.mergedInto) { merged into <a [routerLink]="['/lakes', l.lineage.mergedInto]">{{ l.lineage.mergedInto }}</a> }
-        @for (c of l.lineage.splitInto; track c) { split into <a [routerLink]="['/lakes', c]">{{ c }}</a> }
-        . Its history below is kept; newer water is monitored under the successor lake(s).
-      </p>
-    }
-
-    <form class="measure" (submit)="$event.preventDefault(); measure()">
-      <label>Sentinel-2 acquisition date (UTC)
-        <input type="date" [max]="today" [value]="date()" (input)="onDate($event)" required />
-      </label>
-      <button type="submit" [disabled]="busy() || !date()">{{ busy() ? 'Measuring…' : 'Measure' }}</button>
-    </form>
-    @if (notice()) { <p class="muted">{{ notice() }}</p> }
-  </section>
-
-  <div class="grid">
-    <section class="card map-card">
-      <app-lake-map [lake]="l" [measurement]="selected()" [imagery]="imagery()" />
-      @if (imageryError()) { <p class="bad">Imagery unavailable: {{ imageryError() }}</p> }
-      @if (!selected()) { <p class="muted">No measurement selected: showing the reference outline only.</p> }
-    </section>
-
-    <section class="card">
-      <h3>Flagged for review</h3>
-      <p class="muted">Change signals for a person to check. Growth does not predict whether or when a lake bursts, and nothing is alerted automatically.</p>
-      @if (flagItems().length === 0) {
-        <p class="muted">No change signals flagged for this lake.</p>
-      } @else {
-        <ul class="flags">
-          @for (f of flagItems(); track f._id) {
-            <li><strong>{{ FLAG_LABEL[f.type] ?? f.type }}</strong> · {{ f.periodStart | date: 'yyyy-MM-dd' : 'UTC' }} – {{ f.periodEnd | date: 'yyyy-MM-dd' : 'UTC' }}<br /><span class="muted">{{ f.reasons[0] }}</span></li>
-          }
-        </ul>
+      @if (l.discovery; as d) {
+        <p class="small text-slate">
+          Confirmed by {{ d.reviewer }} on <time>{{ d.reviewedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time> ({{ d.reason }}).
+          First detected <time>{{ d.firstDetectedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time>; observations before confirmation are included below.
+        </p>
       }
-      @if (gaps(); as g) {
-        <p class="muted">
-          {{ g.clearObservations }} clear observations ({{ CURRENT_METHOD_LABEL }}).
-          @if (g.daysSinceLastClear !== null) { Last clear observation {{ g.lastClear }}: {{ g.daysSinceLastClear }} days ago. }
-          Longest period with no clear observation: {{ g.longestGap.days }} days ({{ g.longestGap.from }} to {{ g.longestGap.to }}).
+      @if (l.lineage.mergedFrom.length) { <p class="small text-slate">Formed by merging: <code>{{ l.lineage.mergedFrom.join(', ') }}</code></p> }
+      @if (l.lineage.splitFrom) { <p class="small text-slate">Split from: <a [routerLink]="['/lakes', l.lineage.splitFrom]"><code>{{ l.lineage.splitFrom }}</code></a></p> }
+      @if (l.status === 'RETIRED') {
+        <p class="small text-slate">
+          Retired <time>{{ l.retiredAt | date: 'yyyy-MM-dd' : 'UTC' }}</time>:
+          @if (l.lineage.mergedInto) { merged into <a [routerLink]="['/lakes', l.lineage.mergedInto]"><code>{{ l.lineage.mergedInto }}</code></a> }
+          @for (c of l.lineage.splitInto; track c) { split into <a [routerLink]="['/lakes', c]"><code>{{ c }}</code></a> }
+          . Its history below is kept; newer water is monitored under the successor lake(s).
         </p>
       }
 
-      <h3>Measurements</h3>
-      @if (items().length === 0) {
-        <p class="muted">No measurements yet for this lake.</p>
-      } @else {
-        <table>
-          <thead><tr><th>Acquired (UTC)</th><th>Result</th></tr></thead>
-          <tbody>
-            @for (m of items(); track m._id) {
-              <tr [class.sel]="selected()?._id === m._id" (click)="select(m._id)">
-                <td>{{ m.acquiredAt | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>
-                <td>
-                  @if (m.areaM2 != null) {
-                    {{ km2(m.areaM2) }} ± {{ km2(m.uncertainty?.areaUncertaintyM2) }} km²
-                    @if (m.status === 'partial') { <span class="warn">({{ m.reason === 'partial_ice_cover' ? 'partial ice cover' : 'possibly truncated' }})</span> }
-                    @if (m.otherParts?.length) {
-            <dt>Other outline parts</dt>
-            <dd>
-              @for (o of m.otherParts; track o.partIndex) {
-                part {{ o.partIndex }}: {{ o.areaM2 | number: '1.0-0' }} m² of water ({{ o.pixelCount | number }} px)<br />
-              }
-              <span class="muted">Not included in the lake area above, which is the water connected to the largest outline part.</span>
-            </dd>
-          }
-          @if (m.quality?.degraded) { <span class="warn">(degraded)</span> }
-                @if (m.carriedFrom) { <span class="muted">(candidate observation)</span> }
-                @if (m.invalid) { <span class="bad">(invalid: {{ m.invalid.reason }})</span> }
-                @if (m.method.name + '@' + m.method.version !== CURRENT_METHOD_LABEL) { <span class="muted">(method {{ m.method.version }}: not in time series)</span> }
-                  } @else {
-                    <span class="muted">{{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      }
-
-      @if (selected(); as m) {
-        <h3>Provenance</h3>
-        <dl>
-          <dt>Status</dt>
-          <dd [class.ok]="m.status === 'ok'" [class.warn]="m.status === 'partial'" [class.bad]="m.areaM2 == null">
-            {{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}
-            @if ((m.reasons?.length ?? 0) > 1) {
-              <br /><span class="muted">Also: @for (r of m.reasons!.slice(1); track r) { {{ REASON_LABEL[r] }}; }</span>
-            }
-          </dd>
-
-          <dt>Area</dt>
-          <dd>
-            @if (m.areaM2 != null) {
-              {{ m.areaBound === 'lower_bound' ? 'at least ' : '' }}{{ m.areaM2 | number: '1.0-0' }} m² ± {{ m.uncertainty?.areaUncertaintyM2 | number: '1.0-0' }} m²
-              ({{ m.uncertainty?.pixelCount | number }} px at {{ m.uncertainty?.resolutionM }} m{{ m.uncertainty?.edgeResolutionM ? '; edge uncertainty from ' + m.uncertainty?.edgeResolutionM + ' m pixels' : '' }})
-              @if (m.uncertainty?.nearResolutionLimit) { <br /><span class="warn">Near the sensor's resolution limit: not used for growth flags by default</span> }
-            } @else {
-              <span class="muted">No area: nothing is estimated for this date</span>
-            }
-          </dd>
-
-          @if (m.flags.touchesBufferEdge) { <dt></dt><dd class="warn">Water reaches the search-region edge; the true extent may be larger.</dd> }
-          @if (m.shoreline; as sh) {
-            <dt>Shoreline masked</dt>
-            <dd [class.warn]="m.flags.touchesMask">
-              {{ pct(sh.maskedShare) }} of the shoreline (partial above {{ pct(sh.threshold) }}, provisional):
-              cloud {{ pct(sh.byType.cloud) }} · cloud shadow {{ pct(sh.byType.cloudShadow) }} · terrain shadow {{ pct(sh.byType.terrainShadow) }} ·
-              no data {{ pct(sh.byType.noData) }} · snow/ice in outline {{ pct(sh.byType.snowIceInOutline) }}
-              <span class="muted">(snow/ice on land {{ pct(sh.byType.snowIceOnLand) }}, not counted)</span>
-            </dd>
-          } @else if (m.flags.touchesMask) { <dt></dt><dd class="warn">Water borders masked pixels; the true extent may be larger.</dd> }
-          @if (m.quality?.degraded) {
-            <dt></dt><dd class="warn">Degraded: SWIR over {{ m.quality?.swirBasis === 'interior_water' ? 'interior water' : 'the water' }} is {{ m.quality?.swirMedian | number: '1.3-3' }} (open water is near 0; limit {{ m.quality?.swirThreshold }}). Haze, thin cloud, floating ice or heavy sediment. Kept and shown, but excluded from growth flags by default.</dd>
-          }
-          @if (m.quality?.swirBasis === 'not_evaluated_near_resolution_limit') {
-            <dt></dt><dd class="muted">SWIR quality not assessed: the lake is near the resolution limit.</dd>
-          } @else if (m.quality?.swirBasis === 'not_assessed_too_few_interior_pixels') {
-            <dt></dt><dd class="muted">SWIR quality not assessed: too few interior water pixels ({{ m.quality?.swirPixels }}).</dd>
-          }
-          @if (m.areaBound === 'lower_bound') {
-            <dt></dt><dd class="muted">Partial: part of the shoreline or search edge may hide water, so the true area is at least this value (used as a lower bound).</dd>
-          }
-          @if (m.flags.indexDisagreement) { <dt></dt><dd class="warn">NDWI and MNDWI areas disagree by more than {{ params()['constants']?.indexDisagreementTolerance * 100 }}%.</dd> }
-
-          <dt>Sensor</dt><dd>Sentinel-2 L2A ({{ m.meta.sensor }})</dd>
-          <dt>Scene</dt><dd><code>{{ m.sceneId }}</code></dd>
-          <dt>Acquired</dt><dd>{{ m.acquiredAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC</dd>
-          <dt>Method</dt><dd>{{ m.method.name }} v{{ m.method.version }}</dd>
-          @if (m.carriedFrom; as cf) {
-            <dt>Origin</dt><dd>Observed while candidate {{ cf.candidateId }} was under review; carried over on confirmation.</dd>
-          }
-          <dt>Water index</dt><dd>{{ m.waterIndex ?? 'NDWI (method 1.0.0)' }}</dd>
-          <dt>Threshold</dt>
-          <dd>
-            @if (m.threshold) {
-              {{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }} (Otsu over reference outline + {{ m.threshold.bufferM | number: '1.0-0' }} m)
-            } @else { <span class="muted">not reached</span> }
-          </dd>
-          <dt>Separation</dt>
-          <dd>
-            @if (m.separation; as sep) {
-              {{ sep.index }} {{ sep.score | number: '1.3-3' }} against floor {{ sep.floor }} (provisional):
-              <span [class.ok]="sep.passed" [class.bad]="!sep.passed">{{ sep.passed ? 'passed' : 'not separable' }}</span>
-            } @else if (params()['otsu']) {
-              {{ params()['otsu']?.NDWI?.separability | number: '1.3-3' }} (NDWI, method 1.0.0)
-            } @else { <span class="muted">not reached</span> }
-          </dd>
-          @if (m.overrides; as o) {
-            <dt>SCL snow overrides (1.1.x)</dt>
-            <dd>{{ o.sclSnowToWaterPixels | number }} water px were labelled snow/ice by SCL ({{ pct(o.sclSnowToWaterFraction) }} of the water)</dd>
-          }
-          @if (params()['crossCheck']; as cc) {
-            <dt>Cross-check</dt>
-            <dd>
-              @if (cc.threshold != null) { {{ cc.index }} &gt; {{ cc.threshold | number: '1.3-3' }}: {{ cc.areaM2 | number: '1.0-0' }} m² }
-              @else { <span class="muted">{{ cc.note }}</span> }
-            </dd>
-          }
-          <dt>Cloud over buffer</dt><dd>{{ pct(m.cloudFraction) }}</dd>
-          <dt>Masked over lake</dt>
-          <dd>
-            cloud {{ pct(m.maskedFractions.cloud) }} · cloud shadow {{ pct(m.maskedFractions.cloudShadow) }} ·
-            snow/ice {{ pct(m.maskedFractions.snowIce) }} · terrain shadow {{ pct(m.maskedFractions.terrainShadow) }} ·
-            no data {{ pct(m.maskedFractions.noData) }}
-          </dd>
-        </dl>
-        <details>
-          <summary>All method parameters</summary>
-          <pre>{{ params() | json }}</pre>
-        </details>
-      }
+      <form class="measure" (submit)="$event.preventDefault(); measure()">
+        <label>Sentinel-2 acquisition date (UTC)
+          <input type="date" [max]="today" [value]="date()" (input)="onDate($event)" required />
+        </label>
+        <button type="submit" class="primary" [disabled]="busy() || !date()">{{ busy() ? 'Measuring…' : 'Measure this date' }}</button>
+        @if (notice()) { <p class="small text-slate notice">{{ notice() }}</p> }
+      </form>
     </section>
-  </div>
-}
+
+    <div class="grid">
+      <section class="card map-card">
+        <app-lake-map [lake]="l" [measurement]="selected()" [imagery]="imagery()" />
+        <div class="legend small">
+          <span><i class="sw ref"></i>Reference outline (inventory)</span>
+          <span><i class="sw water"></i>Measured water polygon</span>
+          <span class="text-slate">Imagery: the selected scene itself, no basemap</span>
+        </div>
+        @if (imageryError()) { <sx-error-state title="Scene imagery unavailable" [message]="imageryError()!" /> }
+        @if (!selected()) { <p class="small text-slate">No measurement selected: showing the reference outline only.</p> }
+      </section>
+
+      <div class="side">
+        <section class="card">
+          <h2>Flagged for review</h2>
+          <p class="small text-slate">Change signals for a person to check. Growth does not say whether or when a lake will burst, and nothing is alerted automatically.</p>
+          @if (flagsError()) {
+            <sx-error-state title="Flags unavailable" [message]="flagsError()!" />
+          } @else if (flagItems() === null) {
+            <sx-skeleton [widths]="['55%', '85%']" />
+          } @else if (flagItems()!.length === 0) {
+            <sx-empty-state title="No change signals for this lake" icon="flag">
+              <p>No open flag under the current rule set.</p>
+            </sx-empty-state>
+          } @else {
+            @for (f of flagItems(); track f._id) {
+              <div class="flag">
+                <div class="flag-head"><sx-status-badge kind="flagged_for_review" /><strong>{{ FLAG_LABEL[f.type] ?? f.type }}</strong></div>
+                <p class="small"><time>{{ f.periodStart | date: 'yyyy-MM-dd' : 'UTC' }}</time> – <time>{{ f.periodEnd | date: 'yyyy-MM-dd' : 'UTC' }}</time></p>
+                <p class="small text-slate">{{ f.reasons[0] }}</p>
+              </div>
+            }
+          }
+        </section>
+
+        <section class="card">
+          <h2>Observation record</h2>
+          @if (gapsError()) {
+            <sx-error-state title="Observation record unavailable" [message]="gapsError()!" />
+          } @else if (gaps(); as g) {
+            <dl class="facts">
+              <dt>Clear observations</dt><dd><span class="num">{{ g.clearObservations }}</span><span class="text-slate">&nbsp;(method {{ CURRENT_METHOD_LABEL }})</span></dd>
+              <dt>Last clear observation</dt>
+              <dd>
+                @if (g.lastClear) { <time>{{ g.lastClear }}</time> · <span class="num">{{ g.daysSinceLastClear }}</span> days ago }
+                @else { <sx-status-badge kind="no_clear_observation" /> }
+              </dd>
+              <dt>Longest gap</dt>
+              <dd><span class="num">{{ g.longestGap.days }}</span> days with no clear observation @if (g.longestGap.from) { (<time>{{ g.longestGap.from }}</time> to <time>{{ g.longestGap.to }}</time>) }</dd>
+            </dl>
+          } @else {
+            <sx-skeleton [widths]="['60%', '80%', '70%']" />
+          }
+
+          <h3>Measurements</h3>
+          @if (listLoading()) {
+            <sx-skeleton [widths]="['100%', '100%', '100%', '100%']" [height]="18" />
+          } @else if (items().length === 0) {
+            <sx-empty-state title="No measurements yet" icon="calendar-days">
+              <p>Measure a date above, or wait for the monitoring run to reach this lake.</p>
+            </sx-empty-state>
+          } @else {
+            <div class="table-wrap list">
+              <table>
+                <thead><tr><th>Acquired</th><th>Result</th><th class="num">Area km²</th></tr></thead>
+                <tbody>
+                  @for (m of items(); track m._id) {
+                    <tr [class.sel]="selected()?._id === m._id" (click)="select(m._id)">
+                      <td class="date"><time>{{ m.acquiredAt | date: 'yyyy-MM-dd' : 'UTC' }}</time></td>
+                      <td>
+                        <div class="badges">
+                          @for (b of badgesFor(m); track b) { <sx-status-badge [kind]="b" /> }
+                        </div>
+                        @if (m.invalid) { <div class="note"><sx-icon name="circle-x" [size]="13" />Invalid: {{ m.invalid.reason }}</div> }
+                        @if (m.method.name + '@' + m.method.version !== CURRENT_METHOD_LABEL) { <div class="note">Method {{ m.method.version }}: not in time series</div> }
+                        @if (m.carriedFrom) { <div class="note">Candidate observation</div> }
+                      </td>
+                      <td class="num">
+                        @if (m.areaM2 != null) { {{ m.areaBound === 'lower_bound' ? '≥ ' : '' }}{{ km2(m.areaM2, 3) }}<span class="pm"> ± {{ km2(m.uncertainty?.areaUncertaintyM2, 3) }}</span> }
+                        @else { <span class="text-slate">—</span> }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        @if (selected(); as m) {
+          <section class="card">
+            <h2>Provenance</h2>
+            <sx-source-line [sensor]="m.meta.sensor" [sceneId]="m.sceneId" [date]="m.acquiredAt" [method]="m.method" />
+            <div class="badges">
+              @for (b of badgesFor(m); track b) { <sx-status-badge [kind]="b" /> }
+            </div>
+            <p class="small">
+              {{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}
+              @if ((m.reasons?.length ?? 0) > 1) { <br /><span class="text-slate">Also: @for (r of m.reasons!.slice(1); track r) { {{ REASON_LABEL[r] }}; }</span> }
+            </p>
+            <dl class="facts">
+              <dt>Area</dt>
+              <dd>
+                @if (m.areaM2 != null) {
+                  <span class="num">{{ m.areaBound === 'lower_bound' ? 'at least ' : '' }}{{ m.areaM2 | number: '1.0-0' }} m² ± {{ m.uncertainty?.areaUncertaintyM2 | number: '1.0-0' }} m²</span>
+                  <div class="text-slate">{{ m.uncertainty?.pixelCount | number }} px at {{ m.uncertainty?.resolutionM }} m{{ m.uncertainty?.edgeResolutionM ? '; edge uncertainty from ' + m.uncertainty?.edgeResolutionM + ' m pixels' : '' }}</div>
+                  @if (m.uncertainty?.nearResolutionLimit) { <div class="text-slate">Near the sensor's resolution limit: not used for growth flags by default.</div> }
+                } @else {
+                  <span class="text-slate">No area: nothing is estimated for this date.</span>
+                }
+              </dd>
+              @if (m.areaBound === 'lower_bound') {
+                <dt>Lower bound</dt><dd class="text-slate">Part of the shoreline or search edge may hide water, so the true area is at least this value.</dd>
+              }
+              @if (m.flags.touchesBufferEdge) { <dt>Search edge</dt><dd class="text-slate">Water reaches the search-region edge; the true extent may be larger.</dd> }
+              @if (m.shoreline; as sh) {
+                <dt>Shoreline masked</dt>
+                <dd>
+                  <span class="num">{{ pct(sh.maskedShare) }}</span> of the shoreline (partial above {{ pct(sh.threshold) }}, provisional)
+                  <div class="text-slate">cloud {{ pct(sh.byType.cloud) }} · cloud shadow {{ pct(sh.byType.cloudShadow) }} · terrain shadow {{ pct(sh.byType.terrainShadow) }} · no data {{ pct(sh.byType.noData) }} · snow/ice in outline {{ pct(sh.byType.snowIceInOutline) }} (snow/ice on land {{ pct(sh.byType.snowIceOnLand) }}, not counted)</div>
+                </dd>
+              } @else if (m.flags.touchesMask) { <dt>Masked edge</dt><dd class="text-slate">Water borders masked pixels; the true extent may be larger.</dd> }
+              @if (m.quality?.degraded) {
+                <dt>Degraded</dt><dd class="text-slate">SWIR over {{ m.quality?.swirBasis === 'interior_water' ? 'interior water' : 'the water' }} is {{ m.quality?.swirMedian | number: '1.3-3' }} (open water is near 0; limit {{ m.quality?.swirThreshold }}). Haze, thin cloud, floating ice or heavy sediment. Kept and shown, excluded from growth flags by default.</dd>
+              }
+              @if (m.quality?.swirBasis === 'not_evaluated_near_resolution_limit') {
+                <dt>SWIR quality</dt><dd class="text-slate">Not assessed: the lake is near the resolution limit.</dd>
+              } @else if (m.quality?.swirBasis === 'not_assessed_too_few_interior_pixels') {
+                <dt>SWIR quality</dt><dd class="text-slate">Not assessed: too few interior water pixels ({{ m.quality?.swirPixels }}).</dd>
+              }
+              @if (m.flags.indexDisagreement) { <dt>Index check</dt><dd class="text-slate">NDWI and MNDWI areas disagree by more than {{ params()['constants']?.indexDisagreementTolerance * 100 }}%.</dd> }
+              @if (m.otherParts?.length) {
+                <dt>Other outline parts</dt>
+                <dd>
+                  @for (o of m.otherParts; track o.partIndex) { <div>part {{ o.partIndex }}: <span class="num">{{ o.areaM2 | number: '1.0-0' }}</span> m² of water ({{ o.pixelCount | number }} px)</div> }
+                  <div class="text-slate">Not included in the lake area above, which is the water connected to the largest outline part.</div>
+                </dd>
+              }
+              <dt>Acquired</dt><dd><time>{{ m.acquiredAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</time> UTC</dd>
+              @if (m.carriedFrom; as cf) {
+                <dt>Origin</dt><dd>Observed while candidate <code>{{ cf.candidateId }}</code> was under review; carried over on confirmation.</dd>
+              }
+              <dt>Water index</dt><dd>{{ m.waterIndex ?? (m.method.version === '1.0.0' ? 'NDWI (method 1.0.0)' : 'not reached') }}</dd>
+              <dt>Threshold</dt>
+              <dd>
+                @if (m.threshold) { <span class="num">{{ m.threshold.index }} &gt; {{ m.threshold.value | number: '1.3-3' }}</span> <span class="text-slate">(Otsu over reference outline + {{ m.threshold.bufferM | number: '1.0-0' }} m)</span> }
+                @else { <span class="text-slate">not reached</span> }
+              </dd>
+              <dt>Separation</dt>
+              <dd>
+                @if (m.separation; as sep) {
+                  <span class="num">{{ sep.index }} {{ sep.score | number: '1.3-3' }}</span> against floor {{ sep.floor }} (provisional): {{ sep.passed ? 'passed' : 'not separable' }}
+                } @else if (params()['otsu']) {
+                  <span class="num">{{ params()['otsu']?.NDWI?.separability | number: '1.3-3' }}</span> (NDWI, method 1.0.0)
+                } @else { <span class="text-slate">not reached</span> }
+              </dd>
+              @if (m.overrides; as o) {
+                <dt>SCL snow overrides</dt>
+                <dd>{{ o.sclSnowToWaterPixels | number }} water px were labelled snow/ice by SCL ({{ pct(o.sclSnowToWaterFraction) }} of the water; method 1.1.x)</dd>
+              }
+              @if (params()['crossCheck']; as cc) {
+                <dt>Cross-check</dt>
+                <dd>
+                  @if (cc.threshold != null) { <span class="num">{{ cc.index }} &gt; {{ cc.threshold | number: '1.3-3' }}: {{ cc.areaM2 | number: '1.0-0' }} m²</span> }
+                  @else { <span class="text-slate">{{ cc.note }}</span> }
+                </dd>
+              }
+              <dt>Cloud over buffer</dt><dd class="num">{{ pct(m.cloudFraction) }}</dd>
+              <dt>Masked over lake</dt>
+              <dd>
+                cloud {{ pct(m.maskedFractions.cloud) }} · cloud shadow {{ pct(m.maskedFractions.cloudShadow) }} ·
+                snow/ice {{ pct(m.maskedFractions.snowIce) }} · terrain shadow {{ pct(m.maskedFractions.terrainShadow) }} ·
+                no data {{ pct(m.maskedFractions.noData) }}
+              </dd>
+            </dl>
+            <details>
+              <summary>All method parameters</summary>
+              <pre>{{ params() | json }}</pre>
+            </details>
+          </section>
+        }
+      </div>
+    </div>
+  }
+</div>

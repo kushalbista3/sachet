@@ -9,7 +9,7 @@ import type { Lake, Measurement, SceneImagery } from '@sachet/shared';
 @Component({
   selector: 'app-lake-map',
   template: `<div #map class="map"></div>`,
-  styles: `.map { height: 560px; width: 100%; border-radius: 6px; background: #222; }`,
+  styles: `.map { height: clamp(360px, calc(100vh - 400px), 640px); width: 100%; border-radius: var(--radius-sm); background: var(--ink); }`,
 })
 export class LakeMap implements OnDestroy {
   readonly lake = input.required<Lake>();
@@ -39,8 +39,15 @@ export class LakeMap implements OnDestroy {
     this.map?.remove();
   }
 
+  /** Colour tokens from styles.css (Leaflet needs literal colours). */
+  private token(name: string): string {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
   private redraw(): void {
     const map = this.map!;
+    const water = this.token('--water');
+    const reference = this.token('--reference');
     for (const l of this.layers) map.removeLayer(l);
     this.control?.remove();
     this.layers = [];
@@ -61,19 +68,19 @@ export class LakeMap implements OnDestroy {
       overlays['Search region'] = L.geoJSON(regions['searchRegion'], { style: { color: '#ffffff', weight: 1, dashArray: '6 4', fill: false } });
     }
     if (regions?.['lakeZone']) {
-      overlays['Lake zone (histogram)'] = L.geoJSON(regions['lakeZone'], { style: { color: '#ffd24d', weight: 1, dashArray: '2 4', fill: false } });
+      overlays['Lake zone (histogram)'] = L.geoJSON(regions['lakeZone'], { style: { color: this.token('--gap'), weight: 1, dashArray: '2 4', fill: false } });
     }
-    const reference = L.geoJSON(this.lake().referenceGeometry as GeoJSON.Geometry, { style: { color: '#ff7f0e', weight: 2, fill: false } });
-    overlays['Reference outline'] = reference;
-    const water = this.measurement()?.waterGeometry;
-    if (water) {
-      overlays['Water polygon (measured)'] = L.geoJSON(water as GeoJSON.Geometry, { style: { color: '#00e5ff', weight: 2, fillOpacity: 0.15 } });
+    const referenceLayer = L.geoJSON(this.lake().referenceGeometry as GeoJSON.Geometry, { style: { color: reference, weight: 2, fill: false } });
+    overlays['Reference outline'] = referenceLayer;
+    const waterGeometry = this.measurement()?.waterGeometry;
+    if (waterGeometry) {
+      overlays['Water polygon (measured)'] = L.geoJSON(waterGeometry as GeoJSON.Geometry, { style: { color: water, weight: 2, fillColor: water, fillOpacity: 0.18 } });
     }
     const others = (this.measurement()?.otherParts ?? []).map((o) => o.waterGeometry).filter((g) => g != null);
     if (others.length) {
       overlays['Water at other outline parts (not in lake area)'] = L.geoJSON(
         { type: 'GeometryCollection', geometries: others } as unknown as GeoJSON.GeometryCollection,
-        { style: { color: '#b388ff', weight: 2, dashArray: '4 3', fillOpacity: 0.1 } },
+        { style: { color: water, weight: 2, dashArray: '4 3', fillColor: water, fillOpacity: 0.08 } },
       );
     }
 
@@ -91,7 +98,7 @@ export class LakeMap implements OnDestroy {
     for (const l of [...Object.values(base), ...Object.values(overlays)]) if (!this.layers.includes(l)) this.layers.push(l);
     this.control = L.control.layers(base, overlays, { collapsed: false }).addTo(map);
 
-    const fit = (overlays['Search region'] as L.GeoJSON | undefined) ?? reference;
+    const fit = (overlays['Search region'] as L.GeoJSON | undefined) ?? referenceLayer;
     map.fitBounds(fit.getBounds(), { padding: [10, 10] });
   }
 }

@@ -1,4 +1,4 @@
-import type { Lake, LakeOrigin, MeasurementReason, MeasurementStatus } from '@sachet/shared';
+import { CURRENT_METHOD, type Lake, type LakeOrigin, type MeasurementReason, type MeasurementStatus } from '@sachet/shared';
 
 export const STATUS_LABEL: Record<MeasurementStatus, string> = {
   ok: 'Clear observation',
@@ -60,4 +60,12 @@ export const FLAG_LABEL: Record<string, string> = {
   new_water: 'New water outside the registry',
 };
 
-export const CURRENT_METHOD_LABEL = 's2-mndwi-otsu@1.2.0';
+export const CURRENT_METHOD_LABEL = `${CURRENT_METHOD.name}@${CURRENT_METHOD.version}`;
+
+/** What Sachet is not (CLAUDE.md). Shown word for word on Overview and Methods & sources. */
+export const SCOPE_STATEMENT = [
+  'Satellite screening of Himalayan glacial lakes for abnormal growth. Lakes are flagged for review by people; nothing is issued automatically.',
+  'Sachet does not forecast outbursts or their timing, and it does not detect rock/ice avalanches, landslide dams or slope failures.',
+  'The August 2026 Rasuwa flood was a rock-and-ice avalanche that dammed the Lhende Khola, not a glacial lake outburst. This system would not have caught it.',
+  "Sachet complements DHM's in-situ early-warning sensors; it does not replace them.",
+];

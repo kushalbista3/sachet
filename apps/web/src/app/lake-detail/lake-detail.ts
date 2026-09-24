@@ -4,13 +4,18 @@ import { RouterLink } from '@angular/router';
 import type { Lake, Measurement, MeasurementSummary, SceneImagery } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
 import { CURRENT_METHOD_LABEL, FLAG_LABEL, ORIGIN_LABEL, REASON_LABEL, STATUS_LABEL, km2, pct, referenceSourceLabel } from '../core/format';
+import { measurementBadges } from '../shared/badges';
+import { Icon } from '../shared/icon';
+import { SourceLine } from '../shared/source-line';
+import { EmptyState, ErrorState, Skeleton } from '../shared/states';
+import { StatusBadge } from '../shared/status-badge';
 import { LakeMap } from './lake-map';
 
 type FullMeasurement = Measurement & { _id: string };
 
 @Component({
   selector: 'app-lake-detail',
-  imports: [LakeMap, DatePipe, DecimalPipe, JsonPipe, RouterLink],
+  imports: [LakeMap, DatePipe, DecimalPipe, JsonPipe, RouterLink, Icon, StatusBadge, SourceLine, EmptyState, ErrorState, Skeleton],
   templateUrl: './lake-detail.html',
   styleUrl: './lake-detail.css',
 })
@@ -22,6 +27,8 @@ export class LakeDetail {
   protected readonly lake = signal<Lake | null>(null);
   protected readonly lakeError = signal<string | null>(null);
   protected readonly items = signal<MeasurementSummary[]>([]);
+  protected readonly listLoading = signal(true);
+  protected readonly badgesFor = measurementBadges;
   protected readonly selected = signal<FullMeasurement | null>(null);
   protected readonly imagery = signal<SceneImagery | null>(null);
   protected readonly imageryError = signal<string | null>(null);
@@ -34,8 +41,11 @@ export class LakeDetail {
   protected readonly ORIGIN_LABEL = ORIGIN_LABEL;
   protected readonly FLAG_LABEL = FLAG_LABEL;
   protected readonly CURRENT_METHOD_LABEL = CURRENT_METHOD_LABEL;
-  protected readonly flagItems = signal<{ _id: string; type: string; reasons: string[]; periodStart: string; periodEnd: string }[]>([]);
+  /** null while loading; errors are shown, never read as "no flags". */
+  protected readonly flagItems = signal<{ _id: string; type: string; reasons: string[]; periodStart: string; periodEnd: string }[] | null>(null);
+  protected readonly flagsError = signal<string | null>(null);
   protected readonly gaps = signal<{ clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null } | null>(null);
+  protected readonly gapsError = signal<string | null>(null);
   protected readonly referenceSourceLabel = referenceSourceLabel;
   protected readonly km2 = km2;
   protected readonly pct = pct;
@@ -49,19 +59,23 @@ export class LakeDetail {
       error: (e: unknown) => this.lakeError.set(apiErrorMessage(e)),
     });
     this.loadList();
-    this.api.flags(this.lakeId()).subscribe({ next: (r) => this.flagItems.set(r.items), error: () => this.flagItems.set([]) });
-    this.api.timeseries(this.lakeId()).subscribe({ next: (r) => this.gaps.set(r.gaps), error: () => this.gaps.set(null) });
+    this.api.flags(this.lakeId()).subscribe({ next: (r) => this.flagItems.set(r.items), error: (e: unknown) => this.flagsError.set(apiErrorMessage(e)) });
+    this.api.timeseries(this.lakeId()).subscribe({ next: (r) => this.gaps.set(r.gaps), error: (e: unknown) => this.gapsError.set(apiErrorMessage(e)) });
   }
 
   private loadList(selectId?: string): void {
     this.api.measurements(this.lakeId()).subscribe({
       next: (r) => {
         this.items.set(r.items);
+        this.listLoading.set(false);
         const id = selectId ?? r.items[0]?._id;
         if (id && !this.selected()) this.select(id);
         else if (selectId) this.select(selectId);
       },
-      error: (e: unknown) => this.notice.set(apiErrorMessage(e)),
+      error: (e: unknown) => {
+        this.listLoading.set(false);
+        this.notice.set(apiErrorMessage(e));
+      },
     });
   }
 
