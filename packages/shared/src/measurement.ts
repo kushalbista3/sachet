@@ -11,8 +11,10 @@ export type Sensor = (typeof SENSORS)[number];
  * obscured         no clear observation (cloud, shadow, snow/ice, no data); a gap, not a zero
  * below_resolution too few water pixels to resolve reliably at this sensor's resolution
  * failed           no usable result (see reason); needs review, never read as "no lake"
+ * not_attempted    the date was deliberately not measured (see reason); a gap, not a zero,
+ *                  and says nothing about the sky or the lake that day
  */
-export const MEASUREMENT_STATUSES = ['ok', 'partial', 'obscured', 'below_resolution', 'failed'] as const;
+export const MEASUREMENT_STATUSES = ['ok', 'partial', 'obscured', 'below_resolution', 'failed', 'not_attempted'] as const;
 export type MeasurementStatus = (typeof MEASUREMENT_STATUSES)[number];
 
 /** Why a record carries no area (or why it failed). Null for ok/partial. */
@@ -36,6 +38,8 @@ export const MEASUREMENT_REASONS = [
   'partial_ice_cover',
   /** Time series (1.2.0+): the scene's granule was almost entirely cloudy, so it was not measured (saves Earth Engine quota). */
   'not_attempted_tile_cloud',
+  /** Time series (status not_attempted): the date is outside the configured measurement season (May–November). */
+  'not_attempted_outside_season',
 ] as const;
 export type MeasurementReason = (typeof MEASUREMENT_REASONS)[number];
 

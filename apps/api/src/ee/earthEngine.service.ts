@@ -110,7 +110,26 @@ export async function evaluate<T>(build: () => unknown, timeoutMs = DEFAULT_TIME
   const call = new Promise<T>((resolve, reject) => {
     obj.evaluate((result, error) => (error ? reject(new Error(error)) : resolve(result as T)));
   });
-  return withTimeout(call, timeoutMs, 'EE evaluate');
+  const t0 = Date.now();
+  usage.calls++;
+  try {
+    return await withTimeout(call, timeoutMs, 'EE evaluate');
+  } catch (err) {
+    usage.failures++;
+    throw err;
+  } finally {
+    usage.totalMs += Date.now() - t0;
+  }
+}
+
+/**
+ * Earth Engine requests made by this process (evaluate calls only; excludes initialization
+ * and map tiles). A request count and wall time, NOT compute units: EECU usage is only
+ * reported by Google (Cloud Console), see README.
+ */
+const usage = { calls: 0, failures: 0, totalMs: 0 };
+export function eeUsage() {
+  return { ...usage, meanSeconds: usage.calls ? +(usage.totalMs / usage.calls / 1000).toFixed(2) : null };
 }
 
 /** Promise wrapper for ee.data.getAsset() — metadata only, no computation. */

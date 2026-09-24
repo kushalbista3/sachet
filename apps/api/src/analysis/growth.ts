@@ -136,8 +136,11 @@ export function theilSen(xs: number[], ys: number[]): number {
 export interface SustainedResult {
   season: string;
   asOfYear: number;
-  /** Every season-year in the window; `qualifies` = at least minScenesPerSeasonYear scenes. */
-  years: { year: number; n: number; medianKm2: number; qualifies: boolean }[];
+  /**
+   * Every season-year in the window. `qualifies` = at least minScenesPerSeasonYear scenes AND at
+   * least minExactShare of them exact; `excludedBecause` says why a year does not qualify.
+   */
+  years: { year: number; n: number; nExact: number; medianKm2: number; qualifies: boolean; excludedBecause: 'too_few_scenes' | 'mostly_lower_bounds' | null }[];
   qualifyingYears: number;
   slopeKm2PerYear: number | null;
   ci95: [number, number] | null;
@@ -162,14 +165,19 @@ export function sustainedGrowth(series: Obs[], season: string, asOfYear: number,
     const y = season === 'winter' && o.date.getUTCMonth() === 11 ? o.date.getUTCFullYear() + 1 : o.date.getUTCFullYear();
     if (y > asOfYear - p.sustainedYears && y <= asOfYear) (byYear[y] ??= []).push(o);
   }
-  const years = Object.keys(byYear).map(Number).sort((a, b) => a - b)
-    .map((y) => ({ year: y, n: byYear[y]!.length, medianKm2: median(byYear[y]!.map((o) => o.areaM2)) / 1e6, qualifies: byYear[y]!.length >= p.minScenesPerSeasonYear }));
+  const years = Object.keys(byYear).map(Number).sort((a, b) => a - b).map((y) => {
+    const obs = byYear[y]!;
+    const nExact = obs.filter((o) => o.bound === 'exact').length;
+    const excludedBecause =
+      obs.length < p.minScenesPerSeasonYear ? ('too_few_scenes' as const) : nExact / obs.length < p.minExactShare ? ('mostly_lower_bounds' as const) : null;
+    return { year: y, n: obs.length, nExact, medianKm2: median(obs.map((o) => o.areaM2)) / 1e6, qualifies: excludedBecause === null, excludedBecause };
+  });
   const q = years.filter((t) => t.qualifies);
   const base = { season, asOfYear, years, qualifyingYears: q.length };
   const window = `${asOfYear - p.sustainedYears + 1}–${asOfYear}`;
   if (q.length < p.sustainedMinYearsWithData) {
     return { ...base, slopeKm2PerYear: null, ci95: null, relativeRatePerYear: null, flagged: false, status: 'insufficient_history',
-      reason: `${season}: ${q.length} qualifying year(s) (≥ ${p.minScenesPerSeasonYear} scenes each) in ${window}; at least ${p.sustainedMinYearsWithData} needed.` };
+      reason: `${season}: ${q.length} qualifying year(s) (≥ ${p.minScenesPerSeasonYear} scenes, ≥ ${Math.round(p.minExactShare * 100)}% exact) in ${window}; at least ${p.sustainedMinYearsWithData} needed.` };
   }
   const xs = q.map((t) => t.year);
   const ys = q.map((t) => t.medianKm2);
@@ -193,7 +201,7 @@ export function sustainedGrowth(series: Obs[], season: string, asOfYear: number,
     reason:
       `${season} yearly median area changed by ${slope >= 0 ? '+' : ''}${slope.toFixed(4)} km²/yr ` +
       `(95% interval ${ci[0].toFixed(4)} to ${ci[1].toFixed(4)}, resampling whole years; ${rel === null ? 'n/a' : (rel * 100).toFixed(1) + '%'}/yr of ${level.toFixed(3)} km²) ` +
-      `over ${q.length} qualifying years (${xs.join(', ')}; ≥ ${p.minScenesPerSeasonYear} scenes each) in ${window}. ` +
+      `over ${q.length} qualifying years (${xs.join(', ')}; ≥ ${p.minScenesPerSeasonYear} scenes, ≥ ${Math.round(p.minExactShare * 100)}% exact) in ${window}. ` +
       `Flag needs ≥ ${p.sustainedMinYearsWithData} qualifying years, ≥ ${(p.sustainedMinRelRatePerYear * 100).toFixed(0)}%/yr, ≥ ${p.sustainedMinAbsRateKm2} km²/yr and an interval above zero.`,
   };
 }

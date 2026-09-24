@@ -8,7 +8,10 @@ import { z } from 'zod';
 const Value = z.object({ value: z.number().finite(), status: z.literal('provisional'), basis: z.string().min(1) });
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../../config/${name}`, import.meta.url), 'utf8'));
 
-const TimeSeriesSchema = z.object({ status: z.literal('provisional'), note: z.string(), tileCloudSkipMin: Value, batchScenes: Value, concurrency: Value });
+const TimeSeriesSchema = z.object({
+  status: z.literal('provisional'), note: z.string(), tileCloudSkipMin: Value, batchScenes: Value, concurrency: Value,
+  seasonMonths: z.object({ value: z.array(z.number().int().min(1).max(12)).min(1), status: z.literal('provisional'), basis: z.string().min(1) }),
+});
 export const TIMESERIES_CONFIG = TimeSeriesSchema.parse(read('timeseries.json'));
 
 const GrowthSchema = z.object({
@@ -19,6 +22,7 @@ const GrowthSchema = z.object({
   seasonWindowDays: Value,
   minSeasonalBaseline: Value,
   minScenesPerSeasonYear: Value,
+  minExactShare: Value,
   jumpMinRelative: Value,
   lossMinRelative: Value,
   confirmObservations: Value,
@@ -40,6 +44,7 @@ export interface GrowthParams {
   seasonWindowDays: number;
   minSeasonalBaseline: number;
   minScenesPerSeasonYear: number;
+  minExactShare: number;
   jumpMinRelative: number;
   lossMinRelative: number;
   confirmObservations: number;
@@ -58,6 +63,7 @@ export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
   seasonWindowDays: g.seasonWindowDays.value,
   minSeasonalBaseline: g.minSeasonalBaseline.value,
   minScenesPerSeasonYear: g.minScenesPerSeasonYear.value,
+  minExactShare: g.minExactShare.value,
   jumpMinRelative: g.jumpMinRelative.value,
   lossMinRelative: g.lossMinRelative.value,
   confirmObservations: g.confirmObservations.value,

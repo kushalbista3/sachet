@@ -1,5 +1,5 @@
 {
-  "ruleSet": "growth-rules@1.1.0",
+  "ruleSet": "growth-rules@1.2.0",
   "status": "provisional",
   "note": "Change signals for human review. Growth does NOT predict which lake bursts or when (CLAUDE.md, Kahn et al. 2026). Flags are 'flagged for review'; nothing is ranked or alerted automatically. Every value here is PROVISIONAL and uncalibrated; changing one requires a new ruleSet id.",
   "seasonWindowDays": {
@@ -94,6 +94,7 @@
     }
   },
   "changes": {
+    "1.2.0": "A season-year qualifies only if at least minExactShare of its usable scenes are exact (ok), so years made mostly of lower bounds (e.g. snow on the lake margin) are shown but excluded from the slope (maintainer decision 2026-09-24).",
     "1.1.0": "Harder to fool with thin data (maintainer decision 2026-09-24): a season-year counts only with at least minScenesPerSeasonYear usable scenes; sustained growth needs at least sustainedMinYearsWithData qualifying years; the slope interval resamples whole years (a block bootstrap), not individual scenes.",
     "1.0.0": "First rule set."
   },
@@ -101,5 +102,10 @@
     "value": 3,
     "status": "provisional",
     "basis": "Maintainer decision (2026-09-24). A season-year enters the sustained-growth slope only if it has at least this many eligible scenes; fewer are reported but not used."
+  },
+  "minExactShare": {
+    "value": 0.5,
+    "status": "provisional",
+    "basis": "Maintainer decision (2026-09-24): a season-year enters the sustained-growth slope only if at least this share of its usable scenes are exact (ok), not lower bounds."
   }
 }

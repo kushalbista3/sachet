@@ -4,6 +4,7 @@ export const STATUS_LABEL: Record<MeasurementStatus, string> = {
   ok: 'Clear observation',
   partial: 'Clear observation, extent possibly truncated',
   obscured: 'No clear observation',
+  not_attempted: 'Not attempted',
   below_resolution: 'Below sensor resolution',
   failed: 'No usable result',
 };
@@ -20,6 +21,7 @@ export const REASON_LABEL: Record<MeasurementReason, string> = {
   no_water_detected: 'no water detected connected to the reference outline (needs review)',
   below_resolution: 'too few water pixels to resolve',
   partial_ice_cover: 'part of the lake is ice, so this is not open-water extent (not used for growth)',
+  not_attempted_outside_season: 'not attempted (outside May–November)',
   not_attempted_tile_cloud: 'not attempted: the scene was almost entirely cloudy (tile level)',
 };
 

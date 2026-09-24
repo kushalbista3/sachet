@@ -12,11 +12,17 @@ import { invalidMarks } from '../models/measurementMark.model.js';
 import { areaM2 } from '../registry/geometry.js';
 import { findRegistryLakesAt } from './registry.service.js';
 
+/**
+ * The lake's current-method series, WITHOUT water polygons or method parameters (chart and
+ * growth fields only). Polygons are loaded per record on request (seriesGeometries).
+ * Sorted in Node; records marked invalid (measurement_marks) are excluded.
+ */
 export async function currentSeries(lakeId: string) {
-  // Sorted in Node: a server-side sort of full records (with water polygons) exceeds Atlas's 32 MB sort memory.
-  // Records marked invalid (measurement_marks) stay stored for the audit trail but are excluded.
   const [rows, invalid] = await Promise.all([
-    MeasurementModel.find({ 'meta.lakeId': lakeId, 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version }, { 'method.params': 0 }).lean(),
+    MeasurementModel.find(
+      { 'meta.lakeId': lakeId, 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version },
+      { 'method.params': 0, waterGeometry: 0, otherParts: 0, maskedFractions: 0, threshold: 0, separation: 0, overrides: 0 },
+    ).lean(),
     invalidMarks(lakeId),
   ]);
   return rows.filter((r) => !invalid.has(String(r._id))).sort((a, b) => new Date(a.acquiredAt).getTime() - new Date(b.acquiredAt).getTime());
@@ -81,13 +87,15 @@ export async function runGrowthAnalysis(lakeId: string, p: GrowthParams = GROWTH
         lakeId, type: 'sustained_growth', reasons: [current.reason],
         periodStart: new Date(Date.UTC(current.years[0]!.year, 0, 1)), periodEnd: new Date(Date.UTC(current.years.at(-1)!.year, 11, 31)),
         evidence: { season, years: current.years, slopeKm2PerYear: current.slopeKm2PerYear, ci95: current.ci95, relativeRatePerYear: current.relativeRatePerYear, firstYearRuleFired: firstFlagYear },
-        thresholds: { sustainedYears: p.sustainedYears, minScenesPerSeasonYear: p.minScenesPerSeasonYear, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
+        thresholds: { sustainedYears: p.sustainedYears, minScenesPerSeasonYear: p.minScenesPerSeasonYear, minExactShare: p.minExactShare, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
       });
     }
   }
 
-  // New water: every stored water polygon of this lake (main lake and other outline parts).
-  const polys = eligible.flatMap((m) => [
+  // New water: every stored water polygon of this lake (main lake and other outline parts),
+  // loaded only for the eligible records.
+  const geoms = await MeasurementModel.find({ 'meta.lakeId': lakeId, _id: { $in: eligible.map((m) => m._id) } }, { waterGeometry: 1, otherParts: 1, acquiredAt: 1 }).lean();
+  const polys = geoms.flatMap((m) => [
     ...(m.waterGeometry ? [{ measurementId: String(m._id), date: new Date(m.acquiredAt), geometry: m.waterGeometry as unknown as LakeGeometry }] : []),
     ...((m.otherParts ?? []) as { waterGeometry: LakeGeometry | null }[]).filter((o) => o.waterGeometry).map((o) => ({ measurementId: String(m._id), date: new Date(m.acquiredAt), geometry: o.waterGeometry! })),
   ]);

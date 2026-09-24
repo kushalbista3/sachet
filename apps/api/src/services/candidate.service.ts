@@ -11,6 +11,7 @@ import { HttpError } from '../http/errors.js';
 import { CandidateModel } from '../models/candidate.model.js';
 import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
+import { saveMeasurement } from '../storage/measurementStorage.js';
 import { evaluateSuppression, type SuppressionConfig } from '../registry/geometry.js';
 import { findRegistryLakesAt, registryGeometryFields } from './registry.service.js';
 
@@ -201,11 +202,11 @@ export async function promoteCandidate(candidateId: string, reviewer: unknown, r
     const key = { 'meta.lakeId': promotion.lakeId, sceneId: o.sceneId, 'method.name': o.method.name, 'method.version': o.method.version };
     if (!(await MeasurementModel.exists(key))) {
       const { sensor, suppressed: _s, suppression: _x, ...rest } = o.toObject() as Record<string, unknown> & { sensor: Sensor };
-      await MeasurementModel.create({
+      await saveMeasurement({
         ...rest,
         meta: { lakeId: promotion.lakeId, sensor },
         carriedFrom: { candidateId: String(c._id), promotedAt: promotion.startedAt },
-      });
+      } as never);
     }
     carried++;
   }

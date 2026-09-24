@@ -202,6 +202,12 @@ export function observationRuleViolations(o: ObservationLike): [string, string][
     out.push(['areaM2', `status "${o.status}" must not carry an area value or polygon`]);
   }
   if (!hasArea && o.reason == null) out.push(['reason', `status "${o.status}" requires a reason`]);
+  if (o.status === 'not_attempted' && o.reason !== 'not_attempted_outside_season') {
+    out.push(['reason', `status "not_attempted" must carry reason "not_attempted_outside_season", not "${o.reason}"`]);
+  }
+  if (o.reason === 'not_attempted_outside_season' && o.status !== 'not_attempted') {
+    out.push(['status', `reason "not_attempted_outside_season" is only valid with status "not_attempted"`]);
+  }
   // When all reasons are recorded, the primary one comes first.
   if (o.reasons && o.reasons.length > 0 && o.reasons[0] !== o.reason) {
     out.push(['reasons', `reasons[0] ("${o.reasons[0]}") must equal the primary reason ("${o.reason}")`]);

@@ -160,3 +160,21 @@ describe('invalid records', () => {
     expect(isGrowthEligible({ ...ok, invalid: { reason: 'catalog footprint error — not an observation of this lake', markedAt: '2026-09-24', markedBy: 'maintainer' } })).toBe(false);
   });
 });
+
+describe('rule set 1.2.0: years made mostly of lower bounds do not enter the slope', () => {
+  test('a year with fewer than half exact scenes is shown but excluded', () => {
+    const s: Obs[] = [];
+    for (let y = 2019; y <= 2023; y++) for (const d of ['10-05', '10-15', '10-25', '11-05'])
+      s.push(o(`${y}-${d}`, 1.0 * 1.04 ** (y - 2019), y === 2023 && d !== '10-05' ? 'lower_bound' : 'exact'));
+    const r = sustainedGrowth(s, 'post_monsoon', 2023, p);
+    const y2023 = r.years.find((t) => t.year === 2023)!;
+    expect(y2023).toMatchObject({ n: 4, nExact: 1, qualifies: false, excludedBecause: 'mostly_lower_bounds' });
+    expect(r.qualifyingYears).toBe(4);
+    expect(r.flagged).toBe(true); // 2019–2022 still show steady 4%/yr growth
+  });
+  test('exactly half exact qualifies', () => {
+    const s: Obs[] = [];
+    for (let y = 2019; y <= 2023; y++) for (const [d, b] of [['10-05', 'exact'], ['10-15', 'lower_bound'], ['10-25', 'exact'], ['11-05', 'lower_bound']] as const) s.push(o(`${y}-${d}`, 1.0, b));
+    expect(sustainedGrowth(s, 'post_monsoon', 2023, p).years.every((t) => t.qualifies)).toBe(true);
+  });
+});

@@ -6,6 +6,11 @@
     "status": "provisional",
     "basis": "Maintainer instruction (2026-09-24): skip scenes that are almost entirely cloudy at tile level to save Earth Engine quota. A date is skipped only if EVERY granule covering the lake has CLOUDY_PIXEL_PERCENTAGE >= this; it is stored as a gap with reason not_attempted_tile_cloud. A tile this cloudy can still leave a small lake clear, so this can drop a few usable scenes."
   },
+  "seasonMonths": {
+    "value": [5, 6, 7, 8, 9, 10, 11],
+    "status": "provisional",
+    "basis": "Maintainer instruction (2026-09-24): measure May–November only (UTC acquisition month). Dates in other months are listed but not measured, and stored as gaps with status not_attempted / reason not_attempted_outside_season. Winter scenes are mostly lake ice or lower bounds and are not used for growth flags."
+  },
   "batchScenes": { "value": 12, "status": "provisional", "basis": "Scenes per batched scene-search call (one Earth Engine call each)." },
   "concurrency": { "value": 4, "status": "provisional", "basis": "Scenes measured in parallel after the batched search." }
 }
