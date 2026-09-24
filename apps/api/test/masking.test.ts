@@ -41,7 +41,7 @@ describe('masked fractions', () => {
 
 describe('decide', () => {
   test('clear scene with a resolved lake is ok with an area', () => {
-    expect(decide(clearScene)).toEqual({ status: 'ok', reason: null, hasArea: true, stoppedAt: 'complete' });
+    expect(decide(clearScene)).toEqual({ status: 'ok', reason: null, reasons: [], hasArea: true, stoppedAt: 'complete' });
   });
 
   test('footprint not covering the search region fails as not_covered', () => {
@@ -117,6 +117,6 @@ describe('decide (continued)', () => {
     [{ touchesBufferEdge: false, touchesMask: true }],
     [{ touchesBufferEdge: true, touchesMask: true }],
   ])('water touching the buffer edge or a mask is partial with an area (%o)', (flags) => {
-    expect(decide({ ...clearScene, ...flags })).toEqual({ status: 'partial', reason: null, hasArea: true, stoppedAt: 'complete' });
+    expect(decide({ ...clearScene, ...flags })).toEqual({ status: 'partial', reason: null, reasons: [], hasArea: true, stoppedAt: 'complete' });
   });
 });

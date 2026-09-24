@@ -3,7 +3,7 @@ import { DatePipe, DecimalPipe, JsonPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { Lake, Measurement, MeasurementSummary, SceneImagery } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
-import { ORIGIN_LABEL, REASON_LABEL, STATUS_LABEL, km2, pct, referenceSourceLabel } from '../core/format';
+import { CURRENT_METHOD_LABEL, FLAG_LABEL, ORIGIN_LABEL, REASON_LABEL, STATUS_LABEL, km2, pct, referenceSourceLabel } from '../core/format';
 import { LakeMap } from './lake-map';
 
 type FullMeasurement = Measurement & { _id: string };
@@ -32,6 +32,10 @@ export class LakeDetail {
   protected readonly STATUS_LABEL = STATUS_LABEL;
   protected readonly REASON_LABEL = REASON_LABEL;
   protected readonly ORIGIN_LABEL = ORIGIN_LABEL;
+  protected readonly FLAG_LABEL = FLAG_LABEL;
+  protected readonly CURRENT_METHOD_LABEL = CURRENT_METHOD_LABEL;
+  protected readonly flagItems = signal<{ _id: string; type: string; reasons: string[]; periodStart: string; periodEnd: string }[]>([]);
+  protected readonly gaps = signal<{ clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null } | null>(null);
   protected readonly referenceSourceLabel = referenceSourceLabel;
   protected readonly km2 = km2;
   protected readonly pct = pct;
@@ -45,6 +49,8 @@ export class LakeDetail {
       error: (e: unknown) => this.lakeError.set(apiErrorMessage(e)),
     });
     this.loadList();
+    this.api.flags(this.lakeId()).subscribe({ next: (r) => this.flagItems.set(r.items), error: () => this.flagItems.set([]) });
+    this.api.timeseries(this.lakeId()).subscribe({ next: (r) => this.gaps.set(r.gaps), error: () => this.gaps.set(null) });
   }
 
   private loadList(selectId?: string): void {

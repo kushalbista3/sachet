@@ -1,0 +1,120 @@
+/**
+ * Runs the growth rules on a lake's stored time series (current method only) and stores the
+ * resulting flags for review. Recomputing replaces this lake's unreviewed flags for the same
+ * rule set and method; reviewed flags are kept.
+ */
+import { CURRENT_METHOD, isGrowthEligible, type LakeGeometry } from '@sachet/shared';
+import { GROWTH_CONFIG, GROWTH_PARAMS, type GrowthParams } from '../analysis/config.js';
+import { detectEvents, gapSummary, sustainedGrowth, type Obs } from '../analysis/growth.js';
+import { GrowthFlagModel } from '../models/growthFlag.model.js';
+import { MeasurementModel } from '../models/measurement.model.js';
+import { areaM2 } from '../registry/geometry.js';
+import { findRegistryLakesAt } from './registry.service.js';
+
+export async function currentSeries(lakeId: string) {
+  // Sorted in Node: a server-side sort of full records (with water polygons) exceeds Atlas's 32 MB sort memory.
+  const rows = await MeasurementModel.find(
+    { 'meta.lakeId': lakeId, 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version },
+    { 'method.params': 0 },
+  ).lean();
+  return rows.sort((a, b) => new Date(a.acquiredAt).getTime() - new Date(b.acquiredAt).getTime());
+}
+
+type Stored = Awaited<ReturnType<typeof currentSeries>>[number];
+export const toObs = (m: Stored): Obs => ({
+  id: String(m._id),
+  date: new Date(m.acquiredAt),
+  areaM2: m.areaM2!,
+  sigmaM2: m.uncertainty?.areaUncertaintyM2 ?? 0,
+  bound: (m.areaBound as Obs['bound']) ?? (m.status === 'partial' ? 'lower_bound' : 'exact'),
+});
+
+/**
+ * New water: a water polygon counts only if NO registry lake (any origin) monitors it, and it
+ * is at least newWaterMinAreaM2. Returns the polygons that qualify.
+ */
+export async function newWaterCheck(polygons: { measurementId: string; date: Date; geometry: LakeGeometry }[], p: GrowthParams = GROWTH_PARAMS) {
+  const checked: { measurementId: string; areaM2: number; registryLakes: string[] }[] = [];
+  const outside: { measurementId: string; date: Date; geometry: LakeGeometry; areaM2: number }[] = [];
+  for (const w of polygons) {
+    const a = areaM2(w.geometry);
+    if (a < p.newWaterMinAreaM2) continue;
+    const hits = await findRegistryLakesAt(w.geometry);
+    checked.push({ measurementId: w.measurementId, areaM2: a, registryLakes: hits.map((h) => h.lakeId) });
+    if (hits.length === 0) outside.push({ ...w, areaM2: a });
+  }
+  return { checked, outside };
+}
+
+export async function runGrowthAnalysis(lakeId: string, p: GrowthParams = GROWTH_PARAMS, now = new Date()) {
+  const series = await currentSeries(lakeId);
+  const eligible = series.filter((m) => isGrowthEligible({ ...m, method: CURRENT_METHOD } as never));
+  const obs = eligible.map(toObs);
+  const method = { ...CURRENT_METHOD };
+  const flags: Record<string, unknown>[] = [];
+
+  const events = [...detectEvents(obs, p, 'jump'), ...detectEvents(obs, p, 'loss')];
+  for (const e of events) {
+    const all = [e.start, ...e.confirmations];
+    flags.push({
+      lakeId, type: e.type, reasons: [e.reason], periodStart: e.start.date, periodEnd: all.at(-1)!.date,
+      evidence: { measurements: all.map((o) => ({ id: o.id, date: o.date, areaM2: o.areaM2, sigmaM2: o.sigmaM2, bound: o.bound })), baseline: e.baseline },
+      thresholds: e.type === 'sudden_jump'
+        ? { jumpMinRelative: p.jumpMinRelative, seasonWindowDays: p.seasonWindowDays, minSeasonalBaseline: p.minSeasonalBaseline, confirmObservations: p.confirmObservations }
+        : { lossMinRelative: p.lossMinRelative, seasonWindowDays: p.seasonWindowDays, minSeasonalBaseline: p.minSeasonalBaseline, confirmObservations: p.confirmObservations },
+    });
+  }
+
+  // Sustained growth as of the latest year with data, per season; also the first year the rule would have fired.
+  const lastYear = obs.length ? obs.at(-1)!.date.getUTCFullYear() : now.getUTCFullYear();
+  const firstYear = obs.length ? obs[0]!.date.getUTCFullYear() : lastYear;
+  const sustained: Record<string, unknown>[] = [];
+  for (const season of Object.keys(p.seasons)) {
+    const current = sustainedGrowth(obs, season, lastYear, p);
+    let firstFlagYear: number | null = null;
+    for (let y = firstYear; y <= lastYear; y++) if (sustainedGrowth(obs, season, y, p).flagged) { firstFlagYear = y; break; }
+    sustained.push({ ...current, firstYearRuleFired: firstFlagYear });
+    if (current.flagged) {
+      flags.push({
+        lakeId, type: 'sustained_growth', reasons: [current.reason],
+        periodStart: new Date(Date.UTC(current.years[0]!.year, 0, 1)), periodEnd: new Date(Date.UTC(current.years.at(-1)!.year, 11, 31)),
+        evidence: { season, years: current.years, slopeKm2PerYear: current.slopeKm2PerYear, ci95: current.ci95, relativeRatePerYear: current.relativeRatePerYear, firstYearRuleFired: firstFlagYear },
+        thresholds: { sustainedYears: p.sustainedYears, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
+      });
+    }
+  }
+
+  // New water: every stored water polygon of this lake (main lake and other outline parts).
+  const polys = eligible.flatMap((m) => [
+    ...(m.waterGeometry ? [{ measurementId: String(m._id), date: new Date(m.acquiredAt), geometry: m.waterGeometry as unknown as LakeGeometry }] : []),
+    ...((m.otherParts ?? []) as { waterGeometry: LakeGeometry | null }[]).filter((o) => o.waterGeometry).map((o) => ({ measurementId: String(m._id), date: new Date(m.acquiredAt), geometry: o.waterGeometry! })),
+  ]);
+  const nw = await newWaterCheck(polys, p);
+  for (const w of nw.outside) {
+    flags.push({
+      lakeId: null, type: 'new_water', reasons: [`${(w.areaM2 / 1e6).toFixed(3)} km² of water on ${w.date.toISOString().slice(0, 10)} lies outside every registry lake's monitored region.`],
+      periodStart: w.date, periodEnd: w.date, evidence: { measurementId: w.measurementId, areaM2: w.areaM2, geometry: w.geometry, seenFromLake: lakeId },
+      thresholds: { newWaterMinAreaM2: p.newWaterMinAreaM2 },
+    });
+  }
+
+  // Replace this lake's unreviewed flags for the same rule set and method; keep reviewed ones.
+  await GrowthFlagModel.deleteMany({ $or: [{ lakeId }, { lakeId: null, 'evidence.seenFromLake': lakeId }], status: 'flagged_for_review', ruleSet: GROWTH_CONFIG.ruleSet, 'method.version': method.version });
+  const stored = flags.length ? await GrowthFlagModel.insertMany(flags.map((f) => ({ ...f, status: 'flagged_for_review', ruleSet: GROWTH_CONFIG.ruleSet, method }))) : [];
+
+  const clear = series.filter((m) => m.status === 'ok' || m.status === 'partial').map((m) => new Date(m.acquiredAt));
+  return {
+    lakeId, ruleSet: GROWTH_CONFIG.ruleSet, method,
+    series: { records: series.length, eligible: eligible.length, byStatus: countBy(series.map((m) => m.status + (m.reason ? '/' + m.reason : ''))) },
+    gaps: gapSummary(clear, now),
+    flags: stored.map((f) => ({ id: String(f._id), type: f.type, reasons: f.reasons, periodStart: f.periodStart, periodEnd: f.periodEnd })),
+    sustained,
+    newWater: { polygonsChecked: nw.checked.length, outsideRegistry: nw.outside.length, registryLakesHit: [...new Set(nw.checked.flatMap((c) => c.registryLakes))] },
+  };
+}
+
+function countBy(xs: string[]) {
+  const o: Record<string, number> = {};
+  for (const x of xs) o[x] = (o[x] ?? 0) + 1;
+  return o;
+}

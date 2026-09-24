@@ -1,0 +1,23 @@
+{
+  "ruleSet": "growth-rules@1.0.0",
+  "status": "provisional",
+  "note": "Change signals for human review. Growth does NOT predict which lake bursts or when (CLAUDE.md, Kahn et al. 2026). Flags are 'flagged for review'; nothing is ranked or alerted automatically. Every value here is PROVISIONAL and uncalibrated; changing one requires a new ruleSet id.",
+  "seasonWindowDays": { "value": 30, "status": "provisional", "basis": "Same-season comparison: an observation is compared only with the lake's own observations from EARLIER years within this many days of the same day of year, so normal seasonal change is not flagged." },
+  "minSeasonalBaseline": { "value": 5, "status": "provisional", "basis": "Minimum earlier-year same-season exact observations needed before a jump or loss can be judged; fewer means 'insufficient history', never a flag." },
+  "jumpMinRelative": { "value": 0.10, "status": "provisional", "basis": "Sudden jump: area (minus its uncertainty) above the same-season historical maximum (plus its uncertainty) by more than this fraction." },
+  "lossMinRelative": { "value": 0.10, "status": "provisional", "basis": "Sudden loss: exact area (plus its uncertainty) below the same-season historical minimum (minus its uncertainty) by more than this fraction. Lower bounds never count toward loss." },
+  "confirmObservations": { "value": 2, "status": "provisional", "basis": "A jump or loss must hold in this many consecutive eligible observations, the later ones within confirmWithinDays, so a single misclassified scene cannot raise a flag." },
+  "confirmWithinDays": { "value": 60, "status": "provisional", "basis": "Maximum spacing between confirming observations." },
+  "sustainedYears": { "value": 5, "status": "provisional", "basis": "Sustained growth: trailing window of years of same-season yearly medians (at least sustainedMinYearsWithData of them). 5 rather than 3: a slope and its 95% interval from 3 points are not meaningful." },
+  "sustainedMinYearsWithData": { "value": 4, "status": "provisional", "basis": "Minimum years with data inside the window." },
+  "sustainedMinRelRatePerYear": { "value": 0.02, "status": "provisional", "basis": "Sustained growth needs a Theil–Sen slope of at least this fraction of the lake's median area per year ..." },
+  "sustainedMinAbsRateKm2": { "value": 0.01, "status": "provisional", "basis": "... and at least this many km² per year, and a bootstrap 95% interval that excludes zero." },
+  "bootstrapResamples": { "value": 1000, "status": "provisional", "basis": "Resamples for the slope's 95% interval (observations resampled within each year)." },
+  "bootstrapSeed": { "value": 20260924, "status": "provisional", "basis": "Fixed seed: the same inputs always give the same interval." },
+  "newWaterMinAreaM2": { "value": 10000, "status": "provisional", "basis": "Water bodies smaller than 0.01 km² (100 pixels) are not considered for the new-water rule." },
+  "seasons": {
+    "status": "provisional",
+    "basis": "Season classes for sustained growth (months, inclusive). Himalayan hydrological seasons.",
+    "value": { "winter": [12, 1, 2], "pre_monsoon": [3, 4, 5], "monsoon": [6, 7, 8, 9], "post_monsoon": [10, 11] }
+  }
+}

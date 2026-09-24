@@ -24,7 +24,10 @@ export interface DecisionInput {
 
 export interface Decision {
   status: MeasurementStatus;
+  /** Primary reason (first of `reasons`), null for ok. */
   reason: MeasurementReason | null;
+  /** Every condition that applies, primary first (1.2.0+). Empty for ok. */
+  reasons: MeasurementReason[];
   /** True only when an area value may be stored. */
   hasArea: boolean;
   /** The step at which processing stopped, for provenance. */
@@ -44,21 +47,40 @@ export interface SceneGateInput {
  *   main part + 30 m) → lake ice (MOST of the clear interior bright in NIR).
  */
 export function sceneGate(g: SceneGateInput, p: MethodParams = PARAMS): Decision | null {
-  if (!g.covered) return { status: 'failed', reason: 'not_covered', hasArea: false, stoppedAt: 'coverage' };
-  // Obscuration first (1.1.1 fix): cloud is bright in NIR, so a cloudy lake must never reach the ice test.
-  if (g.referenceZone.obscuring > p.obscuringMaxFraction) {
-    // Snow/ice never obscures (it is not counted in `obscuring`); report the dominant hiding mask.
-    return { status: 'obscured', reason: dominantMaskReason({ ...g.referenceZone, snowIce: 0 }), hasArea: false, stoppedAt: 'obscuration' };
+  // Collect every condition that independently prevents an area; the first is primary.
+  const reasons: MeasurementReason[] = [];
+  if (!g.covered) reasons.push('not_covered');
+  // Obscuration before lake ice (1.1.1 fix): cloud is bright in NIR, so a cloudy lake must never be called frozen.
+  const obscured = g.referenceZone.obscuring > p.obscuringMaxFraction;
+  if (obscured) {
+    // Snow/ice never obscures (not counted in `obscuring`): the dominant hiding mask first,
+    // then any other hiding mask that on its own exceeds the limit, largest first.
+    const z = { ...g.referenceZone, snowIce: 0 };
+    const dominant = dominantMaskReason(z);
+    reasons.push(dominant);
+    const others: [MeasurementReason, number][] = [
+      ['cloud', z.cloud],
+      ['cloud_shadow', z.cloudShadow],
+      ['terrain_shadow', z.terrainShadow],
+      ['no_data', z.noData],
+    ];
+    others
+      .filter(([r, f]) => r !== dominant && f > p.obscuringMaxFraction)
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([r]) => reasons.push(r));
   }
-  if (g.interiorLakeIce !== null && g.interiorLakeIce >= p.lakeIceMinInteriorFraction) {
-    return { status: 'obscured', reason: 'lake_ice', hasArea: false, stoppedAt: 'obscuration' };
-  }
-  return null;
+  const frozen = g.interiorLakeIce !== null && g.interiorLakeIce >= p.lakeIceMinInteriorFraction;
+  if (frozen) reasons.push('lake_ice');
+  if (reasons.length === 0) return null;
+
+  const primary = reasons[0]!;
+  if (primary === 'not_covered') return { status: 'failed', reason: primary, reasons, hasArea: false, stoppedAt: 'coverage' };
+  return { status: 'obscured', reason: primary, reasons, hasArea: false, stoppedAt: 'obscuration' };
 }
 
 /** Gate 2: does the primary index give a usable Otsu threshold? Null = continue. */
 export function thresholdGate(otsu: OtsuResult): Decision | null {
-  if (!otsu.separable) return { status: 'failed', reason: 'threshold_not_separable', hasArea: false, stoppedAt: 'threshold' };
+  if (!otsu.separable) return { status: 'failed', reason: 'threshold_not_separable', reasons: ['threshold_not_separable'], hasArea: false, stoppedAt: 'threshold' };
   return null;
 }
 
@@ -79,17 +101,17 @@ export function decide(input: DecisionInput, p: MethodParams = PARAMS): Decision
 
   if (input.waterPixelCount === undefined) throw new Error('decide: waterPixelCount required once a threshold exists');
   if (input.waterPixelCount === 0) {
-    return { status: 'failed', reason: 'no_water_detected', hasArea: false, stoppedAt: 'delineation' };
+    return { status: 'failed', reason: 'no_water_detected', reasons: ['no_water_detected'], hasArea: false, stoppedAt: 'delineation' };
   }
   if (input.waterPixelCount < p.belowResolutionPixels) {
-    return { status: 'below_resolution', reason: 'below_resolution', hasArea: false, stoppedAt: 'resolution' };
+    return { status: 'below_resolution', reason: 'below_resolution', reasons: ['below_resolution'], hasArea: false, stoppedAt: 'resolution' };
   }
 
   // Partial ice cover (1.2.0): some of the clear interior is ice, but not most of it
   // (that case never gets here: it is lake_ice with no area). The area is not open water.
   if (input.interiorLakeIce != null && input.interiorLakeIce > p.partialIceMinInteriorFraction) {
-    return { status: 'partial', reason: 'partial_ice_cover', hasArea: true, stoppedAt: 'complete' };
+    return { status: 'partial', reason: 'partial_ice_cover', reasons: ['partial_ice_cover'], hasArea: true, stoppedAt: 'complete' };
   }
   const truncated = Boolean(input.touchesBufferEdge || input.touchesMask);
-  return { status: truncated ? 'partial' : 'ok', reason: null, hasArea: true, stoppedAt: 'complete' };
+  return { status: truncated ? 'partial' : 'ok', reason: null, reasons: [], hasArea: true, stoppedAt: 'complete' };
 }

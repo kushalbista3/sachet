@@ -78,6 +78,8 @@ export const observationFields = () => ({
   cloudFraction: { type: Number, default: null, min: 0, max: 1 },
   status: { type: String, enum: MEASUREMENT_STATUSES, required: true },
   reason: { type: String, enum: [...MEASUREMENT_REASONS, null], default: null },
+  // All applicable reasons, primary first (1.2.0+). Empty for ok and for older records.
+  reasons: { type: [{ type: String, enum: MEASUREMENT_REASONS }], default: [] },
   flags: {
     type: new Schema(
       {
@@ -174,6 +176,7 @@ export const observationFields = () => ({
 
 interface ObservationLike {
   status?: string | null;
+  reasons?: string[] | null;
   areaM2?: number | null;
   uncertainty?: unknown;
   threshold?: unknown;
@@ -199,5 +202,9 @@ export function observationRuleViolations(o: ObservationLike): [string, string][
     out.push(['areaM2', `status "${o.status}" must not carry an area value or polygon`]);
   }
   if (!hasArea && o.reason == null) out.push(['reason', `status "${o.status}" requires a reason`]);
+  // When all reasons are recorded, the primary one comes first.
+  if (o.reasons && o.reasons.length > 0 && o.reasons[0] !== o.reason) {
+    out.push(['reasons', `reasons[0] ("${o.reasons[0]}") must equal the primary reason ("${o.reason}")`]);
+  }
   return out;
 }

@@ -9,7 +9,7 @@ import type { LakeGeometry } from '@sachet/shared';
 import type { CollectionAccess } from '@sachet/shared';
 import { env } from '../config/env.js';
 import { CATALOG } from './catalog.js';
-import { findS2Scenes, measureS2Scene, type MeasurementInput, type S2Target, type S2SceneSearch } from './s2/measureS2.js';
+import { findS2Scenes, findS2ScenesByIds, listS2Scenes, measureS2Scene, type MeasurementInput, type S2SceneMeta, type S2Target, type S2SceneSearch } from './s2/measureS2.js';
 import { CS_PLUS, CS_PLUS_COLLECTION, METHOD_NAME as S2_METHOD_NAME, METHOD_VERSION as S2_METHOD_VERSION, PARAMS as S2_PARAMS, S2_COLLECTION } from './s2/params.js';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -178,7 +178,7 @@ async function getMapTiles(build: () => unknown, visParams: Record<string, unkno
 
 // ---- Sentinel-2 lake area measurement --------------------------------------------------
 
-export type { MeasurementInput, S2SceneSearch };
+export type { MeasurementInput, S2SceneMeta, S2SceneSearch };
 export { S2_METHOD_NAME, S2_METHOD_VERSION };
 
 /** Throws if Earth Engine is not configured or cannot be initialized. */
@@ -195,6 +195,16 @@ export interface S2TargetInput {
 /** Step A: S2 granules for one UTC date over the lake, ranked; chosen is null if none acquired. */
 export async function findS2ScenesForLake(lake: S2TargetInput, date: string): Promise<S2SceneSearch> {
   return findS2Scenes(evaluate, lake as S2Target, date);
+}
+
+/** Metadata only: Level-2A granules over the lake in [start, end). */
+export async function listS2ScenesForLake(lake: S2TargetInput, start: string, end: string): Promise<S2SceneMeta[]> {
+  return listS2Scenes(evaluate, lake as S2Target, start, end);
+}
+
+/** Batched step A for many scenes (one Earth Engine call), grouped by UTC date. */
+export async function findS2ScenesForIds(lake: S2TargetInput, sceneIds: string[]): Promise<Map<string, S2SceneSearch>> {
+  return findS2ScenesByIds(evaluate, lake as S2Target, sceneIds);
 }
 
 /** Steps B+C for the chosen granule; always returns a record (area or explicit no-observation). */

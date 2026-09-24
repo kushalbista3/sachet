@@ -34,6 +34,8 @@ export const MEASUREMENT_REASONS = [
    * open-water extent. Kept and shown, never used for growth flags.
    */
   'partial_ice_cover',
+  /** Time series (1.2.0+): the scene's granule was almost entirely cloudy, so it was not measured (saves Earth Engine quota). */
+  'not_attempted_tile_cloud',
 ] as const;
 export type MeasurementReason = (typeof MEASUREMENT_REASONS)[number];
 
@@ -166,7 +168,10 @@ export interface Measurement {
   /** Cloud fraction (0–1) over the lake zone, from the scene's own cloud classification. */
   cloudFraction: number | null;
   status: MeasurementStatus;
+  /** Primary reason. */
   reason: MeasurementReason | null;
+  /** All applicable reasons, primary first (1.2.0+; absent on older records). */
+  reasons?: MeasurementReason[];
   flags: MeasurementFlags;
   /** Delineated water polygon (WGS84); null when no area was measured. */
   waterGeometry: LakeGeometry | null;
@@ -191,15 +196,18 @@ export interface Measurement {
 }
 
 /**
- * Whether a measurement may feed growth flags. Only measured areas count. Partial
+ * Whether a measurement may feed growth flags. Only the current method (CURRENT_METHOD)
+ * and only measured areas count. Partial
  * measurements DO count, as lower bounds (areaBound; use compareAreas). Partial ice cover
  * never counts (the area is not open-water extent). Degraded observations and lakes near
  * the resolution limit are excluded unless the caller opts in explicitly.
  */
 export function isGrowthEligible(
-  m: Pick<Measurement, 'status' | 'areaM2' | 'quality' | 'reason' | 'uncertainty'>,
+  m: Pick<Measurement, 'status' | 'areaM2' | 'quality' | 'reason' | 'uncertainty'> & { method?: { name: string; version: string } },
   opts: { includeDegraded?: boolean; includeNearResolutionLimit?: boolean } = {},
 ): boolean {
+  // Only the current method enters time series and growth; older records stay stored but are excluded.
+  if (m.method && !isCurrentMethod({ method: m.method })) return false;
   if ((m.status !== 'ok' && m.status !== 'partial') || m.areaM2 == null) return false;
   if (m.reason === 'partial_ice_cover') return false;
   if (m.quality?.degraded && !opts.includeDegraded) return false;
@@ -233,4 +241,11 @@ export function compareAreas(earlier: AreaObservation, later: AreaObservation): 
   if (down && later.bound === 'exact') return 'decrease';
   if (!up && !down && earlier.bound === 'exact' && later.bound === 'exact') return 'no_detectable_change';
   return 'inconclusive';
+}
+
+/** The only method whose measurements enter time series and growth analysis. Older records stay stored. */
+export const CURRENT_METHOD = Object.freeze({ name: 's2-mndwi-otsu', version: '1.2.0' });
+
+export function isCurrentMethod(m: { method: { name: string; version: string } }): boolean {
+  return m.method.name === CURRENT_METHOD.name && m.method.version === CURRENT_METHOD.version;
 }

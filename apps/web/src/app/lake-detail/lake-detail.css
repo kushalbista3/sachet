@@ -8,3 +8,4 @@ dd { margin: 0; overflow-wrap: anywhere; }
 tr { cursor: pointer; }
 tr.sel td { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 pre { font-size: 0.75rem; max-height: 320px; overflow: auto; }
+.flags { margin: 0 0 0.75rem; padding-left: 1.1rem; display: grid; gap: 0.4rem; font-size: 0.9rem; }

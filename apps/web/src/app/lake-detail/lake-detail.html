@@ -46,6 +46,25 @@
     </section>
 
     <section class="card">
+      <h3>Flagged for review</h3>
+      <p class="muted">Change signals for a person to check. Growth does not predict whether or when a lake bursts, and nothing is alerted automatically.</p>
+      @if (flagItems().length === 0) {
+        <p class="muted">No change signals flagged for this lake.</p>
+      } @else {
+        <ul class="flags">
+          @for (f of flagItems(); track f._id) {
+            <li><strong>{{ FLAG_LABEL[f.type] ?? f.type }}</strong> · {{ f.periodStart | date: 'yyyy-MM-dd' : 'UTC' }} – {{ f.periodEnd | date: 'yyyy-MM-dd' : 'UTC' }}<br /><span class="muted">{{ f.reasons[0] }}</span></li>
+          }
+        </ul>
+      }
+      @if (gaps(); as g) {
+        <p class="muted">
+          {{ g.clearObservations }} clear observations ({{ CURRENT_METHOD_LABEL }}).
+          @if (g.daysSinceLastClear !== null) { Last clear observation {{ g.lastClear }}: {{ g.daysSinceLastClear }} days ago. }
+          Longest period with no clear observation: {{ g.longestGap.days }} days ({{ g.longestGap.from }} to {{ g.longestGap.to }}).
+        </p>
+      }
+
       <h3>Measurements</h3>
       @if (items().length === 0) {
         <p class="muted">No measurements yet for this lake.</p>
@@ -71,6 +90,7 @@
           }
           @if (m.quality?.degraded) { <span class="warn">(degraded)</span> }
                 @if (m.carriedFrom) { <span class="muted">(candidate observation)</span> }
+                @if (m.method.name + '@' + m.method.version !== CURRENT_METHOD_LABEL) { <span class="muted">(method {{ m.method.version }}: not in time series)</span> }
                   } @else {
                     <span class="muted">{{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}</span>
                   }
@@ -87,6 +107,9 @@
           <dt>Status</dt>
           <dd [class.ok]="m.status === 'ok'" [class.warn]="m.status === 'partial'" [class.bad]="m.areaM2 == null">
             {{ STATUS_LABEL[m.status] }}{{ m.reason ? ': ' + REASON_LABEL[m.reason] : '' }}
+            @if ((m.reasons?.length ?? 0) > 1) {
+              <br /><span class="muted">Also: @for (r of m.reasons!.slice(1); track r) { {{ REASON_LABEL[r] }}; }</span>
+            }
           </dd>
 
           <dt>Area</dt>

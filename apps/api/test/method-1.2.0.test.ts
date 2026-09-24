@@ -35,7 +35,7 @@ describe('1. partial only when masked pixels cover more than a share of the shor
 
 describe('2. partial ice cover', () => {
   test('interior ice above 5% (and below "most") is partial with reason partial_ice_cover, area kept', () => {
-    expect(decide({ ...scene, interiorLakeIce: 0.06 })).toEqual({ status: 'partial', reason: 'partial_ice_cover', hasArea: true, stoppedAt: 'complete' });
+    expect(decide({ ...scene, interiorLakeIce: 0.06 })).toEqual({ status: 'partial', reason: 'partial_ice_cover', reasons: ['partial_ice_cover'], hasArea: true, stoppedAt: 'complete' });
     // Real case: Thulagi 24 Feb 2023, 38% of the clear interior bright
     expect(decide({ ...scene, interiorLakeIce: 0.38 })).toMatchObject({ status: 'partial', reason: 'partial_ice_cover' });
   });

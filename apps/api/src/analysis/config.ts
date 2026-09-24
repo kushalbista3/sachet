@@ -1,0 +1,69 @@
+/**
+ * Time-series and growth-rule configuration (all values PROVISIONAL). Read from
+ * apps/api/config/*.json; the growth rule-set id is stored on every flag.
+ */
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+
+const Value = z.object({ value: z.number().finite(), status: z.literal('provisional'), basis: z.string().min(1) });
+const read = (name: string) => JSON.parse(readFileSync(new URL(`../../config/${name}`, import.meta.url), 'utf8'));
+
+const TimeSeriesSchema = z.object({ status: z.literal('provisional'), note: z.string(), tileCloudSkipMin: Value, batchScenes: Value, concurrency: Value });
+export const TIMESERIES_CONFIG = TimeSeriesSchema.parse(read('timeseries.json'));
+
+const GrowthSchema = z.object({
+  ruleSet: z.string().min(1),
+  status: z.literal('provisional'),
+  note: z.string(),
+  seasonWindowDays: Value,
+  minSeasonalBaseline: Value,
+  jumpMinRelative: Value,
+  lossMinRelative: Value,
+  confirmObservations: Value,
+  confirmWithinDays: Value,
+  sustainedYears: Value,
+  sustainedMinYearsWithData: Value,
+  sustainedMinRelRatePerYear: Value,
+  sustainedMinAbsRateKm2: Value,
+  bootstrapResamples: Value,
+  bootstrapSeed: Value,
+  newWaterMinAreaM2: Value,
+  seasons: z.object({ status: z.literal('provisional'), basis: z.string(), value: z.record(z.string(), z.array(z.number().int().min(1).max(12))) }),
+});
+export type GrowthConfig = z.infer<typeof GrowthSchema>;
+export const GROWTH_CONFIG: GrowthConfig = GrowthSchema.parse(read('growth.json'));
+
+/** Plain numbers for the rule functions (tests can pass their own). */
+export interface GrowthParams {
+  seasonWindowDays: number;
+  minSeasonalBaseline: number;
+  jumpMinRelative: number;
+  lossMinRelative: number;
+  confirmObservations: number;
+  confirmWithinDays: number;
+  sustainedYears: number;
+  sustainedMinYearsWithData: number;
+  sustainedMinRelRatePerYear: number;
+  sustainedMinAbsRateKm2: number;
+  bootstrapResamples: number;
+  bootstrapSeed: number;
+  newWaterMinAreaM2: number;
+  seasons: Record<string, number[]>;
+}
+const g = GROWTH_CONFIG;
+export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
+  seasonWindowDays: g.seasonWindowDays.value,
+  minSeasonalBaseline: g.minSeasonalBaseline.value,
+  jumpMinRelative: g.jumpMinRelative.value,
+  lossMinRelative: g.lossMinRelative.value,
+  confirmObservations: g.confirmObservations.value,
+  confirmWithinDays: g.confirmWithinDays.value,
+  sustainedYears: g.sustainedYears.value,
+  sustainedMinYearsWithData: g.sustainedMinYearsWithData.value,
+  sustainedMinRelRatePerYear: g.sustainedMinRelRatePerYear.value,
+  sustainedMinAbsRateKm2: g.sustainedMinAbsRateKm2.value,
+  bootstrapResamples: g.bootstrapResamples.value,
+  bootstrapSeed: g.bootstrapSeed.value,
+  newWaterMinAreaM2: g.newWaterMinAreaM2.value,
+  seasons: g.seasons.value,
+});

@@ -2,6 +2,11 @@ import { Router } from 'express';
 import { HttpError } from '../http/errors.js';
 import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
+import { CURRENT_METHOD, isGrowthEligible } from '@sachet/shared';
+import { gapSummary } from '../analysis/growth.js';
+import { GROWTH_CONFIG } from '../analysis/config.js';
+import { GrowthFlagModel } from '../models/growthFlag.model.js';
+import { currentSeries } from '../services/growth.service.js';
 import { lineageOf } from '../services/lineage.service.js';
 import { measureLakeS2, parseDate, requireMongo } from '../services/measurement.service.js';
 
@@ -55,4 +60,36 @@ lakesRouter.get('/:lakeId/lineage', async (req, res) => {
     throw new HttpError(404, 'lake_not_found', `No lake with lakeId "${req.params.lakeId}"`);
   }
   res.json({ items: await lineageOf(req.params.lakeId) });
+});
+
+/** Time series: current method only (older records stay stored, but are excluded). Gaps are listed, never filled. */
+lakesRouter.get('/:lakeId/timeseries', async (req, res) => {
+  requireMongo();
+  if (!(await LakeModel.exists({ lakeId: req.params.lakeId }))) throw new HttpError(404, 'lake_not_found', `No lake with lakeId "${req.params.lakeId}"`);
+  const series = await currentSeries(req.params.lakeId);
+  const points = series.map((m) => ({
+    id: String(m._id),
+    date: m.acquiredAt,
+    sceneId: m.sceneId,
+    status: m.status,
+    reason: m.reason,
+    reasons: m.reasons ?? [],
+    areaM2: m.areaM2,
+    sigmaM2: m.uncertainty?.areaUncertaintyM2 ?? null,
+    areaBound: m.areaBound ?? null,
+    nearResolutionLimit: m.uncertainty?.nearResolutionLimit ?? null,
+    degraded: m.quality?.degraded ?? null,
+    growthEligible: isGrowthEligible({ ...m, method: CURRENT_METHOD } as never),
+  }));
+  const clear = points.filter((p) => p.status === 'ok' || p.status === 'partial').map((p) => new Date(p.date));
+  res.json({ method: CURRENT_METHOD, points, gaps: gapSummary(clear, new Date()) });
+});
+
+/** Change signals flagged for review (never a ranking or a likelihood). */
+lakesRouter.get('/:lakeId/flags', async (req, res) => {
+  requireMongo();
+  const items = await GrowthFlagModel.find({ $or: [{ lakeId: req.params.lakeId }, { lakeId: null, 'evidence.seenFromLake': req.params.lakeId }] }, { 'evidence.geometry': 0 })
+    .sort({ periodStart: 1 })
+    .lean();
+  res.json({ ruleSet: GROWTH_CONFIG.ruleSet, items });
 });

@@ -181,21 +181,26 @@ export function rankCandidates(c: S2Candidate[]): S2Candidate[] {
   );
 }
 
-/** Step A: find the S2 granules for the UTC date and their masked fractions. */
-export async function findS2Scenes(
-  evaluate: Evaluator,
-  lake: S2Target,
-  date: string,
-  rules: MethodRules = DEFAULT_RULES,
-): Promise<S2SceneSearch> {
+type SceneFilter = { date: string } | { sceneIds: string[] };
+
+/**
+ * Step A core: masked fractions for every Level-2A granule matching the filter (one UTC
+ * date, or a list of scene IDs across many dates), in ONE Earth Engine call.
+ */
+async function searchScenes(evaluate: Evaluator, lake: S2Target, filter: SceneFilter, rules: MethodRules) {
   const collection = S2_COLLECTION;
   const buffers = regionBuffers(lake.referenceAreaM2);
   const parts = splitReferenceParts(lake.referenceGeometry);
-  const start = `${date}T00:00:00Z`;
 
   const raw = await evaluate<{ features: { properties: Record<string, unknown> }[]; regions: Record<string, unknown> }>(() => {
     const r = regions(lake, buffers, parts);
-    const col = ee.ImageCollection(collection).filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.referenceZone);
+    let col = ee.ImageCollection(collection);
+    if ('date' in filter) {
+      const start = `${filter.date}T00:00:00Z`;
+      col = col.filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.referenceZone);
+    } else {
+      col = col.filter(ee.Filter.inList('system:index', filter.sceneIds)).filterBounds(r.referenceZone);
+    }
     const features = col.map((img: any) => {
       const proj = img.select('B3').projection();
       const masks = maskImage(img, r.searchRegion, rules);
@@ -224,7 +229,7 @@ export async function findS2Scenes(
     });
     const toWgs84 = (g: any) => g.transform('EPSG:4326', PARAMS.geometryMaxErrorM);
     return ee.Dictionary({
-      features: ee.FeatureCollection(features).toList(50).map((f: any) => ee.Dictionary({ properties: ee.Feature(f).toDictionary() })),
+      features: ee.FeatureCollection(features).toList(500).map((f: any) => ee.Dictionary({ properties: ee.Feature(f).toDictionary() })),
       regions: {
         referenceZone: toWgs84(r.referenceZone),
         lakeZone: toWgs84(r.lakeZone),
@@ -252,14 +257,94 @@ export async function findS2Scenes(
       (p['interiorClear'] as Record<string, unknown> | undefined)?.['clear'],
     ),
   }));
+  return { buffers, parts, regions: raw.regions as S2SceneSearch['regions'], candidates };
+}
+
+/** Step A: find the S2 granules for the UTC date and their masked fractions. */
+export async function findS2Scenes(
+  evaluate: Evaluator,
+  lake: S2Target,
+  date: string,
+  rules: MethodRules = DEFAULT_RULES,
+): Promise<S2SceneSearch> {
+  const { buffers, parts, regions: regs, candidates } = await searchScenes(evaluate, lake, { date }, rules);
   const ranked = rankCandidates(candidates);
-  return {
-    buffers,
-    candidates: ranked,
-    chosen: ranked[0] ?? null,
-    regions: raw.regions as S2SceneSearch['regions'],
-    parts,
-  };
+  return { buffers, candidates: ranked, chosen: ranked[0] ?? null, regions: regs, parts };
+}
+
+/**
+ * Step A for many dates at once (time series batching): one Earth Engine call for all the
+ * given scene IDs, grouped by UTC acquisition date and ranked exactly as findS2Scenes does.
+ */
+export async function findS2ScenesByIds(
+  evaluate: Evaluator,
+  lake: S2Target,
+  sceneIds: string[],
+  rules: MethodRules = DEFAULT_RULES,
+): Promise<Map<string, S2SceneSearch>> {
+  const { buffers, parts, regions: regs, candidates } = await searchScenes(evaluate, lake, { sceneIds }, rules);
+  const byDate = new Map<string, S2Candidate[]>();
+  for (const c of candidates) {
+    const d = c.acquiredAt.slice(0, 10);
+    byDate.set(d, [...(byDate.get(d) ?? []), c]);
+  }
+  const out = new Map<string, S2SceneSearch>();
+  for (const [d, cs] of byDate) {
+    const ranked = rankCandidates(cs);
+    out.set(d, { buffers, candidates: ranked, chosen: ranked[0] ?? null, regions: regs, parts });
+  }
+  return out;
+}
+
+export interface S2SceneMeta {
+  sceneId: string;
+  acquiredAt: string;
+  cloudyPixelPercentage: number | null;
+  mgrsTile: string | null;
+  covers: boolean;
+  /** Footprint area; not finite or implausibly large means a broken catalog footprint. */
+  footprintKm2: number | null;
+}
+
+/** Metadata only (no pixels): every Level-2A granule over the lake's search region in [start, end). */
+export async function listS2Scenes(evaluate: Evaluator, lake: S2Target, start: string, end: string): Promise<S2SceneMeta[]> {
+  const buffers = regionBuffers(lake.referenceAreaM2);
+  const parts = splitReferenceParts(lake.referenceGeometry);
+  const rows = await evaluate<Record<string, unknown>[]>(() => {
+    const r = regions(lake, buffers, parts);
+    return ee.ImageCollection(S2_COLLECTION)
+      .filterDate(start, end)
+      .filterBounds(r.referenceZone)
+      .sort('system:time_start')
+      .map((img: any) =>
+        ee.Feature(null, {
+          sceneId: img.get('system:index'),
+          timeStart: img.get('system:time_start'),
+          cpp: img.get('CLOUDY_PIXEL_PERCENTAGE'),
+          mgrsTile: img.get('MGRS_TILE'),
+          covers: img.geometry().contains(r.searchRegion, PARAMS.geometryMaxErrorM),
+          // A granule is ~110 × 110 km. Some catalog entries have a broken, world-covering footprint
+          // (e.g. 20260921T081631_20260921T082016_T39WXT), which matches every lake.
+          footprintKm2: img.geometry().area(1000).divide(1e6),
+        }),
+      )
+      .toList(5000)
+      .map((f: any) => ee.Feature(f).toDictionary());
+  }, LONG_TIMEOUT_MS);
+  return rows.map((p) => ({
+    sceneId: String(p['sceneId']),
+    acquiredAt: new Date(Number(p['timeStart'])).toISOString(),
+    cloudyPixelPercentage: num(p['cpp']),
+    mgrsTile: str(p['mgrsTile']),
+    covers: eeFlag(p['covers']),
+    footprintKm2: num(p['footprintKm2']),
+  }));
+}
+
+/** Granule footprints are ~12,000 km² (plus overlap); anything non-finite or far larger is broken. */
+export const MAX_PLAUSIBLE_FOOTPRINT_KM2 = 50_000;
+export function plausibleFootprint(m: Pick<S2SceneMeta, 'footprintKm2'>): boolean {
+  return m.footprintKm2 !== null && Number.isFinite(m.footprintKm2) && m.footprintKm2 > 0 && m.footprintKm2 <= MAX_PLAUSIBLE_FOOTPRINT_KM2;
 }
 
 
@@ -339,6 +424,7 @@ export async function measureS2Scene(
     otherParts: [],
     shoreline: null,
     areaBound: null,
+    reasons: [],
     ...partial,
     method: { name: METHOD_NAME, version: METHOD_VERSION, params: { ...baseParams, ...stepParams } },
   });
@@ -351,7 +437,7 @@ export async function measureS2Scene(
     },
     PARAMS,
   );
-  if (gate) return record({ status: gate.status, reason: gate.reason }, { stoppedAt: gate.stoppedAt });
+  if (gate) return record({ status: gate.status, reason: gate.reason, reasons: gate.reasons }, { stoppedAt: gate.stoppedAt });
 
   // Step B: fixed-bin histograms of both indices over unmasked lake-zone pixels
   const hist = await evaluate<Record<string, unknown>>(() => {
@@ -378,7 +464,7 @@ export async function measureS2Scene(
   };
 
   const tGate = thresholdGate(primaryOtsu);
-  if (tGate) return record({ status: tGate.status, reason: tGate.reason, separation }, { ...otsuParams, stoppedAt: tGate.stoppedAt });
+  if (tGate) return record({ status: tGate.status, reason: tGate.reason, reasons: tGate.reasons, separation }, { ...otsuParams, stoppedAt: tGate.stoppedAt });
 
   // Step C: delineate with the primary index and, if separable, the cross-check index.
   const thresholds = { primary: primaryOtsu.threshold!, cross: crossOtsu.separable ? crossOtsu.threshold : null };
@@ -549,7 +635,7 @@ export async function measureS2Scene(
   const threshold = { index: primary, value: thresholds.primary, method: 'otsu' as const, bufferM: buffers.lakeZoneBufferM };
 
   if (!d.hasArea) {
-    return record({ status: d.status, reason: d.reason, threshold, flags, separation, otherParts, shoreline }, params);
+    return record({ status: d.status, reason: d.reason, reasons: d.reasons, threshold, flags, separation, otherParts, shoreline }, params);
   }
   const u = areaUncertainty(main.pixelCount, main.perimeterM, PARAMS);
   const q = qualityDecision(
@@ -566,6 +652,7 @@ export async function measureS2Scene(
     {
       status: d.status,
       reason: d.reason,
+      reasons: d.reasons,
       areaM2: u.areaM2,
       uncertainty: {
         pixelCount: u.pixelCount,

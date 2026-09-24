@@ -1,0 +1,121 @@
+/** Growth change signals (pure). Synthetic series: numbers only, no real places. */
+import { GROWTH_PARAMS } from '../src/analysis/config.js';
+import { detectEvents, doyDistance, gapSummary, seasonalBaseline, sustainedGrowth, theilSen, type Obs } from '../src/analysis/growth.js';
+
+const p = { ...GROWTH_PARAMS };
+let n = 0;
+const o = (iso: string, km2: number, bound: Obs['bound'] = 'exact', sigmaKm2 = 0.01): Obs => ({ id: String(++n), date: new Date(iso + 'T05:00:00Z'), areaM2: km2 * 1e6, sigmaM2: sigmaKm2 * 1e6, bound });
+
+/** Five years of stable autumn and summer observations; summer is seasonally larger every year. */
+function history(): Obs[] {
+  const h: Obs[] = [];
+  for (let y = 2018; y <= 2022; y++) {
+    h.push(o(`${y}-10-05`, 1.0), o(`${y}-10-15`, 1.01), o(`${y}-10-25`, 0.99));
+    h.push(o(`${y}-08-05`, 1.3), o(`${y}-08-20`, 1.32));
+  }
+  return h;
+}
+
+describe('same-season comparison', () => {
+  test('day-of-year distance wraps around the new year', () => {
+    expect(doyDistance(new Date('2020-12-30'), new Date('2021-01-05'))).toBe(6); // across a leap-year end
+    expect(doyDistance(new Date('2021-12-30'), new Date('2022-01-05'))).toBe(6);
+    expect(doyDistance(new Date('2023-10-15'), new Date('2019-10-20'))).toBe(5);
+  });
+  test('baseline = earlier years, same season, exact only', () => {
+    const all = [...history(), o('2023-10-10', 1.0, 'lower_bound')];
+    const b = seasonalBaseline(o('2023-10-12', 1.0), all, p);
+    expect(b.length).toBe(15);
+    expect(b.every((x) => x.bound === 'exact' && x.date.getUTCFullYear() < 2023 && x.date.getUTCMonth() === 9)).toBe(true);
+  });
+  test('a seasonally larger summer is never a jump', () => {
+    const all = [...history(), o('2023-08-05', 1.31), o('2023-08-20', 1.33)];
+    expect(detectEvents(all, p, 'jump')).toEqual([]);
+  });
+});
+
+describe('sudden jump', () => {
+  test('two consecutive observations 20% above the same-season maximum are flagged, with the reason stored', () => {
+    const all = [...history(), o('2023-10-05', 1.0), o('2023-10-15', 1.22), o('2023-10-25', 1.23, 'lower_bound')];
+    const ev = detectEvents(all, p, 'jump');
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.type).toBe('sudden_jump');
+    expect(ev[0]!.start.date.toISOString().slice(0, 10)).toBe('2023-10-15');
+    expect(ev[0]!.confirmations.map((c) => c.bound)).toEqual(['lower_bound']); // lower bounds can confirm growth
+    expect(ev[0]!.reason).toMatch(/more than 10% above the same-season maximum/);
+  });
+  test('a single spike is not flagged (needs confirmation)', () => {
+    const all = [...history(), o('2023-10-05', 1.0), o('2023-10-15', 1.22), o('2023-10-25', 1.0)];
+    expect(detectEvents(all, p, 'jump')).toEqual([]);
+  });
+  test('within the uncertainty it is not flagged', () => {
+    const all = [...history(), o('2023-10-05', 1.0), o('2023-10-15', 1.14, 'exact', 0.05), o('2023-10-25', 1.14, 'exact', 0.05)];
+    expect(detectEvents(all, p, 'jump')).toEqual([]);
+  });
+  test('with too little same-season history nothing is flagged', () => {
+    const short = [o('2021-10-05', 1.0), o('2021-10-15', 1.0), o('2022-10-05', 1.5), o('2022-10-15', 1.5)];
+    expect(detectEvents(short, p, 'jump')).toEqual([]);
+  });
+});
+
+describe('sudden loss', () => {
+  test('two consecutive exact observations 25% below the same-season minimum are flagged', () => {
+    const all = [...history(), o('2023-10-05', 1.0), o('2023-10-15', 0.75), o('2023-10-25', 0.74)];
+    const ev = detectEvents(all, p, 'loss');
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.type).toBe('sudden_loss');
+  });
+  test('lower bounds never show loss (masking may hide water)', () => {
+    const all = [...history(), o('2023-10-05', 1.0), o('2023-10-15', 0.6, 'lower_bound'), o('2023-10-25', 0.6, 'lower_bound')];
+    expect(detectEvents(all, p, 'loss')).toEqual([]);
+  });
+});
+
+describe('sustained growth', () => {
+  const growing = (rate: number) => {
+    const s: Obs[] = [];
+    for (let y = 2018; y <= 2023; y++) for (const d of ['10-05', '10-15', '10-25', '11-05']) s.push(o(`${y}-${d}`, 1.0 * (1 + rate) ** (y - 2018) + (d === '10-15' ? 0.003 : 0)));
+    return s;
+  };
+  test('3%/yr growth in the post-monsoon season is flagged with an interval above zero', () => {
+    const r = sustainedGrowth(growing(0.03), 'post_monsoon', 2023, p);
+    expect(r.flagged).toBe(true);
+    expect(r.ci95![0]).toBeGreaterThan(0);
+    expect(r.relativeRatePerYear!).toBeCloseTo(0.03, 1);
+  });
+  test('flat series is not flagged', () => {
+    expect(sustainedGrowth(growing(0), 'post_monsoon', 2023, p).flagged).toBe(false);
+  });
+  test('1%/yr is below the 2%/yr rate and is not flagged', () => {
+    expect(sustainedGrowth(growing(0.01), 'post_monsoon', 2023, p).flagged).toBe(false);
+  });
+  test('too few years with data is insufficient history, not a flag', () => {
+    expect(sustainedGrowth(growing(0.05).filter((x) => x.date.getUTCFullYear() >= 2021), 'post_monsoon', 2023, p).status).toBe('insufficient_history');
+  });
+  test('the bootstrap interval is deterministic (same inputs, same interval)', () => {
+    const a = sustainedGrowth(growing(0.03), 'post_monsoon', 2023, p);
+    const b = sustainedGrowth(growing(0.03), 'post_monsoon', 2023, p);
+    expect(a.ci95).toEqual(b.ci95);
+  });
+  test('Theil–Sen slope', () => {
+    // one outlier among 5 points does not move the median of the 10 pairwise slopes
+    expect(theilSen([1, 2, 3, 4, 5], [1, 2, 3, 4, 100])).toBe(1);
+  });
+});
+
+describe('gaps are data', () => {
+  test('longest period without a clear observation and days since the last one', () => {
+    const g = gapSummary([new Date('2023-01-01'), new Date('2023-01-11'), new Date('2023-03-12')], new Date('2023-03-22'));
+    expect(g).toEqual({ clearObservations: 3, longestGap: { days: 60, from: '2023-01-11', to: '2023-03-12' }, lastClear: '2023-03-12', daysSinceLastClear: 10 });
+  });
+});
+
+describe('broken catalog footprints are dropped from time-series listings', () => {
+  test('world-covering or non-finite footprints are implausible; a normal granule is fine', async () => {
+    const { plausibleFootprint } = await import('../src/ee/s2/measureS2.js');
+    expect(plausibleFootprint({ footprintKm2: 12_100 })).toBe(true);
+    expect(plausibleFootprint({ footprintKm2: Infinity })).toBe(false); // 20260921T081631_20260921T082016_T39WXT
+    expect(plausibleFootprint({ footprintKm2: null })).toBe(false);
+    expect(plausibleFootprint({ footprintKm2: 510_000_000 })).toBe(false);
+  });
+});

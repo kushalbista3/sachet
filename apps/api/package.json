@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "load:inventory": "tsx --env-file-if-exists=.env src/scripts/loadInventory.ts",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "timeseries": "tsx --env-file-if-exists=.env src/scripts/buildTimeSeries.ts",
+    "growth": "tsx --env-file-if-exists=.env src/scripts/runGrowth.ts"
   },
   "dependencies": {
     "@google/earthengine": "^1.7.45",

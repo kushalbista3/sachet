@@ -20,6 +20,7 @@ export const REASON_LABEL: Record<MeasurementReason, string> = {
   no_water_detected: 'no water detected connected to the reference outline (needs review)',
   below_resolution: 'too few water pixels to resolve',
   partial_ice_cover: 'part of the lake is ice, so this is not open-water extent (not used for growth)',
+  not_attempted_tile_cloud: 'not attempted: the scene was almost entirely cloudy (tile level)',
 };
 
 export function km2(m2: number | null | undefined, digits = 4): string {
@@ -49,3 +50,12 @@ export function referenceSourceLabel(l: Lake): string {
       return `measured water polygon ${s.ref} (${date})`;
   }
 }
+
+export const FLAG_LABEL: Record<string, string> = {
+  sustained_growth: 'Sustained growth',
+  sudden_jump: 'Sudden increase in area',
+  sudden_loss: 'Sudden area loss',
+  new_water: 'New water outside the registry',
+};
+
+export const CURRENT_METHOD_LABEL = 's2-mndwi-otsu@1.2.0';

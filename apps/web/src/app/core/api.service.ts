@@ -38,6 +38,21 @@ export class ApiService {
     return this.http.get<Measurement & { _id: string }>(`/api/measurements/${id}`);
   }
 
+  timeseries(lakeId: string) {
+    return this.http.get<{
+      method: { name: string; version: string };
+      points: { id: string; date: string; status: string; reason: string | null; areaM2: number | null; areaBound: string | null; growthEligible: boolean }[];
+      gaps: { clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null };
+    }>(`/api/lakes/${encodeURIComponent(lakeId)}/timeseries`);
+  }
+
+  flags(lakeId: string) {
+    return this.http.get<{
+      ruleSet: string;
+      items: { _id: string; type: string; status: string; reasons: string[]; periodStart: string; periodEnd: string; method: { name: string; version: string } }[];
+    }>(`/api/lakes/${encodeURIComponent(lakeId)}/flags`);
+  }
+
   imagery(id: string) {
     return this.http.get<SceneImagery>(`/api/measurements/${id}/imagery`);
   }
