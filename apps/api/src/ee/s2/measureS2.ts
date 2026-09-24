@@ -4,8 +4,9 @@
  * config/s2-method.json and is written into the measurement's method.params.
  *
  * Primary index MNDWI (B3/B11; B11 is 20 m, so edges are uncertain by half a 20 m pixel);
- * NDWI (B3/B8) is the cross-check. Snow/ice: bright NIR is never water; the SCL snow
- * label alone never masks a pixel the MNDWI threshold calls water (counted as overrides).
+ * NDWI (B3/B8) is the cross-check. Source: Level-2A surface reflectance with Cloud Score+
+ * cloud masking (the SCL layer is not used). Snow/ice (bright NIR AND high snow index) is
+ * never water.
  */
 import ee from '@google/earthengine';
 import type { LakeGeometry, Measurement } from '@sachet/shared';
@@ -13,20 +14,18 @@ import { decide, sceneGate, thresholdGate } from './decide.js';
 import { splitReferenceParts, type ReferenceParts } from './parts.js';
 import { eeFlag, parseDelineation } from './parse.js';
 import { qualityDecision, shorelineTruncated } from './quality.js';
-import { SCL_MASK_CLASSES, clearInteriorIceFraction, sanitizeFraction, toOpticalMaskedFractions, type ZoneMaskStats } from './masking.js';
+import { clearInteriorIceFraction, sanitizeFraction, toOpticalMaskedFractions, type ZoneMaskStats } from './masking.js';
 import { fromEeFixedHistogram, otsu, type OtsuResult } from './otsu.js';
 import {
   CS_PLUS,
   CS_PLUS_COLLECTION,
-  DEFAULT_SOURCE,
-  collectionFor,
-  type SourceOptions,
   DEFAULT_RULES,
   DEM_COLLECTION,
   METHOD_CONFIG,
   METHOD_NAME,
   METHOD_VERSION,
   PARAMS,
+  S2_COLLECTION,
   areaUncertainty,
   regionBuffers,
   type MethodRules,
@@ -73,7 +72,7 @@ export interface S2SceneSearch {
 export type MeasurementInput = Omit<Measurement, '_id'>;
 
 const LONG_TIMEOUT_MS = 180_000;
-const MASK_BANDS = ['cloud', 'cloudShadow', 'snowIce', 'sclSnowLabel', 'terrainShadow', 'noData', 'anyMasked', 'sclSnowPending', 'snowIcePx', 'obscuring'] as const;
+const MASK_BANDS = ['cloud', 'cloudShadow', 'snowIce', 'terrainShadow', 'noData', 'anyMasked', 'snowIcePx', 'obscuring'] as const;
 const INDEX_BANDS = { MNDWI: ['B3', 'B11'], NDWI: ['B3', 'B8'] } as const;
 
 /**
@@ -115,36 +114,23 @@ function regions(lake: S2Target, b: RegionBuffers, parts: ReferenceParts) {
   };
 }
 
-function sclIn(scl: any, classes: readonly number[]) {
-  return classes.reduce((acc: any, c) => acc.or(scl.eq(c)), ee.Image(0));
-}
 
 /**
- * 0/1 mask bands for one S2 image. Masked (missing) SCL pixels count as noData;
- * terrain shadow comes from GLO30 hillShadow at the scene's mean solar angles.
- *   snowIce         masked snow/ice: B8 >= snowIceNirMin (nirSnowIce rule), plus the SCL
- *                   label itself when the sclOverride rule is off (1.0.0 behaviour)
- *   sclSnowLabel    SCL 11, recorded whether or not it is masked
- *   sclSnowPending  SCL 11 but dark in NIR: not masked yet, decided by the water threshold
- *   anyMasked       union of the hard masks (pending pixels are NOT included)
+ * 0/1 mask bands for one Level-2A scene.
+ *   cloud        Cloud Score+ cs_cdf below the clear threshold (covers cloud and its shadow);
+ *                a missing score counts as not clear
+ *   cloudShadow  always 0 (Cloud Score+ scores shadow too); kept for the record shape
+ *   noData       B3 or B11 masked
+ *   terrainShadow GLO30 hillShadow at the scene's mean solar angles
+ *   snowIcePx    bright NIR AND high snow index
+ *   snowIce      snowIcePx when the snow/ice rule is on (masked; never water)
+ *   anyMasked    union of the masks; obscuring: the masks that can hide the lake (not snow/ice)
  */
-export function maskImage(img: any, region: any, rules: MethodRules, source: SourceOptions = DEFAULT_SOURCE) {
-  let noData: any, cloud: any, cloudShadow: any, sclSnowLabel: any;
-  if (source.cloudMask === 'SCL') {
-    const scl = img.select('SCL');
-    noData = sclIn(scl, SCL_MASK_CLASSES.noData).unmask(1);
-    cloud = sclIn(scl, SCL_MASK_CLASSES.cloud).unmask(0);
-    cloudShadow = sclIn(scl, SCL_MASK_CLASSES.cloudShadow).unmask(0);
-    sclSnowLabel = sclIn(scl, SCL_MASK_CLASSES.snowIce).unmask(0);
-  } else {
-    // Cloud Score+ (experimental): one clear-sky score covers cloud and cloud shadow;
-    // a missing score counts as not clear. No SCL, so no snow label and no overrides.
-    const cs = img.linkCollection(ee.ImageCollection(CS_PLUS_COLLECTION), [CS_PLUS.band]).select(CS_PLUS.band);
-    noData = img.select('B3').mask().multiply(img.select('B11').mask()).eq(0).unmask(1);
-    cloud = cs.lt(CS_PLUS.clearMin).unmask(1);
-    cloudShadow = ee.Image(0);
-    sclSnowLabel = ee.Image(0);
-  }
+export function maskImage(img: any, region: any, rules: MethodRules) {
+  const cs = img.linkCollection(ee.ImageCollection(CS_PLUS_COLLECTION), [CS_PLUS.band]).select(CS_PLUS.band);
+  const cloud = cs.lt(CS_PLUS.clearMin).unmask(1);
+  const cloudShadow = ee.Image(0);
+  const noData = img.select('B3').mask().multiply(img.select('B11').mask()).eq(0).unmask(1);
   // Snow/ice (1.2.0): bright in NIR AND high on the snow index. NIR alone also catches
   // vegetation and bright dry moraine; water is excluded because it is dark in NIR.
   const ndsi = img.normalizedDifference(['B3', 'B11']);
@@ -163,14 +149,10 @@ export function maskImage(img: any, region: any, rules: MethodRules, source: Sou
   ).reproject(demProj.atScale(ts.demScaleM));
   const terrainShadow = lit.eq(0).unmask(0);
 
-  const zero = ee.Image(0);
-  const snowIce = (rules.nirSnowIce ? snowIcePx : zero).or(rules.sclOverride ? zero : sclSnowLabel);
-  const sclSnowPending = rules.sclOverride ? sclSnowLabel.and(snowIce.not()) : zero;
-  const anyMasked = noData.or(cloud).or(cloudShadow).or(snowIce).or(terrainShadow);
-  const obscuring = noData.or(cloud).or(cloudShadow).or(terrainShadow).or(rules.sclOverride ? zero : sclSnowLabel);
-  return ee.Image.cat([cloud, cloudShadow, snowIce, sclSnowLabel, terrainShadow, noData, anyMasked, sclSnowPending, snowIcePx, obscuring]).rename([
-    ...MASK_BANDS,
-  ]);
+  const snowIce = rules.nirSnowIce ? snowIcePx : ee.Image(0);
+  const obscuring = noData.or(cloud).or(cloudShadow).or(terrainShadow);
+  const anyMasked = obscuring.or(snowIce);
+  return ee.Image.cat([cloud, cloudShadow, snowIce, terrainShadow, noData, anyMasked, snowIcePx, obscuring]).rename([...MASK_BANDS]);
 }
 
 function zoneStats(raw: unknown): ZoneMaskStats {
@@ -179,7 +161,6 @@ function zoneStats(raw: unknown): ZoneMaskStats {
     cloud: sanitizeFraction(d['cloud']),
     cloudShadow: sanitizeFraction(d['cloudShadow']),
     snowIce: sanitizeFraction(d['snowIce']),
-    sclSnowLabel: sanitizeFraction(d['sclSnowLabel']),
     terrainShadow: sanitizeFraction(d['terrainShadow']),
     noData: sanitizeFraction(d['noData']),
     anyMasked: sanitizeFraction(d['anyMasked']),
@@ -206,9 +187,8 @@ export async function findS2Scenes(
   lake: S2Target,
   date: string,
   rules: MethodRules = DEFAULT_RULES,
-  source: SourceOptions = DEFAULT_SOURCE,
 ): Promise<S2SceneSearch> {
-  const collection = collectionFor(source);
+  const collection = S2_COLLECTION;
   const buffers = regionBuffers(lake.referenceAreaM2);
   const parts = splitReferenceParts(lake.referenceGeometry);
   const start = `${date}T00:00:00Z`;
@@ -218,7 +198,7 @@ export async function findS2Scenes(
     const col = ee.ImageCollection(collection).filterDate(start, ee.Date(start).advance(1, 'day')).filterBounds(r.referenceZone);
     const features = col.map((img: any) => {
       const proj = img.select('B3').projection();
-      const masks = maskImage(img, r.searchRegion, rules, source);
+      const masks = maskImage(img, r.searchRegion, rules);
       const reduce = (geom: any) =>
         masks.reduceRegion({ reducer: ee.Reducer.mean(), geometry: geom, crs: proj.crs(), scale: PARAMS.resolutionM, maxPixels: 1e10 });
       return ee.Feature(null, {
@@ -289,9 +269,8 @@ export async function measureS2Scene(
   lake: S2Target,
   search: S2SceneSearch,
   rules: MethodRules = DEFAULT_RULES,
-  source: SourceOptions = DEFAULT_SOURCE,
 ): Promise<MeasurementInput> {
-  const collection = collectionFor(source);
+  const collection = S2_COLLECTION;
   const scene = search.chosen;
   if (!scene) throw new Error('measureS2Scene: no scene chosen');
   const { buffers, parts } = search;
@@ -301,9 +280,7 @@ export async function measureS2Scene(
 
   const baseParams: Record<string, unknown> = {
     collection,
-    ...(source.collection === DEFAULT_SOURCE.collection && source.cloudMask === DEFAULT_SOURCE.cloudMask
-      ? {}
-      : { experimentalSource: { ...source, cloudScorePlus: source.cloudMask === 'CS_PLUS' ? { collection: CS_PLUS_COLLECTION, ...CS_PLUS } : null } }),
+    cloudMask: { collection: CS_PLUS_COLLECTION, ...CS_PLUS, note: 'pixels with cs_cdf below clearMin are cloud (incl. cloud shadow)' },
     dem: DEM_COLLECTION,
     constants: PARAMS,
     thresholdsConfig: METHOD_CONFIG,
@@ -325,7 +302,6 @@ export async function measureS2Scene(
     maskedFractionsZone: 'referenceZone',
     referenceZoneAnyMasked: scene.referenceZone.anyMasked,
     referenceZoneObscuring: scene.referenceZone.obscuring,
-    referenceZoneSclSnowLabel: scene.referenceZone.sclSnowLabel,
     referenceParts: {
       mainIndex: parts.mainIndex,
       mainAreaM2: parts.mainAreaM2,
@@ -372,18 +348,16 @@ export async function measureS2Scene(
       covered: scene.covers,
       referenceZone: scene.referenceZone,
       interiorLakeIce: rules.nirSnowIce ? scene.interiorBrightNir : null,
-      snowLabelObscures: !rules.sclOverride,
     },
     PARAMS,
   );
   if (gate) return record({ status: gate.status, reason: gate.reason }, { stoppedAt: gate.stoppedAt });
 
   // Step B: fixed-bin histograms of both indices over unmasked lake-zone pixels
-  // (SCL-snow pixels that are dark in NIR are included: the threshold decides them).
   const hist = await evaluate<Record<string, unknown>>(() => {
     const r = regions(lake, buffers, parts);
     const img = ee.Image(`${collection}/${scene.sceneId}`);
-    const valid = maskImage(img, r.searchRegion, rules, source).select('anyMasked').not();
+    const valid = maskImage(img, r.searchRegion, rules).select('anyMasked').not();
     const idx = img.normalizedDifference([...INDEX_BANDS.MNDWI]).rename('MNDWI').addBands(img.normalizedDifference([...INDEX_BANDS.NDWI]).rename('NDWI'));
     return idx.updateMask(valid).reduceRegion({
       reducer: ee.Reducer.fixedHistogram(h.min, h.max, h.bins).unweighted(),
@@ -413,9 +387,8 @@ export async function measureS2Scene(
     evaluate<StepC>(() => {
       const r = regions(lake, buf, parts);
       const img = ee.Image(`${collection}/${scene.sceneId}`);
-      const masks = maskImage(img, r.searchRegion, rules, source);
+      const masks = maskImage(img, r.searchRegion, rules);
       const valid = masks.select('anyMasked').not();
-      const pending = masks.select('sclSnowPending');
       const swir = img.select('B11').divide(10000).rename('swir');
       const e = PARAMS.geometryMaxErrorM;
       const res = PARAMS.resolutionM;
@@ -472,7 +445,6 @@ export async function measureS2Scene(
             return ee.Dictionary({
               polygonCount: n,
               pixelCount: over(lakeWater, ee.Reducer.count(), 'water'),
-              overridePixels: over(pending.updateMask(lakeWater).selfMask().rename('ovr'), ee.Reducer.count(), 'ovr'),
               swirMedian: over(swir.updateMask(lakeWater), ee.Reducer.median(), 'swir', PARAMS.edgeResolutionM),
               interiorSwirMedian: interiorSwir.get('swir_median'),
               interiorSwirPixels: interiorSwir.get('swir_count'),
@@ -483,7 +455,7 @@ export async function measureS2Scene(
             });
           })(),
           ee.Dictionary({
-            polygonCount: 0, pixelCount: 0, overridePixels: 0, swirMedian: null, interiorSwirMedian: null, interiorSwirPixels: 0,
+            polygonCount: 0, pixelCount: 0, swirMedian: null, interiorSwirMedian: null, interiorSwirPixels: 0,
             shoreline: null, perimeterM: 0, touchesBufferEdge: false, geometry: null,
           }),
         );
@@ -556,7 +528,6 @@ export async function measureS2Scene(
       covered: true,
       referenceZone: scene.referenceZone,
       interiorLakeIce,
-      snowLabelObscures: !rules.sclOverride,
       otsu: primaryOtsu,
       waterPixelCount: main.pixelCount,
       touchesBufferEdge: main.touchesBufferEdge,
@@ -616,10 +587,8 @@ export async function measureS2Scene(
       shoreline,
       // Masking and the search edge can only hide water: a partial area is a lower bound.
       areaBound: d.status === 'partial' ? 'lower_bound' : 'exact',
-      overrides: {
-        sclSnowToWaterPixels: main.overridePixels,
-        sclSnowToWaterFraction: main.pixelCount > 0 ? main.overridePixels / main.pixelCount : 0,
-      },
+      // SCL is not used, so there are no SCL-label overrides (field kept for 1.1.x records).
+      overrides: null,
       waterGeometry: main.geometry,
       otherParts,
     },

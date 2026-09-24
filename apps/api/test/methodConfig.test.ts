@@ -56,15 +56,12 @@ describe('growth eligibility', () => {
   });
 });
 
-describe('experimental source options', () => {
-  test('default source is the method’s own: Level-2A with SCL', async () => {
-    const { DEFAULT_SOURCE, collectionFor } = await import('../src/ee/s2/params.js');
-    expect(DEFAULT_SOURCE).toEqual({ collection: 'L2A', cloudMask: 'SCL' });
-    expect(collectionFor(DEFAULT_SOURCE)).toBe('COPERNICUS/S2_SR_HARMONIZED');
-    expect(collectionFor({ collection: 'L1C', cloudMask: 'CS_PLUS' })).toBe('COPERNICUS/S2_HARMONIZED');
-  });
-  test('Level-1C with SCL is refused (L1C has no SCL layer)', async () => {
-    const { collectionFor } = await import('../src/ee/s2/params.js');
-    expect(() => collectionFor({ collection: 'L1C', cloudMask: 'SCL' })).toThrow(/no SCL/);
+describe('data source (locked in for 1.2.0)', () => {
+  test('Level-2A with Cloud Score+ cs_cdf, threshold from config (provisional)', async () => {
+    const { CS_PLUS, CS_PLUS_COLLECTION, S2_COLLECTION } = await import('../src/ee/s2/params.js');
+    expect(S2_COLLECTION).toBe('COPERNICUS/S2_SR_HARMONIZED');
+    expect(CS_PLUS_COLLECTION).toBe('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED');
+    expect(CS_PLUS).toEqual({ band: 'cs_cdf', clearMin: METHOD_CONFIG.thresholds.cloudScorePlusClearMin.value });
+    expect(CS_PLUS.clearMin).toBe(0.6);
   });
 });

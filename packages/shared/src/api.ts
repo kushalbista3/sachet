@@ -33,8 +33,10 @@ export interface SceneImagery {
   /** XYZ tile URL templates ({z}/{x}/{y}); they expire, so request per view. */
   trueColor: string;
   ndwi: string;
-  sclMasked: string;
-  nirSnowIce: string;
+  /** Cloud Score+ cloud (incl. shadow). */
+  cloudMasked: string;
+  /** Snow/ice: bright NIR AND high snow index. */
+  snowIce: string;
   vis: Record<string, unknown>;
 }
 

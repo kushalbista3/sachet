@@ -5,23 +5,23 @@ import { decide, sceneGate } from '../src/ee/s2/decide.js';
 import type { ZoneMaskStats } from '../src/ee/s2/masking.js';
 import { parseDelineation } from '../src/ee/s2/parse.js';
 
-const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, sclSnowLabel: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
+const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
 
 describe('bug 1: a cloudy lake must never be recorded as frozen', () => {
   // Real case: Lower Barun, 6 Jul 2023 — 99% cloud, cloud is bright in NIR (interior 94% "bright").
   test('cloud over the lake is reported as cloud even when the interior is bright in NIR', () => {
     const referenceZone = { ...clear, cloud: 0.99, anyMasked: 0.99, obscuring: 0.99 };
-    const d = sceneGate({ covered: true, referenceZone, interiorLakeIce: 0.94, snowLabelObscures: false });
+    const d = sceneGate({ covered: true, referenceZone, interiorLakeIce: 0.94 });
     expect(d).toMatchObject({ status: 'obscured', reason: 'cloud' });
   });
 
   test('terrain shadow over the lake is reported as terrain shadow, not ice', () => {
     const referenceZone = { ...clear, terrainShadow: 0.4, anyMasked: 0.4, obscuring: 0.4 };
-    expect(sceneGate({ covered: true, referenceZone, interiorLakeIce: 0.9, snowLabelObscures: false })).toMatchObject({ reason: 'terrain_shadow' });
+    expect(sceneGate({ covered: true, referenceZone, interiorLakeIce: 0.9 })).toMatchObject({ reason: 'terrain_shadow' });
   });
 
   test('a clear, bright interior is still lake ice', () => {
-    expect(sceneGate({ covered: true, referenceZone: clear, interiorLakeIce: 0.9, snowLabelObscures: false })).toMatchObject({ reason: 'lake_ice' });
+    expect(sceneGate({ covered: true, referenceZone: clear, interiorLakeIce: 0.9 })).toMatchObject({ reason: 'lake_ice' });
   });
 });
 

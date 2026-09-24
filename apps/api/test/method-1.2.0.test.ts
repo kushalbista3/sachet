@@ -7,7 +7,7 @@ import { parseShoreline } from '../src/ee/s2/parse.js';
 import { qualityDecision, shorelineTruncated } from '../src/ee/s2/quality.js';
 import { MeasurementModel } from '../src/models/measurement.model.js';
 
-const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, sclSnowLabel: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
+const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
 const otsu = { threshold: 0.2, separability: 0.9, lowerFraction: 0.7, upperFraction: 0.3, totalCount: 1000, separable: true };
 const scene = { covered: true, referenceZone: clear, otsu, waterPixelCount: 10_000 };
 

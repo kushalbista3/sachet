@@ -147,7 +147,7 @@
             } @else { <span class="muted">not reached</span> }
           </dd>
           @if (m.overrides; as o) {
-            <dt>SCL snow overrides</dt>
+            <dt>SCL snow overrides (1.1.x)</dt>
             <dd>{{ o.sclSnowToWaterPixels | number }} water px were labelled snow/ice by SCL ({{ pct(o.sclSnowToWaterFraction) }} of the water)</dd>
           }
           @if (params()['crossCheck']; as cc) {

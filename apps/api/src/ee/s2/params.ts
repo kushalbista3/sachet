@@ -16,6 +16,7 @@ export const DEM_COLLECTION = 'COPERNICUS/DEM/GLO30';
 const Threshold = z.object({ value: z.number().finite(), status: z.literal('provisional'), basis: z.string().min(1) });
 const ConfigSchema = z.object({
   method: z.object({ name: z.string(), version: z.string(), supersedes: z.string().optional() }),
+  source: z.object({ collection: z.string(), cloudMask: z.string(), note: z.string() }).optional(),
   changes: z.record(z.string(), z.string()).optional(),
   status: z.literal('provisional'),
   note: z.string(),
@@ -29,6 +30,7 @@ const ConfigSchema = z.object({
     shorelineMaskedMaxShare: Threshold,
     reliableMinAreaM2: Threshold,
     swirInteriorInsetM: Threshold,
+    cloudScorePlusClearMin: Threshold,
     snowIceNirMin: Threshold,
     snowIceNdsiMin: Threshold,
     swirMinInteriorPixels: Threshold,
@@ -139,39 +141,19 @@ export const PARAMS: Readonly<MethodParams> = Object.freeze({
 } as const);
 
 /**
- * The three 1.1.0 rules, switchable ONLY for regression diagnostics (not exposed by the API):
- *   nirSnowIce   – bright-NIR pixels are snow/ice (lake ice over the lake), never water
- *   sclOverride  – the SCL snow/ice label does not mask pixels the water index calls water
- *   degradedSwir – elevated SWIR over the water marks the observation degraded
+ * Rules switchable ONLY for regression diagnostics (not exposed by the API):
+ *   nirSnowIce   – snow/ice (bright NIR AND high snow index) is never water; lake ice over the lake
+ *   degradedSwir – elevated interior SWIR marks the observation degraded
  */
 export interface MethodRules {
   nirSnowIce: boolean;
-  sclOverride: boolean;
   degradedSwir: boolean;
 }
-export const DEFAULT_RULES: Readonly<MethodRules> = Object.freeze({ nirSnowIce: true, sclOverride: true, degradedSwir: true });
+export const DEFAULT_RULES: Readonly<MethodRules> = Object.freeze({ nirSnowIce: true, degradedSwir: true });
 
-/**
- * EXPERIMENTAL data-source options, for read-only comparisons only (not exposed by the
- * API, not part of method 1.1.0's stored results). Default = the method's own source.
- *   L2A + SCL      COPERNICUS/S2_SR_HARMONIZED, SCL cloud/shadow/snow labels
- *   L2A + CS_PLUS  same, clouds/shadows from Cloud Score+ cs_cdf; SCL not used
- *   L1C + CS_PLUS  COPERNICUS/S2_HARMONIZED (TOA), Cloud Score+; NIR/SWIR limits NOT recalibrated
- */
-export interface SourceOptions {
-  collection: 'L2A' | 'L1C';
-  cloudMask: 'SCL' | 'CS_PLUS';
-}
-export const DEFAULT_SOURCE: Readonly<SourceOptions> = Object.freeze({ collection: 'L2A', cloudMask: 'SCL' });
-export const L1C_COLLECTION = 'COPERNICUS/S2_HARMONIZED';
+/** Cloud masking: Cloud Score+, joined to each Sentinel-2 scene by system:index. */
 export const CS_PLUS_COLLECTION = 'GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED';
-/** Catalog example band and threshold; assumed to match the GLO paper's 0.6 (band not confirmed). */
-export const CS_PLUS = Object.freeze({ band: 'cs_cdf', clearMin: 0.6 });
-
-export function collectionFor(source: SourceOptions): string {
-  if (source.collection === 'L1C' && source.cloudMask === 'SCL') throw new Error('Level-1C has no SCL layer; use CS_PLUS');
-  return source.collection === 'L1C' ? L1C_COLLECTION : S2_COLLECTION;
-}
+export const CS_PLUS = Object.freeze({ band: 'cs_cdf', clearMin: t.cloudScorePlusClearMin.value });
 
 /** Radius of a circle with the given area. */
 export function equivalentRadiusM(areaM2: number): number {

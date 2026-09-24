@@ -11,9 +11,8 @@ export interface DecisionInput {
   /** Scene footprint contains the whole search region. */
   covered: boolean;
   referenceZone: ZoneMaskStats;
-  /** See SceneGateInput. Defaults: NIR rule on with no interior ice measured → null; SCL label does not obscure. */
+  /** See SceneGateInput. Null (default) when the snow/ice rule is off or not measured. */
   interiorLakeIce?: number | null;
-  snowLabelObscures?: boolean;
   /** Otsu on the primary index; absent if not reached. */
   otsu?: OtsuResult;
   /** Water pixels connected to the reference geometry; absent if not reached. */
@@ -37,8 +36,6 @@ export interface SceneGateInput {
   referenceZone: ZoneMaskStats;
   /** Fraction of the CLEAR lake interior (main part shrunk inward) bright in NIR; null when the NIR rule is off. */
   interiorLakeIce: number | null;
-  /** True only when the SCL snow label masks on its own (override rule off, 1.0.0 behaviour). */
-  snowLabelObscures: boolean;
 }
 
 /**
@@ -50,8 +47,8 @@ export function sceneGate(g: SceneGateInput, p: MethodParams = PARAMS): Decision
   if (!g.covered) return { status: 'failed', reason: 'not_covered', hasArea: false, stoppedAt: 'coverage' };
   // Obscuration first (1.1.1 fix): cloud is bright in NIR, so a cloudy lake must never reach the ice test.
   if (g.referenceZone.obscuring > p.obscuringMaxFraction) {
-    const z = g.snowLabelObscures ? g.referenceZone : { ...g.referenceZone, snowIce: 0 };
-    return { status: 'obscured', reason: dominantMaskReason(z, 'snow_ice'), hasArea: false, stoppedAt: 'obscuration' };
+    // Snow/ice never obscures (it is not counted in `obscuring`); report the dominant hiding mask.
+    return { status: 'obscured', reason: dominantMaskReason({ ...g.referenceZone, snowIce: 0 }), hasArea: false, stoppedAt: 'obscuration' };
   }
   if (g.interiorLakeIce !== null && g.interiorLakeIce >= p.lakeIceMinInteriorFraction) {
     return { status: 'obscured', reason: 'lake_ice', hasArea: false, stoppedAt: 'obscuration' };
@@ -71,7 +68,6 @@ export function decide(input: DecisionInput, p: MethodParams = PARAMS): Decision
       covered: input.covered,
       referenceZone: input.referenceZone,
       interiorLakeIce: input.interiorLakeIce ?? null,
-      snowLabelObscures: input.snowLabelObscures ?? false,
     },
     p,
   );

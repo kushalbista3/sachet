@@ -52,8 +52,8 @@ export class LakeMap implements OnDestroy {
       const attribution = `Copernicus Sentinel-2 L2A, scene ${img.sceneId} (via Google Earth Engine)`;
       base['True colour (B4/B3/B2)'] = L.tileLayer(img.trueColor, { attribution, maxZoom: 18 });
       base['NDWI'] = L.tileLayer(img.ndwi, { attribution, maxZoom: 18 });
-      overlays['SCL masked pixels (magenta)'] = L.tileLayer(img.sclMasked, { opacity: 0.5, maxZoom: 18 });
-      overlays['Bright in NIR: snow/ice (white)'] = L.tileLayer(img.nirSnowIce, { opacity: 0.6, maxZoom: 18 });
+      overlays['Cloud, Cloud Score+ (magenta)'] = L.tileLayer(img.cloudMasked, { opacity: 0.5, maxZoom: 18 });
+      overlays['Snow/ice (white)'] = L.tileLayer(img.snowIce, { opacity: 0.6, maxZoom: 18 });
     }
 
     const regions = (this.measurement()?.method.params['regions'] ?? null) as Record<string, GeoJSON.Geometry> | null;
@@ -83,7 +83,7 @@ export class LakeMap implements OnDestroy {
       this.layers.push(defaultBase);
     }
     for (const [name, layer] of Object.entries(overlays)) {
-      if (name !== 'SCL masked pixels (magenta)' && name !== 'Bright in NIR: snow/ice (white)') {
+      if (name !== 'Cloud, Cloud Score+ (magenta)' && name !== 'Snow/ice (white)') {
         layer.addTo(map);
         this.layers.push(layer);
       }

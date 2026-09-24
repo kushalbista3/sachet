@@ -1,56 +1,23 @@
 /**
- * Sentinel-2 L2A Scene Classification (SCL) → mask reasons, and masked-fraction helpers.
- * Pure: the same tables drive the Earth Engine mask expressions in measureS2.ts.
- *
- * SCL classes (ESA L2A): 0 no data, 1 saturated/defective, 2 dark area pixels,
- * 3 cloud shadow, 4 vegetation, 5 not vegetated, 6 water, 7 unclassified,
- * 8 cloud medium probability, 9 cloud high probability, 10 thin cirrus, 11 snow/ice.
- *
- * Class 2 (dark area) is deliberately NOT masked: water in shade is often classed
- * there. Terrain cast shadow is masked separately from the DEM (hillShadow).
- *
- * Method 1.1.0: SCL 11 (snow/ice) is NOT a mask on its own. MNDWI and NDSI are the same
- * formula, so the SCL snow test also fires on bright, silty water. Instead:
- *   - B8 (NIR) >= snowIceNirMin  → snow/ice, always masked (never water);
- *   - SCL 11 with dark NIR       → decided by the water threshold; if it is water,
- *                                  it counts as an override and is recorded.
- * SCL_MASK_CLASSES.snowIce is kept for the 1.0.0 behaviour and for display.
+ * Masked-fraction helpers (pure). Clouds and cloud shadow come from Cloud Score+;
+ * snow/ice from the scene's own bands (bright NIR AND high snow index); terrain shadow
+ * from the DEM. The Sentinel-2 SCL layer is not used (method 1.2.0).
  */
 import type { MaskedFractions } from '@sachet/shared';
-
-export type OpticalMaskReason = 'noData' | 'cloud' | 'cloudShadow' | 'snowIce';
-
-export const SCL_MASK_CLASSES: Readonly<Record<OpticalMaskReason, readonly number[]>> = {
-  noData: [0, 1],
-  cloud: [8, 9, 10],
-  cloudShadow: [3],
-  snowIce: [11],
-};
-
-/** Returns the mask reason for an SCL class, or null if the pixel is usable. */
-export function sclMaskReason(scl: number): OpticalMaskReason | null {
-  for (const [reason, classes] of Object.entries(SCL_MASK_CLASSES) as [OpticalMaskReason, readonly number[]][]) {
-    if (classes.includes(scl)) return reason;
-  }
-  return null;
-}
 
 /** Per-reason fractions plus the union ("any mask"), as computed over a zone. */
 export interface ZoneMaskStats {
   cloud: number;
   cloudShadow: number;
-  /** Snow/ice that is masked: bright-NIR pixels (1.1.0) or the SCL label (rules off / 1.0.0). */
+  /** Snow/ice (bright NIR AND high snow index), masked; never water. */
   snowIce: number;
-  /** Fraction carrying the SCL snow/ice label, whether or not it was masked. Recorded for comparison. */
-  sclSnowLabel: number;
   terrainShadow: number;
   noData: number;
   /** Fraction of pixels excluded for any reason (reasons can overlap). */
   anyMasked: number;
   /**
-   * Fraction that makes the scene a gap: cloud, cloud shadow, terrain shadow, no data
-   * (and the SCL snow label only when it masks on its own, i.e. with the override rule off).
-   * Bright-NIR snow/ice is NOT obscuring: it can only make the lake "frozen" via the interior test.
+   * Fraction that makes the scene a gap: cloud, cloud shadow, terrain shadow, no data.
+   * Snow/ice is NOT obscuring: it can only make the lake "frozen" via the interior test.
    */
   obscuring: number;
 }
@@ -77,7 +44,7 @@ type MaskKey = 'cloud' | 'cloudShadow' | 'snowIce' | 'terrainShadow' | 'noData';
  * is decided separately, over the lake interior (see decide.sceneGate).
  */
 export function dominantMaskReason(
-  z: Omit<ZoneMaskStats, 'obscuring' | 'sclSnowLabel' | 'anyMasked'>,
+  z: Omit<ZoneMaskStats, 'obscuring' | 'anyMasked'>,
   snowReason: 'lake_ice' | 'snow_ice' = 'snow_ice',
 ): 'cloud' | 'cloud_shadow' | 'snow_ice' | 'lake_ice' | 'terrain_shadow' | 'no_data' {
   const codes = { cloud: 'cloud', cloudShadow: 'cloud_shadow', snowIce: snowReason, terrainShadow: 'terrain_shadow', noData: 'no_data' } as const;

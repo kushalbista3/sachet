@@ -6,8 +6,6 @@ import type { LakeGeometry } from '@sachet/shared';
 
 export interface Delineation {
   pixelCount: number;
-  /** Water pixels that carried the SCL snow/ice label (overrides). */
-  overridePixels: number;
   /** Median B11 surface reflectance over the whole water body (kept for provenance). */
   swirMedian: number | null;
   /** Median B11 over interior water pixels (≥ swirInteriorInsetM inside the outline), and their count. */
@@ -46,7 +44,6 @@ export function parseDelineation(raw: Record<string, unknown>): Delineation {
   }
   return {
     pixelCount: Number(raw['pixelCount'] ?? 0),
-    overridePixels: Number(raw['overridePixels'] ?? 0),
     swirMedian: typeof raw['swirMedian'] === 'number' ? raw['swirMedian'] : null,
     interiorSwirMedian: typeof raw['interiorSwirMedian'] === 'number' ? raw['interiorSwirMedian'] : null,
     interiorSwirPixels: Number(raw['interiorSwirPixels'] ?? 0),

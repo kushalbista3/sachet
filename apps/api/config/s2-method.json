@@ -96,11 +96,21 @@
       "value": 2,
       "status": "provisional",
       "basis": "Maintainer decision (2026-09-24). When the water reaches the search-region edge, delineation is retried once with the search buffer multiplied by this factor (if the scene still covers it); the retry is recorded."
+    },
+    "cloudScorePlusClearMin": {
+      "value": 0.6,
+      "status": "provisional",
+      "basis": "Cloud Score+ (GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED) band cs_cdf; a pixel is clear at or above this. 0.6 is the threshold the maintainer reports from the GLO paper (Rawlins et al. 2025); the band (cs_cdf) follows the Earth Engine catalog example (0.50-0.65 'generally work well') and is not yet confirmed from the paper."
     }
   },
   "changes": {
-    "1.2.0": "Snow/ice = bright NIR AND snow index >= snowIceNdsiMin; partial only when masks that can hide water (cloud, cloud shadow, terrain shadow, no data, snow/ice inside the reference outline) cover more than shorelineMaskedMaxShare of the shoreline, share and breakdown stored; partial areas are lower bounds (areaBound) and stay eligible for growth; partial ice cover (interior ice above partialIceMinInteriorFraction) is partial with reason partial_ice_cover and excluded from growth; SWIR degraded check on interior water pixels found by pixel erosion (the vector negative buffer could invert to a whole-Earth polygon), 'not assessed' below swirMinInteriorPixels; lakes under reliableMinAreaM2 or without interior pixels are near the resolution limit; one retry with a larger search buffer when water reaches the search edge.",
+    "1.2.0": "Snow/ice = bright NIR AND snow index >= snowIceNdsiMin; partial only when masks that can hide water (cloud, cloud shadow, terrain shadow, no data, snow/ice inside the reference outline) cover more than shorelineMaskedMaxShare of the shoreline, share and breakdown stored; partial areas are lower bounds (areaBound) and stay eligible for growth; partial ice cover (interior ice above partialIceMinInteriorFraction) is partial with reason partial_ice_cover and excluded from growth; SWIR degraded check on interior water pixels found by pixel erosion (the vector negative buffer could invert to a whole-Earth polygon), 'not assessed' below swirMinInteriorPixels; lakes under reliableMinAreaM2 or without interior pixels are near the resolution limit; one retry with a larger search buffer when water reaches the search edge. Source locked in: Level-2A + Cloud Score+ (cs_cdf >= cloudScorePlusClearMin); SCL and Level-1C code paths removed.",
     "1.1.1": "Bug fixes, no threshold changes: (1) cloud, cloud shadow, terrain shadow and no-data are checked before the lake-ice test, and interior ice is measured over clear pixels only, so a cloudy lake can never be recorded as frozen; (2) the touches-masked-pixels flag is read correctly from Earth Engine (1/0), so water bordering cloud or ice is 'partial', not 'ok'. The flag bug existed since 1.0.0.",
     "1.1.0": "MNDWI primary; NIR snow/ice; SCL overrides; degraded flag; main-lake parts; thresholds in this file."
+  },
+  "source": {
+    "collection": "COPERNICUS/S2_SR_HARMONIZED",
+    "cloudMask": "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED (cs_cdf)",
+    "note": "Level-2A surface reflectance with Cloud Score+ cloud masking; the SCL layer is not used (it labelled silty water as snow and frozen lakes as water). Chosen over Level-1C, which gave a wrong area on Thulagi 24 Feb 2023."
   }
 }

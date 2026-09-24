@@ -1,41 +1,16 @@
 import { decide, type DecisionInput } from '../src/ee/s2/decide.js';
 import {
-  SCL_MASK_CLASSES,
   dominantMaskReason,
   sanitizeFraction,
-  sclMaskReason,
   toOpticalMaskedFractions,
   type ZoneMaskStats,
 } from '../src/ee/s2/masking.js';
 import type { OtsuResult } from '../src/ee/s2/otsu.js';
 import { PARAMS } from '../src/ee/s2/params.js';
 
-const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, sclSnowLabel: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
+const clear: ZoneMaskStats = { cloud: 0, cloudShadow: 0, snowIce: 0, terrainShadow: 0, noData: 0, anyMasked: 0, obscuring: 0 };
 const separable: OtsuResult = { threshold: 0.05, separability: 0.85, lowerFraction: 0.7, upperFraction: 0.3, totalCount: 5000, separable: true };
 const clearScene: DecisionInput = { covered: true, referenceZone: clear, otsu: separable, waterPixelCount: 2000, touchesBufferEdge: false, touchesMask: false };
-
-describe('SCL mask classes', () => {
-  test.each([
-    [0, 'noData'],
-    [1, 'noData'],
-    [3, 'cloudShadow'],
-    [8, 'cloud'],
-    [9, 'cloud'],
-    [10, 'cloud'],
-    [11, 'snowIce'],
-  ])('class %i is masked as %s', (scl, reason) => {
-    expect(sclMaskReason(scl)).toBe(reason);
-  });
-
-  test.each([2, 4, 5, 6, 7])('class %i is usable (dark area and water are never masked by SCL)', (scl) => {
-    expect(sclMaskReason(scl)).toBeNull();
-  });
-
-  test('every masked class maps to exactly one reason', () => {
-    const all = Object.values(SCL_MASK_CLASSES).flat();
-    expect(new Set(all).size).toBe(all.length);
-  });
-});
 
 describe('masked fractions', () => {
   test('optical records mark SAR-only masks as not applicable (null), not zero', () => {
@@ -111,18 +86,13 @@ describe('lake ice (judged over the interior: outline part shrunk inward)', () =
     expect(decide({ ...clearScene, referenceZone, interiorLakeIce: 0.02 })).toMatchObject({ status: 'ok', hasArea: true });
   });
 
-  test('icebergs: SCL snow label on the water does not obscure the lake (counted as overrides instead)', () => {
-    const referenceZone = { ...clear, sclSnowLabel: 0.9, obscuring: 0 };
+  test('snow/ice masked around the lake does not obscure it (only the interior test can call it frozen)', () => {
+    const referenceZone = { ...clear, snowIce: 0.9, anyMasked: 0.9, obscuring: 0 };
     expect(decide({ ...clearScene, referenceZone, interiorLakeIce: 0.02 })).toMatchObject({ status: 'ok', hasArea: true });
   });
 
   test('with the NIR rule off (null) there is no lake-ice test', () => {
     expect(decide({ ...clearScene, interiorLakeIce: null })).toMatchObject({ status: 'ok' });
-  });
-
-  test('legacy behaviour (override off): the SCL snow label obscures and is reported as snow_ice', () => {
-    const referenceZone = { ...clear, snowIce: 0.9, sclSnowLabel: 0.9, anyMasked: 0.9, obscuring: 0.9 };
-    expect(decide({ ...clearScene, referenceZone, snowLabelObscures: true })).toMatchObject({ status: 'obscured', reason: 'snow_ice' });
   });
 });
 
