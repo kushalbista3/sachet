@@ -215,3 +215,26 @@ describe('rule set 1.3.0: one May–November median per year for sustained growt
     expect(r.years).toEqual([expect.objectContaining({ year: 2023, n: 3 })]);
   });
 });
+
+describe('rule set 1.4.0: evaluate as of the last finished window', () => {
+  test('May–November is finished from 1 December (UTC)', async () => {
+    const { lastFinishedWindowYear } = await import('../src/analysis/growth.js');
+    const MN = [5, 6, 7, 8, 9, 10, 11];
+    expect(lastFinishedWindowYear(MN, new Date('2026-09-24T00:00:00Z'))).toBe(2025);
+    expect(lastFinishedWindowYear(MN, new Date('2026-11-30T23:59:59Z'))).toBe(2025);
+    expect(lastFinishedWindowYear(MN, new Date('2026-12-01T00:00:00Z'))).toBe(2026);
+    expect(lastFinishedWindowYear(MN, new Date('2027-03-01T00:00:00Z'))).toBe(2026);
+    // A Dec–Feb window belongs to the later year and ends with February.
+    expect(lastFinishedWindowYear([12, 1, 2], new Date('2027-02-15T00:00:00Z'))).toBe(2026);
+    expect(lastFinishedWindowYear([12, 1, 2], new Date('2027-03-01T00:00:00Z'))).toBe(2027);
+  });
+
+  test('a thin unfinished year cannot push qualifying years out of the window', () => {
+    // Steady growth 2021–2025, but 2022 has only 2 scenes; 2026 has only 2 scenes so far.
+    const s: Obs[] = [];
+    for (let y = 2021; y <= 2025; y++) for (const d of y === 2022 ? ['06-10', '09-10'] : ['06-10', '09-10', '10-20']) s.push(o(`${y}-${d}`, 1.0 * 1.04 ** (y - 2021)));
+    s.push(o('2026-06-01', 1.3), o('2026-07-01', 1.3));
+    expect(sustainedGrowth(s, 'may_november', 2026, p).status).toBe('insufficient_history'); // 1.3.0 behaviour in September 2026
+    expect(sustainedGrowth(s, 'may_november', 2025, p).flagged).toBe(true); // 1.4.0: as of the last finished window
+  });
+});

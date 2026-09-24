@@ -6,7 +6,7 @@
 import { attachGeometry } from '../storage/measurementStorage.js';
 import { CURRENT_METHOD, isGrowthEligible, type LakeGeometry } from '@sachet/shared';
 import { GROWTH_CONFIG, GROWTH_PARAMS, type GrowthParams } from '../analysis/config.js';
-import { detectEvents, gapSummary, sustainedGrowth, type Obs } from '../analysis/growth.js';
+import { detectEvents, gapSummary, lastFinishedWindowYear, sustainedGrowth, type Obs } from '../analysis/growth.js';
 import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
 import { invalidMarks } from '../models/measurementMark.model.js';
@@ -80,15 +80,18 @@ export async function runGrowthAnalysis(lakeId: string, p: GrowthParams = GROWTH
     });
   }
 
-  // Sustained growth as of the latest year with data, per window (May–November); also the first year the rule would have fired.
-  const lastYear = obs.length ? obs.at(-1)!.date.getUTCFullYear() : now.getUTCFullYear();
-  const firstYear = obs.length ? obs[0]!.date.getUTCFullYear() : lastYear;
+  // Sustained growth as of the last FINISHED window (1.4.0): an unfinished May–November would
+  // shrink the window with a partial year. The unfinished year is reported, never used.
+  const firstYear = obs.length ? obs[0]!.date.getUTCFullYear() : now.getUTCFullYear();
   const sustained: Record<string, unknown>[] = [];
   for (const window of Object.keys(p.sustainedWindows)) {
-    const current = sustainedGrowth(obs, window, lastYear, p);
+    const asOf = lastFinishedWindowYear(p.sustainedWindows[window]!, now);
+    const current = sustainedGrowth(obs, window, asOf, p);
+    const unfinished = sustainedGrowth(obs, window, asOf + 1, p).years.find((t) => t.year === asOf + 1) ?? null;
     let firstFlagYear: number | null = null;
-    for (let y = firstYear; y <= lastYear; y++) if (sustainedGrowth(obs, window, y, p).flagged) { firstFlagYear = y; break; }
-    sustained.push({ ...current, firstYearRuleFired: firstFlagYear });
+    for (let y = firstYear; y <= asOf; y++) if (sustainedGrowth(obs, window, y, p).flagged) { firstFlagYear = y; break; }
+    sustained.push({ ...current, firstYearRuleFired: firstFlagYear,
+      seasonNotFinished: { year: asOf + 1, status: 'season_not_finished', n: unfinished?.n ?? 0, nExact: unfinished?.nExact ?? 0, medianKm2: unfinished?.medianKm2 ?? null, note: 'Shown for information; not used by the rule until the window ends.' } });
     if (current.flagged) {
       flags.push({
         lakeId, type: 'sustained_growth', reasons: [current.reason],

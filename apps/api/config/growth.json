@@ -1,5 +1,5 @@
 {
-  "ruleSet": "growth-rules@1.3.0",
+  "ruleSet": "growth-rules@1.4.0",
   "status": "provisional",
   "note": "Change signals for human review. Growth does NOT predict which lake bursts or when (CLAUDE.md, Kahn et al. 2026). Flags are 'flagged for review'; nothing is ranked or alerted automatically. Every value here is PROVISIONAL and uncalibrated; changing one requires a new ruleSet id.",
   "seasonWindowDays": {
@@ -68,6 +68,7 @@
     "basis": "Water bodies smaller than 0.01 km² (100 pixels) are not considered for the new-water rule."
   },
   "changes": {
+    "1.4.0": "Sustained growth is evaluated as of the last FINISHED May–November window; the current, unfinished window is reported as 'season not finished' and not used (maintainer decision 2026-09-24).",
     "1.3.0": "Sustained growth uses one May–November median per year (the GLO window) instead of per-season medians; a year qualifies with at least minScenesPerSeasonYear usable scenes, at least minExactShare of them exact. Sudden jump/loss unchanged (same-season comparisons). Maintainer decision 2026-09-24.",
     "1.2.0": "A season-year qualifies only if at least minExactShare of its usable scenes are exact (ok), so years made mostly of lower bounds (e.g. snow on the lake margin) are shown but excluded from the slope (maintainer decision 2026-09-24).",
     "1.1.0": "Harder to fool with thin data (maintainer decision 2026-09-24): a season-year counts only with at least minScenesPerSeasonYear usable scenes; sustained growth needs at least sustainedMinYearsWithData qualifying years; the slope interval resamples whole years (a block bootstrap), not individual scenes.",

@@ -209,6 +209,20 @@ export function sustainedGrowth(series: Obs[], window: string, asOfYear: number,
   };
 }
 
+/**
+ * The latest window-year whose window has ENDED by `now` (UTC). For May–November, year Y is
+ * finished from 1 December Y. A window spanning the new year (e.g. Dec–Feb) belongs to the
+ * year of its later months and ends with them.
+ */
+export function lastFinishedWindowYear(months: number[], now: Date): number {
+  const wraps = months.includes(12) && months.includes(1);
+  const endMonth = wraps ? Math.max(...months.filter((m) => m < 7)) : Math.max(...months);
+  const y = now.getUTCFullYear();
+  // First instant after the window of year Y: the first day of the month after endMonth.
+  const endOf = (year: number) => Date.UTC(year, endMonth, 1);
+  return now.getTime() >= endOf(y) ? y : y - 1;
+}
+
 /** Longest stretch without a clear observation, and days since the last one (CLAUDE.md: gaps are data). */
 export function gapSummary(clearDates: Date[], now: Date) {
   const d = [...clearDates].sort((a, b) => a.getTime() - b.getTime());
