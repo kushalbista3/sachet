@@ -1,0 +1,20 @@
+{
+  "name": "sachet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sachet (सचेत): satellite screening of glacial lake area for abnormal growth. Flags lakes for human review; never a forecast.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build -w @sachet/shared && npm run build -w @sachet/api && npm run build -w web",
+    "typecheck": "npm run build -w @sachet/shared && npm run typecheck -w @sachet/api && npm run typecheck -w web",
+    "dev:api": "npm run dev -w @sachet/api",
+    "dev:web": "npm run start -w web",
+    "load:inventory": "npm run load:inventory -w @sachet/api --"
+  }
+}
