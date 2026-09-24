@@ -5,6 +5,7 @@ import { CandidateModel } from '../models/candidate.model.js';
 import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { LineageEventModel } from '../models/lineageEvent.model.js';
 import { MeasurementMarkModel } from '../models/measurementMark.model.js';
+import { MeasurementGeometryModel } from '../models/measurementGeometry.model.js';
 import { AnalysisRegionsModel, MethodConfigModel } from '../models/methodRefs.model.js';
 import { ensureMeasurementCollection } from '../models/measurement.model.js';
 
@@ -46,7 +47,7 @@ export async function connectMongo(): Promise<void> {
 export async function ensureCollections(): Promise<void> {
   await ensureLakeCollection();
   await ensureMeasurementCollection();
-  for (const model of [CandidateModel, LineageEventModel, GrowthFlagModel, MeasurementMarkModel, MethodConfigModel, AnalysisRegionsModel]) {
+  for (const model of [CandidateModel, LineageEventModel, GrowthFlagModel, MeasurementMarkModel, MethodConfigModel, AnalysisRegionsModel, MeasurementGeometryModel]) {
     await model.createCollection();
     await model.syncIndexes();
   }

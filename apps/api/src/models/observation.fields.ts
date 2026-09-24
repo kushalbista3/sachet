@@ -92,6 +92,8 @@ export const observationFields = () => ({
     required: true,
   },
   waterGeometry: { type: polygonalGeometrySchema(), default: null },
+  /** True when the water polygons are stored in measurement_geometries (same _id), not inline. */
+  geometryStored: { type: Boolean, default: false },
   // The fields below are absent (null) on method 1.0.0 records.
   waterIndex: { type: String, enum: [...WATER_INDICES, null], default: null },
   separation: {
@@ -181,6 +183,7 @@ interface ObservationLike {
   uncertainty?: unknown;
   threshold?: unknown;
   waterGeometry?: unknown;
+  geometryStored?: boolean | null;
   reason?: string | null;
 }
 
@@ -191,14 +194,14 @@ interface ObservationLike {
 export function observationRuleViolations(o: ObservationLike): [string, string][] {
   const out: [string, string][] = [];
   const hasArea = o.status === 'ok' || o.status === 'partial';
-  if (hasArea && (o.areaM2 == null || o.uncertainty == null || o.threshold == null || o.waterGeometry == null)) {
+  if (hasArea && (o.areaM2 == null || o.uncertainty == null || o.threshold == null || (o.waterGeometry == null && !o.geometryStored))) {
     out.push(['areaM2', `status "${o.status}" requires areaM2, uncertainty, threshold and waterGeometry`]);
   }
   // An area record carries no reason, except partial ice cover (1.2.0+), which is only valid as partial.
   if (hasArea && o.reason != null && !(o.status === 'partial' && o.reason === 'partial_ice_cover')) {
     out.push(['reason', `status "${o.status}" must not carry reason "${o.reason}"`]);
   }
-  if (!hasArea && (o.areaM2 != null || o.waterGeometry != null)) {
+  if (!hasArea && (o.areaM2 != null || o.waterGeometry != null || o.geometryStored)) {
     out.push(['areaM2', `status "${o.status}" must not carry an area value or polygon`]);
   }
   if (!hasArea && o.reason == null) out.push(['reason', `status "${o.status}" requires a reason`]);

@@ -40,7 +40,7 @@ lakesRouter.get('/:lakeId', async (req, res) => {
 lakesRouter.get('/:lakeId/measurements', async (req, res) => {
   requireMongo();
   const [rows, invalid] = await Promise.all([
-    MeasurementModel.find({ 'meta.lakeId': req.params.lakeId }, { waterGeometry: 0, 'method.params': 0, otherParts: 0 }).lean(),
+    MeasurementModel.find({ 'meta.lakeId': req.params.lakeId }, { waterGeometry: 0, geometryStored: 0, 'method.params': 0, otherParts: 0 }).lean(),
     invalidMarks(req.params.lakeId),
   ]);
   // Sorted in Node (see currentSeries); invalid marks are attached, never hidden from the audit view.
@@ -71,8 +71,8 @@ lakesRouter.get('/:lakeId/lineage', async (req, res) => {
 /** Time series: current method only (older records stay stored, but are excluded). Gaps are listed, never filled. */
 lakesRouter.get('/:lakeId/timeseries', async (req, res) => {
   requireMongo();
-  if (!(await LakeModel.exists({ lakeId: req.params.lakeId }))) throw new HttpError(404, 'lake_not_found', `No lake with lakeId "${req.params.lakeId}"`);
-  const series = await currentSeries(req.params.lakeId);
+  const [exists, series] = await Promise.all([LakeModel.exists({ lakeId: req.params.lakeId }), currentSeries(req.params.lakeId)]);
+  if (!exists) throw new HttpError(404, 'lake_not_found', `No lake with lakeId "${req.params.lakeId}"`);
   const points = series.map((m) => ({
     id: String(m._id),
     date: m.acquiredAt,

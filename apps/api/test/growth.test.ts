@@ -77,24 +77,24 @@ describe('sustained growth', () => {
     for (let y = 2018; y <= 2023; y++) for (const d of ['10-05', '10-15', '10-25', '11-05']) s.push(o(`${y}-${d}`, 1.0 * (1 + rate) ** (y - 2018) + (d === '10-15' ? 0.003 : 0)));
     return s;
   };
-  test('3%/yr growth in the post-monsoon season is flagged with an interval above zero', () => {
-    const r = sustainedGrowth(growing(0.03), 'post_monsoon', 2023, p);
+  test('3%/yr growth in May–November is flagged with an interval above zero', () => {
+    const r = sustainedGrowth(growing(0.03), 'may_november', 2023, p);
     expect(r.flagged).toBe(true);
     expect(r.ci95![0]).toBeGreaterThan(0);
     expect(r.relativeRatePerYear!).toBeCloseTo(0.03, 1);
   });
   test('flat series is not flagged', () => {
-    expect(sustainedGrowth(growing(0), 'post_monsoon', 2023, p).flagged).toBe(false);
+    expect(sustainedGrowth(growing(0), 'may_november', 2023, p).flagged).toBe(false);
   });
   test('1%/yr is below the 2%/yr rate and is not flagged', () => {
-    expect(sustainedGrowth(growing(0.01), 'post_monsoon', 2023, p).flagged).toBe(false);
+    expect(sustainedGrowth(growing(0.01), 'may_november', 2023, p).flagged).toBe(false);
   });
   test('too few years with data is insufficient history, not a flag', () => {
-    expect(sustainedGrowth(growing(0.05).filter((x) => x.date.getUTCFullYear() >= 2021), 'post_monsoon', 2023, p).status).toBe('insufficient_history');
+    expect(sustainedGrowth(growing(0.05).filter((x) => x.date.getUTCFullYear() >= 2021), 'may_november', 2023, p).status).toBe('insufficient_history');
   });
   test('the bootstrap interval is deterministic (same inputs, same interval)', () => {
-    const a = sustainedGrowth(growing(0.03), 'post_monsoon', 2023, p);
-    const b = sustainedGrowth(growing(0.03), 'post_monsoon', 2023, p);
+    const a = sustainedGrowth(growing(0.03), 'may_november', 2023, p);
+    const b = sustainedGrowth(growing(0.03), 'may_november', 2023, p);
     expect(a.ci95).toEqual(b.ci95);
   });
   test('Theil–Sen slope', () => {
@@ -121,14 +121,14 @@ describe('broken catalog footprints are dropped from time-series listings', () =
 });
 
 describe('rule set 1.1.0: harder to fool with thin data', () => {
-  test('a season-year needs at least 3 usable scenes to count', () => {
+  test('a window-year needs at least 3 usable scenes to count', () => {
     // Strong growth, but two of the five years have only 2 scenes → 3 qualifying years < 4 → no flag.
     const s: Obs[] = [];
     for (let y = 2019; y <= 2023; y++) {
       const k = y === 2020 || y === 2022 ? 2 : 4;
       for (let i = 0; i < k; i++) s.push(o(`${y}-07-${String(5 + i * 5).padStart(2, '0')}`, 1.0 + 0.08 * (y - 2019)));
     }
-    const r = sustainedGrowth(s, 'monsoon', 2023, p);
+    const r = sustainedGrowth(s, 'may_november', 2023, p);
     expect(p.minScenesPerSeasonYear).toBe(3);
     expect(r.years.filter((t) => !t.qualifies).map((t) => t.year)).toEqual([2020, 2022]);
     expect(r.qualifyingYears).toBe(3);
@@ -140,7 +140,7 @@ describe('rule set 1.1.0: harder to fool with thin data', () => {
     const meds = [1.0, 1.1, 0.95, 1.12, 1.0];
     const s: Obs[] = [];
     meds.forEach((m, i) => { for (const d of ['10-05', '10-15', '10-25', '11-05']) s.push(o(`${2019 + i}-${d}`, m + 0.001)); });
-    const r = sustainedGrowth(s, 'post_monsoon', 2023, p);
+    const r = sustainedGrowth(s, 'may_november', 2023, p);
     expect(r.ci95![0]).toBeLessThanOrEqual(0);
     expect(r.flagged).toBe(false);
   });
@@ -148,7 +148,7 @@ describe('rule set 1.1.0: harder to fool with thin data', () => {
   test('steady growth over qualifying years is still flagged', () => {
     const s: Obs[] = [];
     for (let y = 2019; y <= 2023; y++) for (const d of ['10-05', '10-15', '10-25']) s.push(o(`${y}-${d}`, 1.0 * 1.04 ** (y - 2019)));
-    expect(sustainedGrowth(s, 'post_monsoon', 2023, p).flagged).toBe(true);
+    expect(sustainedGrowth(s, 'may_november', 2023, p).flagged).toBe(true);
   });
 });
 
@@ -166,7 +166,7 @@ describe('rule set 1.2.0: years made mostly of lower bounds do not enter the slo
     const s: Obs[] = [];
     for (let y = 2019; y <= 2023; y++) for (const d of ['10-05', '10-15', '10-25', '11-05'])
       s.push(o(`${y}-${d}`, 1.0 * 1.04 ** (y - 2019), y === 2023 && d !== '10-05' ? 'lower_bound' : 'exact'));
-    const r = sustainedGrowth(s, 'post_monsoon', 2023, p);
+    const r = sustainedGrowth(s, 'may_november', 2023, p);
     const y2023 = r.years.find((t) => t.year === 2023)!;
     expect(y2023).toMatchObject({ n: 4, nExact: 1, qualifies: false, excludedBecause: 'mostly_lower_bounds' });
     expect(r.qualifyingYears).toBe(4);
@@ -175,6 +175,43 @@ describe('rule set 1.2.0: years made mostly of lower bounds do not enter the slo
   test('exactly half exact qualifies', () => {
     const s: Obs[] = [];
     for (let y = 2019; y <= 2023; y++) for (const [d, b] of [['10-05', 'exact'], ['10-15', 'lower_bound'], ['10-25', 'exact'], ['11-05', 'lower_bound']] as const) s.push(o(`${y}-${d}`, 1.0, b));
-    expect(sustainedGrowth(s, 'post_monsoon', 2023, p).years.every((t) => t.qualifies)).toBe(true);
+    expect(sustainedGrowth(s, 'may_november', 2023, p).years.every((t) => t.qualifies)).toBe(true);
+  });
+});
+
+describe('rule set 1.3.0: one May–November median per year for sustained growth', () => {
+  test('config: ruleSet 1.3.0 and a single May–November window', () => {
+    expect(p.sustainedWindows).toEqual({ may_november: [5, 6, 7, 8, 9, 10, 11] });
+  });
+
+  test('two monsoon + two autumn scenes a year: too few per season, but one May–November median qualifies', () => {
+    const s: Obs[] = [];
+    for (let y = 2019; y <= 2023; y++) for (const d of ['07-10', '08-20', '10-15', '11-01']) s.push(o(`${y}-${d}`, 1.0 * 1.04 ** (y - 2019)));
+    // The old per-season split (1.2.0 style) cannot see it ...
+    const seasonal = { ...p, sustainedWindows: { monsoon: [6, 7, 8, 9], post_monsoon: [10, 11] } };
+    expect(sustainedGrowth(s, 'monsoon', 2023, seasonal).status).toBe('insufficient_history');
+    expect(sustainedGrowth(s, 'post_monsoon', 2023, seasonal).status).toBe('insufficient_history');
+    // ... the May–November window can.
+    const r = sustainedGrowth(s, 'may_november', 2023, p);
+    expect(r.years.every((t) => t.n === 4 && t.qualifies)).toBe(true);
+    expect(r.flagged).toBe(true);
+    expect(r.window).toBe('may_november');
+  });
+
+  test('scenes outside May–November never enter the yearly median', () => {
+    const s: Obs[] = [];
+    for (let y = 2019; y <= 2023; y++) {
+      for (const d of ['06-10', '09-10', '10-20']) s.push(o(`${y}-${d}`, 1.0));
+      for (const d of ['01-10', '02-10', '03-10', '12-10']) s.push(o(`${y}-${d}`, 5.0 * (y - 2018))); // huge winter values
+    }
+    const r = sustainedGrowth(s, 'may_november', 2023, p);
+    expect(r.years.every((t) => t.n === 3 && t.medianKm2 === 1.0)).toBe(true);
+    expect(r.flagged).toBe(false);
+  });
+
+  test('a window spanning the new year counts December toward the next year', () => {
+    const q = { ...p, sustainedWindows: { dec_feb: [12, 1, 2] } };
+    const r = sustainedGrowth([o('2022-12-10', 1), o('2023-01-10', 1), o('2023-02-10', 1)], 'dec_feb', 2023, q);
+    expect(r.years).toEqual([expect.objectContaining({ year: 2023, n: 3 })]);
   });
 });

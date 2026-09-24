@@ -6,6 +6,7 @@
  * Child outlines must come from an observed polygon (a measurement's waterGeometry,
  * or a candidate's detected outline), never drawn by hand.
  */
+import { attachGeometry } from '../storage/measurementStorage.js';
 import mongoose from 'mongoose';
 import type { GeometrySourceRef, LakeGeometry, ReferenceGeometrySource } from '@sachet/shared';
 import { DERIVED_ID_PREFIX } from '@sachet/shared';
@@ -35,7 +36,8 @@ async function resolveGeometry(ref: unknown, allowedLakeIds: string[]): Promise<
   if (typeof r['measurementId'] === 'string') {
     const id = r['measurementId'];
     if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'invalid_id', `Invalid measurement id ${id}`);
-    const m = await MeasurementModel.findById(id).lean();
+    const found = await MeasurementModel.findById(id).lean();
+    const m = found ? ((await attachGeometry([found as unknown as Record<string, unknown>]))[0] as unknown as typeof found) : null;
     if (!m) throw new HttpError(404, 'measurement_not_found', `No measurement ${id}`);
     if (!allowedLakeIds.includes(m.meta.lakeId)) {
       throw new HttpError(400, 'invalid_geometry_source', `Measurement ${id} belongs to ${m.meta.lakeId}, not to a parent lake`);

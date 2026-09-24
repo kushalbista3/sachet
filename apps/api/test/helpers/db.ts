@@ -25,7 +25,7 @@ export async function stopDb(rs: MongoMemoryReplSet): Promise<void> {
 
 export async function clearDb(): Promise<void> {
   const db = mongoose.connection.db!;
-  for (const name of ['lakes', 'measurements', 'candidates', 'lineage_events', 'growth_flags', 'measurement_marks']) await db.collection(name).deleteMany({});
+  for (const name of ['lakes', 'measurements', 'candidates', 'lineage_events', 'growth_flags', 'measurement_marks', 'measurement_geometries', 'method_configs', 'analysis_regions']) await db.collection(name).deleteMany({});
 }
 
 /**

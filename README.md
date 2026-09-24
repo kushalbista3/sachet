@@ -75,3 +75,15 @@ npm run load:inventory -- ... --commit                                    # writ
   `{"lakeId": "<id property>", "name": "<name property or null>", "basin": null, "country": null, "elevationM": null}`.
 
 ICIMOD (2020). Potentially dangerous glacial lakes in the Koshi, Gandaki, and Karnali river basins of Nepal, the Tibet Autonomous Region of China, and India. Kathmandu: ICIMOD.
+## Time series and storage (run from `apps/api`)
+```
+npm run timeseries -- --lake <lakeId> [--summary <file>]      # one lake, resumable
+npm run timeseries-all -- --out <dir> [--exclude id,id] [--list]  # every ACTIVE lake, one at a time, resumable
+npm run growth -- --lake <lakeId> --out <file>                 # growth rules (flags for review only)
+npm run migrate-storage -- [--dry-run]                          # bring stored records to the current stored form
+npm run export-backup -- --collection <name> --out <file.ejson.gz> [--drop]
+```
+- Only May–November dates are measured (`config/timeseries.json` `seasonMonths`); other dates are stored as gaps with status `not_attempted`.
+- Method configuration and per-lake analysis regions are stored once (`method_configs`, `analysis_regions`) and referenced by content hash; water polygons are stored in `measurement_geometries` under the measurement's `_id`. `GET /api/measurements/:id` returns the fully reconstructed record.
+- Earth Engine usage: the scripts count requests, not compute units. Compute (EECU) usage is in Google Cloud Console → Monitoring → Metrics Explorer ("Earth Engine Cloud Project" metrics) and quotas under IAM & Admin → Quotas & System Limits (filter "Earth Engine").
+- Local backups go to `backups/` (gitignored): gzip-compressed canonical Extended JSON, verified document by document against the database when written.

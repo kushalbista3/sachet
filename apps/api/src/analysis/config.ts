@@ -34,7 +34,7 @@ const GrowthSchema = z.object({
   bootstrapResamples: Value,
   bootstrapSeed: Value,
   newWaterMinAreaM2: Value,
-  seasons: z.object({ status: z.literal('provisional'), basis: z.string(), value: z.record(z.string(), z.array(z.number().int().min(1).max(12))) }),
+  sustainedWindows: z.object({ status: z.literal('provisional'), basis: z.string(), value: z.record(z.string(), z.array(z.number().int().min(1).max(12)).min(1)) }),
 });
 export type GrowthConfig = z.infer<typeof GrowthSchema>;
 export const GROWTH_CONFIG: GrowthConfig = GrowthSchema.parse(read('growth.json'));
@@ -56,7 +56,8 @@ export interface GrowthParams {
   bootstrapResamples: number;
   bootstrapSeed: number;
   newWaterMinAreaM2: number;
-  seasons: Record<string, number[]>;
+  /** Named month sets for sustained growth; one yearly median per window. */
+  sustainedWindows: Record<string, number[]>;
 }
 const g = GROWTH_CONFIG;
 export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
@@ -75,5 +76,5 @@ export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
   bootstrapResamples: g.bootstrapResamples.value,
   bootstrapSeed: g.bootstrapSeed.value,
   newWaterMinAreaM2: g.newWaterMinAreaM2.value,
-  seasons: g.seasons.value,
+  sustainedWindows: g.sustainedWindows.value,
 });

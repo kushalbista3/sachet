@@ -2,6 +2,12 @@ import mongoose, { Schema, type InferSchemaType } from 'mongoose';
 import { SENSORS } from '@sachet/shared';
 import { observationFields, observationRuleViolations } from './observation.fields.js';
 
+/**
+ * Time-series bucket span: 365 days (the MongoDB maximum). Records are days apart, so a
+ * 30-day span ('hours' granularity) left 2–3 records per bucket. Can only ever be raised.
+ */
+export const BUCKET_SPAN_SECONDS = 31_536_000;
+
 const MeasurementSchema = new Schema(
   {
     meta: {
@@ -30,7 +36,7 @@ const MeasurementSchema = new Schema(
     collection: 'measurements',
     strict: 'throw',
     versionKey: false,
-    timeseries: { timeField: 'acquiredAt', metaField: 'meta', granularity: 'hours' },
+    timeseries: { timeField: 'acquiredAt', metaField: 'meta', bucketMaxSpanSeconds: BUCKET_SPAN_SECONDS, bucketRoundingSeconds: BUCKET_SPAN_SECONDS },
     autoCreate: false,
     autoIndex: false,
   },
@@ -44,6 +50,23 @@ MeasurementSchema.pre('validate', function () {
 // check is done in the service against this secondary index. method.name is part of
 // the key because carried-over candidate observations may use a different method.
 MeasurementSchema.index({ 'meta.lakeId': 1, sceneId: 1, 'method.name': 1, 'method.version': 1 });
+
+/**
+ * Raises an existing collection's bucket span to BUCKET_SPAN_SECONDS (irreversible: MongoDB
+ * only allows increases). Affects buckets created afterwards. Returns the options before/after.
+ */
+export async function raiseBucketSpan() {
+  const db = mongoose.connection.db!;
+  const opts = async () => {
+    const [c] = (await db.listCollections({ name: 'measurements' }).toArray()) as { options?: { timeseries?: Record<string, unknown> } }[];
+    return c?.options?.timeseries;
+  };
+  const before = await opts();
+  if (Number(before?.['bucketMaxSpanSeconds'] ?? 0) < BUCKET_SPAN_SECONDS) {
+    await db.command({ collMod: 'measurements', timeseries: { bucketMaxSpanSeconds: BUCKET_SPAN_SECONDS, bucketRoundingSeconds: BUCKET_SPAN_SECONDS } });
+  }
+  return { before, after: await opts() };
+}
 
 export type MeasurementDoc = InferSchemaType<typeof MeasurementSchema>;
 export const MeasurementModel = mongoose.model('Measurement', MeasurementSchema);

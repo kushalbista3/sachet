@@ -14,7 +14,9 @@
     "timeseries": "tsx --env-file-if-exists=.env src/scripts/buildTimeSeries.ts",
     "growth": "tsx --env-file-if-exists=.env src/scripts/runGrowth.ts",
     "mark-invalid": "tsx --env-file-if-exists=.env src/scripts/markInvalid.ts",
-    "migrate-storage": "tsx --env-file-if-exists=.env src/scripts/migrateMeasurementStorage.ts"
+    "migrate-storage": "tsx --env-file-if-exists=.env src/scripts/migrateMeasurementStorage.ts",
+    "export-backup": "tsx --env-file-if-exists=.env src/scripts/exportBackup.ts",
+    "timeseries-all": "tsx --env-file-if-exists=.env src/scripts/buildAllTimeSeries.ts"
   },
   "dependencies": {
     "@google/earthengine": "^1.7.45",

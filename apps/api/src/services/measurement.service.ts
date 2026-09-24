@@ -10,7 +10,7 @@ import { ensureEarthEngine, findS2ScenesForLake, measureS2, S2_METHOD_NAME, S2_M
 import { HttpError } from '../http/errors.js';
 import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
-import { saveMeasurement } from '../storage/measurementStorage.js';
+import { attachGeometry, saveMeasurement } from '../storage/measurementStorage.js';
 import { areaM2 } from '../registry/geometry.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,11 +68,11 @@ export async function measureLakeS2(lakeId: string, date: string): Promise<Measu
     'method.name': S2_METHOD_NAME,
     'method.version': S2_METHOD_VERSION,
   }).lean();
-  if (existing) return { created: false, measurement: existing as Record<string, unknown> };
+  if (existing) return { created: false, measurement: (await attachGeometry([existing as Record<string, unknown>]))[0]! };
 
   const record = await measureS2(input, search).catch(eeFailure);
-  const doc = await saveMeasurement(record as never);
-  return { created: true, measurement: doc.toObject() as Record<string, unknown> };
+  const doc = (await saveMeasurement(record as never)) as unknown as { toObject(): Record<string, unknown> };
+  return { created: true, measurement: (await attachGeometry([doc.toObject()]))[0]! };
 }
 
 function eeFailure(err: unknown): never {

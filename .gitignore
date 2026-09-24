@@ -18,3 +18,5 @@ secrets/
 
 # Source data supplied by the maintainer is kept out of git
 data/
+/backups/
+/runs/

@@ -3,6 +3,7 @@
  * resulting flags for review. Recomputing replaces this lake's unreviewed flags for the same
  * rule set and method; reviewed flags are kept.
  */
+import { attachGeometry } from '../storage/measurementStorage.js';
 import { CURRENT_METHOD, isGrowthEligible, type LakeGeometry } from '@sachet/shared';
 import { GROWTH_CONFIG, GROWTH_PARAMS, type GrowthParams } from '../analysis/config.js';
 import { detectEvents, gapSummary, sustainedGrowth, type Obs } from '../analysis/growth.js';
@@ -17,11 +18,17 @@ import { findRegistryLakesAt } from './registry.service.js';
  * growth fields only). Polygons are loaded per record on request (seriesGeometries).
  * Sorted in Node; records marked invalid (measurement_marks) are excluded.
  */
+/** Only the fields charts, gap statistics and growth rules read (keeps the transfer small). */
+const SERIES_FIELDS = {
+  acquiredAt: 1, meta: 1, sceneId: 1, status: 1, reason: 1, reasons: 1, areaM2: 1, areaBound: 1,
+  'uncertainty.areaUncertaintyM2': 1, 'uncertainty.nearResolutionLimit': 1, 'quality.degraded': 1,
+} as const;
+
 export async function currentSeries(lakeId: string) {
   const [rows, invalid] = await Promise.all([
     MeasurementModel.find(
       { 'meta.lakeId': lakeId, 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version },
-      { 'method.params': 0, waterGeometry: 0, otherParts: 0, maskedFractions: 0, threshold: 0, separation: 0, overrides: 0 },
+      SERIES_FIELDS,
     ).lean(),
     invalidMarks(lakeId),
   ]);
@@ -73,28 +80,29 @@ export async function runGrowthAnalysis(lakeId: string, p: GrowthParams = GROWTH
     });
   }
 
-  // Sustained growth as of the latest year with data, per season; also the first year the rule would have fired.
+  // Sustained growth as of the latest year with data, per window (May–November); also the first year the rule would have fired.
   const lastYear = obs.length ? obs.at(-1)!.date.getUTCFullYear() : now.getUTCFullYear();
   const firstYear = obs.length ? obs[0]!.date.getUTCFullYear() : lastYear;
   const sustained: Record<string, unknown>[] = [];
-  for (const season of Object.keys(p.seasons)) {
-    const current = sustainedGrowth(obs, season, lastYear, p);
+  for (const window of Object.keys(p.sustainedWindows)) {
+    const current = sustainedGrowth(obs, window, lastYear, p);
     let firstFlagYear: number | null = null;
-    for (let y = firstYear; y <= lastYear; y++) if (sustainedGrowth(obs, season, y, p).flagged) { firstFlagYear = y; break; }
+    for (let y = firstYear; y <= lastYear; y++) if (sustainedGrowth(obs, window, y, p).flagged) { firstFlagYear = y; break; }
     sustained.push({ ...current, firstYearRuleFired: firstFlagYear });
     if (current.flagged) {
       flags.push({
         lakeId, type: 'sustained_growth', reasons: [current.reason],
-        periodStart: new Date(Date.UTC(current.years[0]!.year, 0, 1)), periodEnd: new Date(Date.UTC(current.years.at(-1)!.year, 11, 31)),
-        evidence: { season, years: current.years, slopeKm2PerYear: current.slopeKm2PerYear, ci95: current.ci95, relativeRatePerYear: current.relativeRatePerYear, firstYearRuleFired: firstFlagYear },
-        thresholds: { sustainedYears: p.sustainedYears, minScenesPerSeasonYear: p.minScenesPerSeasonYear, minExactShare: p.minExactShare, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
+        periodStart: new Date(Date.UTC(current.years[0]!.year, Math.min(...p.sustainedWindows[window]!) - 1, 1)), periodEnd: new Date(Date.UTC(current.years.at(-1)!.year, Math.max(...p.sustainedWindows[window]!), 0)),
+        evidence: { window, months: p.sustainedWindows[window], years: current.years, slopeKm2PerYear: current.slopeKm2PerYear, ci95: current.ci95, relativeRatePerYear: current.relativeRatePerYear, firstYearRuleFired: firstFlagYear },
+        thresholds: { sustainedWindow: p.sustainedWindows[window], sustainedYears: p.sustainedYears, minScenesPerSeasonYear: p.minScenesPerSeasonYear, minExactShare: p.minExactShare, sustainedMinYearsWithData: p.sustainedMinYearsWithData, sustainedMinRelRatePerYear: p.sustainedMinRelRatePerYear, sustainedMinAbsRateKm2: p.sustainedMinAbsRateKm2, bootstrapResamples: p.bootstrapResamples, bootstrapSeed: p.bootstrapSeed },
       });
     }
   }
 
   // New water: every stored water polygon of this lake (main lake and other outline parts),
   // loaded only for the eligible records.
-  const geoms = await MeasurementModel.find({ 'meta.lakeId': lakeId, _id: { $in: eligible.map((m) => m._id) } }, { waterGeometry: 1, otherParts: 1, acquiredAt: 1 }).lean();
+  const found = await MeasurementModel.find({ 'meta.lakeId': lakeId, _id: { $in: eligible.map((m) => m._id) } }, { waterGeometry: 1, geometryStored: 1, otherParts: 1, acquiredAt: 1 }).lean();
+  const geoms = (await attachGeometry(found as unknown as Record<string, unknown>[])) as unknown as typeof found;
   const polys = geoms.flatMap((m) => [
     ...(m.waterGeometry ? [{ measurementId: String(m._id), date: new Date(m.acquiredAt), geometry: m.waterGeometry as unknown as LakeGeometry }] : []),
     ...((m.otherParts ?? []) as { waterGeometry: LakeGeometry | null }[]).filter((o) => o.waterGeometry).map((o) => ({ measurementId: String(m._id), date: new Date(m.acquiredAt), geometry: o.waterGeometry! })),

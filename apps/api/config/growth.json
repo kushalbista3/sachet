@@ -1,5 +1,5 @@
 {
-  "ruleSet": "growth-rules@1.2.0",
+  "ruleSet": "growth-rules@1.3.0",
   "status": "provisional",
   "note": "Change signals for human review. Growth does NOT predict which lake bursts or when (CLAUDE.md, Kahn et al. 2026). Flags are 'flagged for review'; nothing is ranked or alerted automatically. Every value here is PROVISIONAL and uncalibrated; changing one requires a new ruleSet id.",
   "seasonWindowDays": {
@@ -35,7 +35,7 @@
   "sustainedYears": {
     "value": 5,
     "status": "provisional",
-    "basis": "Sustained growth: trailing window of years of same-season yearly medians (at least sustainedMinYearsWithData of them). 5 rather than 3: a slope and its 95% interval from 3 points are not meaningful."
+    "basis": "Sustained growth: trailing window of years of May–November yearly medians (at least sustainedMinYearsWithData of them). 5 rather than 3: a slope and its 95% interval from 3 points are not meaningful."
   },
   "sustainedMinYearsWithData": {
     "value": 4,
@@ -45,12 +45,12 @@
   "sustainedMinRelRatePerYear": {
     "value": 0.02,
     "status": "provisional",
-    "basis": "Sustained growth needs a Theil\u2013Sen slope of at least this fraction of the lake's median area per year ..."
+    "basis": "Sustained growth needs a Theil–Sen slope of at least this fraction of the lake's median area per year ..."
   },
   "sustainedMinAbsRateKm2": {
     "value": 0.01,
     "status": "provisional",
-    "basis": "... and at least this many km\u00b2 per year, and a bootstrap 95% interval that excludes zero."
+    "basis": "... and at least this many km² per year, and a bootstrap 95% interval that excludes zero."
   },
   "bootstrapResamples": {
     "value": 1000,
@@ -65,35 +65,10 @@
   "newWaterMinAreaM2": {
     "value": 10000,
     "status": "provisional",
-    "basis": "Water bodies smaller than 0.01 km\u00b2 (100 pixels) are not considered for the new-water rule."
-  },
-  "seasons": {
-    "status": "provisional",
-    "basis": "Season classes for sustained growth (months, inclusive). Himalayan hydrological seasons.",
-    "value": {
-      "winter": [
-        12,
-        1,
-        2
-      ],
-      "pre_monsoon": [
-        3,
-        4,
-        5
-      ],
-      "monsoon": [
-        6,
-        7,
-        8,
-        9
-      ],
-      "post_monsoon": [
-        10,
-        11
-      ]
-    }
+    "basis": "Water bodies smaller than 0.01 km² (100 pixels) are not considered for the new-water rule."
   },
   "changes": {
+    "1.3.0": "Sustained growth uses one May–November median per year (the GLO window) instead of per-season medians; a year qualifies with at least minScenesPerSeasonYear usable scenes, at least minExactShare of them exact. Sudden jump/loss unchanged (same-season comparisons). Maintainer decision 2026-09-24.",
     "1.2.0": "A season-year qualifies only if at least minExactShare of its usable scenes are exact (ok), so years made mostly of lower bounds (e.g. snow on the lake margin) are shown but excluded from the slope (maintainer decision 2026-09-24).",
     "1.1.0": "Harder to fool with thin data (maintainer decision 2026-09-24): a season-year counts only with at least minScenesPerSeasonYear usable scenes; sustained growth needs at least sustainedMinYearsWithData qualifying years; the slope interval resamples whole years (a block bootstrap), not individual scenes.",
     "1.0.0": "First rule set."
@@ -101,11 +76,26 @@
   "minScenesPerSeasonYear": {
     "value": 3,
     "status": "provisional",
-    "basis": "Maintainer decision (2026-09-24). A season-year enters the sustained-growth slope only if it has at least this many eligible scenes; fewer are reported but not used."
+    "basis": "Maintainer decision (2026-09-24). A window-year (one May–November) enters the sustained-growth slope only if it has at least this many eligible scenes; fewer are reported but not used."
   },
   "minExactShare": {
     "value": 0.5,
     "status": "provisional",
-    "basis": "Maintainer decision (2026-09-24): a season-year enters the sustained-growth slope only if at least this share of its usable scenes are exact (ok), not lower bounds."
+    "basis": "Maintainer decision (2026-09-24): a window-year enters the sustained-growth slope only if at least this share of its usable scenes are exact (ok), not lower bounds."
+  },
+  "sustainedWindows": {
+    "status": "provisional",
+    "basis": "Maintainer decision (2026-09-24): sustained growth uses ONE yearly median per window. May–November is the measurement season and the same window as GLO's annual areas. Splitting the year into hydrological seasons left too few scenes per season-year for Imja Tsho, one of Nepal's best-documented growing lakes. Sudden jumps and losses still use same-season (±seasonWindowDays) comparisons.",
+    "value": {
+      "may_november": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    }
   }
 }
