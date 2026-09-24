@@ -5,6 +5,20 @@ import { ApiService, apiErrorMessage } from '../core/api.service';
 import { Icon } from '../shared/icon';
 import { ErrorState, Skeleton } from '../shared/states';
 
+const ROLE_LABEL: Record<string, string> = {
+  'sentinel2:l2a': 'Sentinel-2 Level-2A (optical, 10 m)',
+  'sentinel2:cloudscoreplus': 'Cloud Score+ for Sentinel-2 (cloud mask)',
+  'sentinel1:grd': 'Sentinel-1 GRD (radar)',
+  'landsat9:c2l2': 'Landsat 9, Collection 2 Level-2',
+  'landsat8:c2l2': 'Landsat 8, Collection 2 Level-2',
+  'landsat7:c2l2': 'Landsat 7, Collection 2 Level-2',
+  'landsat5:c2l2': 'Landsat 5, Collection 2 Level-2',
+  'dem:copernicus-glo30': 'Copernicus DEM GLO-30 (terrain)',
+  'dem:nasadem': 'NASADEM (terrain)',
+  'flow:merit-hydro': 'MERIT Hydro (flow direction)',
+  'flow:hydrosheds-03dir': 'HydroSHEDS 3″ flow direction',
+};
+
 /**
  * System status from GET /api/health. `view="status"`: API, MongoDB and Earth Engine
  * connectivity. `view="datasets"`: the Earth Engine datasets and whether this project can read them.
@@ -43,7 +57,7 @@ import { ErrorState, Skeleton } from '../shared/states';
               <tbody>
                 @for (c of h.collections; track c.assetId) {
                   <tr>
-                    <td>{{ c.key }}</td>
+                    <td>{{ roleLabel(c.key) }}</td>
                     <td><code>{{ c.assetId }}</code></td>
                     <td>
                       @if (c.accessible) { <span class="st up"><sx-icon name="circle-check" [size]="14" />Readable</span> <span class="text-slate">{{ c.assetType }}</span> }
@@ -74,6 +88,8 @@ import { ErrorState, Skeleton } from '../shared/states';
   `,
 })
 export class Health {
+  /** Dataset role in words; unknown roles are shown as they are. */
+  protected readonly roleLabel = (key: string) => ROLE_LABEL[key] ?? key;
   private readonly api = inject(ApiService);
   readonly view = input<'status' | 'datasets'>('status');
   protected readonly health = signal<HealthResponse | null>(null);

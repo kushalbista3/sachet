@@ -89,16 +89,21 @@ export class LakeMap implements OnDestroy {
       defaultBase.addTo(map);
       this.layers.push(defaultBase);
     }
+    // On by default: the outlines a reader needs to judge the measurement. Regions and masks are one click away.
+    const onByDefault = new Set(['Reference outline', 'Water polygon (measured)', 'Water at other outline parts (not in lake area)']);
     for (const [name, layer] of Object.entries(overlays)) {
-      if (name !== 'Cloud, Cloud Score+ (magenta)' && name !== 'Snow/ice (white)') {
+      if (onByDefault.has(name)) {
         layer.addTo(map);
         this.layers.push(layer);
       }
     }
     for (const l of [...Object.values(base), ...Object.values(overlays)]) if (!this.layers.includes(l)) this.layers.push(l);
-    this.control = L.control.layers(base, overlays, { collapsed: false }).addTo(map);
+    this.control = L.control.layers(base, overlays, { collapsed: true }).addTo(map);
 
-    const fit = (overlays['Search region'] as L.GeoJSON | undefined) ?? referenceLayer;
-    map.fitBounds(fit.getBounds(), { padding: [10, 10] });
+    // Frame the lake: reference outline plus the measured water, with a margin of context.
+    const bounds = referenceLayer.getBounds();
+    const waterLayer = overlays['Water polygon (measured)'] as L.GeoJSON | undefined;
+    if (waterLayer) bounds.extend(waterLayer.getBounds());
+    map.fitBounds(bounds.pad(0.35));
   }
 }

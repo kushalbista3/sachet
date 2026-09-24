@@ -18,6 +18,18 @@
 .sw.ref { border-color: var(--reference); }
 .sw.water { border-color: var(--water); }
 
+.source-line { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.source-details summary { width: fit-content; }
+.source-details dl { margin-top: var(--space-2); }
+
+.scene-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.scene-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.scene-date { font-size: var(--text-md); font-weight: 500; color: var(--ink); }
+.scene-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.scene-nav .flip { transform: scaleX(-1); }
+.pick select { font: 400 var(--text-sm) var(--font-mono); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px var(--space-2); max-width: 220px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 .flag { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid color-mix(in srgb, var(--review) 30%, var(--surface)); border-radius: var(--radius); background: color-mix(in srgb, var(--review) 4%, var(--surface)); }
 .flag-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 

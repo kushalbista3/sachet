@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { type Observable, shareReplay } from 'rxjs';
+import type { FlagsResponse } from './flags';
 import type {
   Candidate,
   CandidateStatus,
@@ -30,7 +31,7 @@ export class ApiService {
   }
 
   lake(lakeId: string) {
-    return this.http.get<Lake>(`/api/lakes/${encodeURIComponent(lakeId)}`);
+    return this.http.get<NamedLake>(`/api/lakes/${encodeURIComponent(lakeId)}`);
   }
 
   measurements(lakeId: string) {
@@ -54,10 +55,7 @@ export class ApiService {
   }
 
   flags(lakeId: string) {
-    return this.http.get<{
-      ruleSet: string;
-      items: { _id: string; type: string; status: string; reasons: string[]; periodStart: string; periodEnd: string; method: { name: string; version: string } }[];
-    }>(`/api/lakes/${encodeURIComponent(lakeId)}/flags`);
+    return this.http.get<FlagsResponse>(`/api/lakes/${encodeURIComponent(lakeId)}/flags`);
   }
 
   /** Candidates without their observation arrays (the list endpoint omits them). */
@@ -69,6 +67,9 @@ export class ApiService {
     return this.http.get<SceneImagery>(`/api/measurements/${id}/imagery`);
   }
 }
+
+/** A lake as the API serves it: the name may come from a sourced names file (nameSource). */
+export type NamedLake = Lake & { nameSource?: string | null };
 
 /** Human-readable message from an API error response. */
 export function apiErrorMessage(err: unknown): string {

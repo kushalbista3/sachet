@@ -4,6 +4,7 @@ import type { Candidate, CandidateStatus } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
 import type { BadgeKind } from '../shared/badges';
 import { StatusBadge } from '../shared/status-badge';
+import { LakeRef } from '../shared/lake-ref';
 import { EmptyState, ErrorState, Skeleton } from '../shared/states';
 
 const STATUS_BADGE: Record<CandidateStatus, BadgeKind> = { PENDING: 'under_review', CONFIRMED: 'confirmed', DISMISSED: 'dismissed' };
@@ -12,7 +13,7 @@ const TYPE_LABEL: Record<string, string> = { STABLE_NEW: 'Stable new water', EME
 /** Water bodies found outside the registry, waiting for (or after) a person's review. */
 @Component({
   selector: 'app-candidates',
-  imports: [DatePipe, StatusBadge, EmptyState, ErrorState, Skeleton],
+  imports: [DatePipe, StatusBadge, EmptyState, ErrorState, Skeleton, LakeRef],
   template: `
     <div class="page">
       <div class="page-head">
@@ -41,7 +42,7 @@ const TYPE_LABEL: Record<string, string> = { STABLE_NEW: 'Stable new water', EME
                       <td class="small text-slate">
                         @if (c.reviewer) { {{ c.reviewer }}, <time>{{ c.reviewedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time>: {{ c.reason }} }
                         @else { Not reviewed yet }
-                        @if (c.promotion) { · lake <code>{{ c.promotion.lakeId }}</code> }
+                        @if (c.promotion) { · lake <sx-lake-ref [lakeId]="c.promotion.lakeId" /> }
                       </td>
                     </tr>
                   }

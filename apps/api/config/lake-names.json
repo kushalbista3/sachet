@@ -1,0 +1,17 @@
+{
+  "source": "ICIMOD 2020, Table 5.6",
+  "citation": "ICIMOD (2020). Potentially dangerous glacial lakes in the Koshi, Gandaki, and Karnali river basins of Nepal, the Tibet Autonomous Region of China, and India. Kathmandu: ICIMOD. Table 5.6.",
+  "note": "Common names for inventory lakes, applied when the API serves a lake (no database write). A name stored on the lake record itself takes precedence.",
+  "names": {
+    "GL087092E27798N": "Lower Barun",
+    "GL086958E27755N": "Chamlang",
+    "GL086957E27783N": "Hongu 2",
+    "GL086935E27838N": "Hongu 1",
+    "GL086925E27898N": "Imja Tsho",
+    "GL086612E27779N": "Lumding",
+    "GL086476E27861N": "Tsho Rolpa",
+    "GL085870E28360N": "Ganxico",
+    "GL085838E28322N": "Lumichimi",
+    "GL084485E28488N": "Thulagi"
+  }
+}

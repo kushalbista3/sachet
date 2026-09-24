@@ -39,6 +39,48 @@ export const ORIGIN_LABEL: Record<LakeOrigin, string> = {
   DERIVED: 'Derived (merge/split)',
 };
 
+/** Named month windows used by the growth rules, in words. */
+const WINDOW_LABEL: Record<string, string> = { may_november: 'May–November' };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** A month window in words, from its id or its months (e.g. [5..11] → "May–November"). */
+export function windowLabel(id: string | null | undefined, months?: number[] | null): string {
+  if (id && WINDOW_LABEL[id]) return WINDOW_LABEL[id];
+  if (months?.length) return `${MONTHS[months[0]! - 1]}–${MONTHS[months.at(-1)! - 1]}`;
+  return id ? id.replace(/_/g, ' ') : '';
+}
+
+/** Replaces raw identifiers in stored rule text with words (e.g. "may_november" → "May–November"). */
+export function humanizeRuleText(text: string): string {
+  return text
+    .replace(/\b(may_november)\b/g, (m) => WINDOW_LABEL[m] ?? m)
+    .replace(/\bmostly_lower_bounds\b/g, 'mostly lower bounds')
+    .replace(/\btoo_few_scenes\b/g, 'too few scenes')
+    .replace(/^([a-z])/, (c) => c.toUpperCase());
+}
+
+/** "Imja Tsho (GL086925E27898N)", or the ID alone when the lake has no name. */
+export function lakeLabel(name: string | null | undefined, lakeId: string): string {
+  return name ? `${name} (${lakeId})` : lakeId;
+}
+
+/** One-line reference-outline source, e.g. "ICIMOD (2020) inventory, outline dated 2015". */
+export function referenceSourceShort(l: Lake): string {
+  const s = l.referenceGeometrySource;
+  const year = s.date.slice(0, 4);
+  switch (s.kind) {
+    case 'inventory': {
+      const full = l.inventory?.source ?? 'inventory';
+      const short = /^[^.(]*\(\d{4}\)/.exec(full)?.[0]?.trim() ?? full.split('.')[0]!;
+      return `${short} inventory, outline dated ${year}`;
+    }
+    case 'candidate':
+      return `detected outline of a reviewed candidate, ${s.date.slice(0, 10)}`;
+    case 'measurement':
+      return `measured water polygon, ${s.date.slice(0, 10)}`;
+  }
+}
+
 /** Where the lake's reference outline came from, in words. */
 export function referenceSourceLabel(l: Lake): string {
   const s = l.referenceGeometrySource;

@@ -10,28 +10,41 @@
   @if (lake(); as l) {
     <section class="card head">
       <div class="title">
-        @if (l.name) { <h1>{{ l.name }}</h1><code class="id">{{ l.lakeId }}</code> }
+        @if (l.name) { <h1>{{ l.name }} <code class="id">({{ l.lakeId }})</code></h1> }
         @else { <h1><code>{{ l.lakeId }}</code></h1><span class="small text-slate">No name in the inventory</span> }
         @if (l.status === 'RETIRED') { <span class="retired"><sx-icon name="archive" [size]="14" />Retired</span> }
       </div>
-      <p class="small text-slate">
-        {{ ORIGIN_LABEL[l.origin] }} · reference outline: {{ referenceSourceLabel(l) }}
-        @if (l.basin) { · basin {{ l.basin }} }
-        @if (l.elevationM != null) { · <span class="num">{{ l.elevationM }}</span> m{{ l.origin === 'INVENTORY' ? ' (inventory)' : '' }} }
+      <p class="small text-slate source-line">
+        <span>Reference outline: {{ referenceSourceShort(l) }}</span>
+        @if (l.basin) { <span>· {{ l.basin }} basin</span> }
+        @if (l.elevationM != null) { <span>· <span class="num">{{ l.elevationM | number: '1.0-0' }}</span> m</span> }
+        @if (l.nameSource) { <span>· name: {{ l.nameSource }}</span> }
       </p>
+      <details class="source-details small">
+        <summary>Source details</summary>
+        <dl class="facts">
+          <dt>Origin</dt><dd>{{ ORIGIN_LABEL[l.origin] }}</dd>
+          <dt>Reference outline</dt><dd>{{ referenceSourceLabel(l) }}</dd>
+          @if (l.inventory; as inv) {
+            <dt>Inventory feature</dt><dd><code>{{ inv.sourceFeatureId }}</code>, loaded <time>{{ inv.loadedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time></dd>
+          }
+          <dt>Name</dt><dd>{{ l.name ? l.name + ' (' + (l.nameSource ?? 'lake record') + ')' : 'No name in the inventory' }}</dd>
+          @if (l.elevationM != null) { <dt>Elevation</dt><dd><span class="num">{{ l.elevationM | number: '1.0-0' }}</span> m{{ l.origin === 'INVENTORY' ? ' (from the inventory)' : '' }}</dd> }
+        </dl>
+      </details>
       @if (l.discovery; as d) {
         <p class="small text-slate">
           Confirmed by {{ d.reviewer }} on <time>{{ d.reviewedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time> ({{ d.reason }}).
           First detected <time>{{ d.firstDetectedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time>; observations before confirmation are included below.
         </p>
       }
-      @if (l.lineage.mergedFrom.length) { <p class="small text-slate">Formed by merging: <code>{{ l.lineage.mergedFrom.join(', ') }}</code></p> }
-      @if (l.lineage.splitFrom) { <p class="small text-slate">Split from: <a [routerLink]="['/lakes', l.lineage.splitFrom]"><code>{{ l.lineage.splitFrom }}</code></a></p> }
+      @if (l.lineage.mergedFrom.length) { <p class="small text-slate">Formed by merging: @for (p of l.lineage.mergedFrom; track p) { <sx-lake-ref [lakeId]="p" /> }</p> }
+      @if (l.lineage.splitFrom) { <p class="small text-slate">Split from: <sx-lake-ref [lakeId]="l.lineage.splitFrom" /></p> }
       @if (l.status === 'RETIRED') {
         <p class="small text-slate">
           Retired <time>{{ l.retiredAt | date: 'yyyy-MM-dd' : 'UTC' }}</time>:
-          @if (l.lineage.mergedInto) { merged into <a [routerLink]="['/lakes', l.lineage.mergedInto]"><code>{{ l.lineage.mergedInto }}</code></a> }
-          @for (c of l.lineage.splitInto; track c) { split into <a [routerLink]="['/lakes', c]"><code>{{ c }}</code></a> }
+          @if (l.lineage.mergedInto) { merged into <sx-lake-ref [lakeId]="l.lineage.mergedInto" /> }
+          @for (c of l.lineage.splitInto; track c) { split into <sx-lake-ref [lakeId]="c" /> }
           . Its history below is kept; newer water is monitored under the successor lake(s).
         </p>
       }
@@ -47,14 +60,42 @@
 
     <div class="grid">
       <section class="card map-card">
+        <div class="scene-bar">
+          @if (selected(); as m) {
+            <div class="scene-now">
+              <span class="eyebrow">Scene shown</span>
+              <time class="scene-date">{{ m.acquiredAt | date: 'd MMM yyyy' : 'UTC' }}</time>
+              @for (b of badgesFor(m); track b) { <sx-status-badge [kind]="b" /> }
+              @if (m.areaM2 != null) { <span class="num small">{{ m.areaBound === 'lower_bound' ? '≥ ' : '' }}{{ km2(m.areaM2, 3) }} ± {{ km2(m.uncertainty?.areaUncertaintyM2, 3) }} km²</span> }
+            </div>
+          } @else if (listLoading()) {
+            <sx-skeleton [widths]="['45%']" [height]="16" />
+          } @else {
+            <span class="small text-slate">No measurement yet: showing the reference outline only.</span>
+          }
+          @if (items().length) {
+            <div class="scene-nav">
+              <button type="button" (click)="step(1)" [disabled]="usableIndex() >= usable().length - 1 && usableIndex() !== -1" title="Earlier usable measurement"><sx-icon name="arrow-left" [size]="14" />Earlier</button>
+              <button type="button" (click)="step(-1)" [disabled]="usableIndex() <= 0" title="Later usable measurement">Later<sx-icon name="arrow-left" [size]="14" class="flip" /></button>
+              <label class="pick">
+                <span class="sr-only">Show another date</span>
+                <select (change)="onPick($event)" [value]="selected()?._id ?? ''">
+                  @for (m of items(); track m._id) {
+                    <option [value]="m._id" [selected]="m._id === selected()?._id">{{ m.acquiredAt | date: 'yyyy-MM-dd' : 'UTC' }} · {{ m.areaM2 != null ? (m.areaBound === 'lower_bound' ? '≥ ' : '') + km2(m.areaM2, 3) + ' km²' : BADGES[badgesFor(m)[0]!].label }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          }
+        </div>
         <app-lake-map [lake]="l" [measurement]="selected()" [imagery]="imagery()" />
         <div class="legend small">
           <span><i class="sw ref"></i>Reference outline (inventory)</span>
           <span><i class="sw water"></i>Measured water polygon</span>
-          <span class="text-slate">Imagery: the selected scene itself, no basemap</span>
+          <span class="text-slate">Imagery: the scene shown, no basemap</span>
         </div>
+        @if (selected(); as m) { <sx-source-line [sensor]="m.meta.sensor" [sceneId]="m.sceneId" [date]="m.acquiredAt" [method]="m.method" /> }
         @if (imageryError()) { <sx-error-state title="Scene imagery unavailable" [message]="imageryError()!" /> }
-        @if (!selected()) { <p class="small text-slate">No measurement selected: showing the reference outline only.</p> }
       </section>
 
       <div class="side">
@@ -70,13 +111,7 @@
               <p>No open flag under the current rule set.</p>
             </sx-empty-state>
           } @else {
-            @for (f of flagItems(); track f._id) {
-              <div class="flag">
-                <div class="flag-head"><sx-status-badge kind="flagged_for_review" /><strong>{{ FLAG_LABEL[f.type] ?? f.type }}</strong></div>
-                <p class="small"><time>{{ f.periodStart | date: 'yyyy-MM-dd' : 'UTC' }}</time> – <time>{{ f.periodEnd | date: 'yyyy-MM-dd' : 'UTC' }}</time></p>
-                <p class="small text-slate">{{ f.reasons[0] }}</p>
-              </div>
-            }
+            @for (f of flagItems(); track f._id) { <sx-flag-summary [flag]="f" /> }
           }
         </section>
 

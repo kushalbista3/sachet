@@ -3,20 +3,15 @@ import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 import { ApiService, apiErrorMessage } from '../core/api.service';
-import { FLAG_LABEL } from '../core/format';
-import { StatusBadge } from '../shared/status-badge';
+import type { Flag } from '../core/flags';
+import { FlagSummary } from '../shared/flag-summary';
+import { LakeRef } from '../shared/lake-ref';
 import { EmptyState, ErrorState, Skeleton } from '../shared/states';
 
 interface QueueItem {
-  id: string;
   lakeId: string;
   lakeName: string | null;
-  type: string;
-  reason: string;
-  periodStart: string;
-  periodEnd: string;
-  ruleSet: string;
-  method: string;
+  flag: Flag;
 }
 
 /**
@@ -25,7 +20,7 @@ interface QueueItem {
  */
 @Component({
   selector: 'app-review',
-  imports: [RouterLink, DatePipe, StatusBadge, EmptyState, ErrorState, Skeleton],
+  imports: [FlagSummary, LakeRef, EmptyState, ErrorState, Skeleton],
   template: `
     <div class="page">
       <div class="page-head">
@@ -44,23 +39,14 @@ interface QueueItem {
               <p>No lake currently has an open change signal under the current rule set.</p>
             </sx-empty-state>
           } @else {
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Status</th><th>Lake</th><th>Signal</th><th>Period (UTC)</th><th>Evidence</th><th>Rule set · method</th></tr></thead>
-                <tbody>
-                  @for (f of list; track f.id) {
-                    <tr>
-                      <td><sx-status-badge kind="flagged_for_review" /></td>
-                      <td><a [routerLink]="['/lakes', f.lakeId]"><code>{{ f.lakeId }}</code></a>@if (f.lakeName) { <div class="small text-slate">{{ f.lakeName }}</div> }</td>
-                      <td>{{ FLAG_LABEL[f.type] ?? f.type }}</td>
-                      <td class="nowrap"><time>{{ f.periodStart | date: 'yyyy-MM-dd' : 'UTC' }}</time> – <time>{{ f.periodEnd | date: 'yyyy-MM-dd' : 'UTC' }}</time></td>
-                      <td class="reason">{{ f.reason }}</td>
-                      <td class="small nowrap"><code>{{ f.ruleSet }}</code><br /><code class="text-slate">{{ f.method }}</code></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <ol class="queue">
+              @for (q of list; track q.flag._id) {
+                <li>
+                  <div class="lake"><sx-lake-ref [lakeId]="q.lakeId" [knownName]="q.lakeName" /></div>
+                  <sx-flag-summary [flag]="q.flag" />
+                </li>
+              }
+            </ol>
           }
         } @else {
           <p class="small text-slate">Checking each lake's flags…</p>
@@ -69,11 +55,14 @@ interface QueueItem {
       </section>
     </div>
   `,
-  styles: `.nowrap { white-space: nowrap; } .reason { max-width: 56ch; font-size: var(--text-sm); color: var(--slate); }`,
+  styles: `
+    .queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+    .queue li { display: grid; gap: var(--space-2); }
+    .lake { font-size: var(--text-md); }
+  `,
 })
 export class Review {
   private readonly api = inject(ApiService);
-  protected readonly FLAG_LABEL = FLAG_LABEL;
   protected readonly items = signal<QueueItem[] | null>(null);
   protected readonly failed = signal<string[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -100,10 +89,7 @@ export class Review {
                   map((r) =>
                     r.items
                       .filter((f) => f.status === 'flagged_for_review')
-                      .map((f): QueueItem => ({
-                        id: f._id, lakeId: lake.lakeId, lakeName: lake.name ?? null, type: f.type, reason: f.reasons[0] ?? '',
-                        periodStart: f.periodStart, periodEnd: f.periodEnd, ruleSet: r.ruleSet, method: `${f.method.name} ${f.method.version}`,
-                      })),
+                      .map((f): QueueItem => ({ lakeId: lake.lakeId, lakeName: lake.name ?? null, flag: f })),
                   ),
                   catchError(() => {
                     failed.push(lake.lakeId);
@@ -116,7 +102,7 @@ export class Review {
           )
           .subscribe((batches) => {
             this.failed.set(failed.sort());
-            this.items.set(batches.flat().sort((a, b) => a.lakeId.localeCompare(b.lakeId) || a.periodStart.localeCompare(b.periodStart)));
+            this.items.set(batches.flat().sort((a, b) => a.lakeId.localeCompare(b.lakeId) || a.flag.periodStart.localeCompare(b.flag.periodStart)));
           });
       },
       error: (e: unknown) => this.error.set(apiErrorMessage(e)),

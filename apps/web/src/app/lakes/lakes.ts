@@ -1,15 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import type { LakeListResponse } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
 import { ORIGIN_LABEL } from '../core/format';
 import { Icon } from '../shared/icon';
+import { LakeRef } from '../shared/lake-ref';
 import { EmptyState, ErrorState, Skeleton } from '../shared/states';
 
 @Component({
   selector: 'app-lakes',
-  imports: [RouterLink, DecimalPipe, Icon, EmptyState, ErrorState, Skeleton],
+  imports: [DecimalPipe, Icon, EmptyState, ErrorState, Skeleton, LakeRef],
   template: `
     <div class="page">
       <div class="page-head">
@@ -28,12 +28,14 @@ import { EmptyState, ErrorState, Skeleton } from '../shared/states';
             <p class="small text-slate">{{ l.total }} lakes{{ l.total > l.items.length ? ' (showing ' + l.items.length + ')' : '' }}</p>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Lake ID</th><th>Name</th><th>Origin</th><th>Basin</th><th class="num">Elevation (m)</th><th>Status</th></tr></thead>
+                <thead><tr><th>Lake</th><th>Origin</th><th>Basin</th><th class="num">Elevation (m)</th><th>Status</th></tr></thead>
                 <tbody>
                   @for (lake of l.items; track lake.lakeId) {
                     <tr>
-                      <td><a [routerLink]="['/lakes', lake.lakeId]"><code>{{ lake.lakeId }}</code></a></td>
-                      <td>{{ lake.name ?? '—' }}</td>
+                      <td>
+                        <sx-lake-ref [lakeId]="lake.lakeId" [knownName]="lake.name ?? null" />
+                        @if (!lake.name) { <span class="small text-slate unnamed">No name in the inventory</span> }
+                      </td>
                       <td>{{ ORIGIN_LABEL[lake.origin] }}</td>
                       <td>{{ lake.basin ?? '—' }}</td>
                       <td class="num">{{ lake.elevationM != null ? (lake.elevationM | number: '1.0-0') : '—' }}</td>
@@ -53,7 +55,7 @@ import { EmptyState, ErrorState, Skeleton } from '../shared/states';
       </section>
     </div>
   `,
-  styles: `.st { display: inline-flex; align-items: center; gap: 5px; color: var(--slate); } `,
+  styles: `.st { display: inline-flex; align-items: center; gap: 5px; color: var(--slate); } .unnamed { margin-left: 8px; }`,
 })
 export class Lakes {
   private readonly api = inject(ApiService);

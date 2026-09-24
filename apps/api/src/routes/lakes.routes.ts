@@ -9,6 +9,7 @@ import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { invalidMarks } from '../models/measurementMark.model.js';
 import { currentSeries } from '../services/growth.service.js';
 import { lineageOf } from '../services/lineage.service.js';
+import { withLakeName } from '../registry/lakeNames.js';
 import { measureLakeS2, parseDate, requireMongo } from '../services/measurement.service.js';
 
 export const lakesRouter = Router();
@@ -26,14 +27,14 @@ lakesRouter.get('/', async (req, res) => {
     LakeModel.find(filter, LIST_FIELDS).sort({ lakeId: 1 }).skip(skip).limit(limit).lean(),
     LakeModel.countDocuments(filter),
   ]);
-  res.json({ total, skip, limit, items });
+  res.json({ total, skip, limit, items: items.map((l) => withLakeName(l)) });
 });
 
 lakesRouter.get('/:lakeId', async (req, res) => {
   requireMongo();
   const lake = await LakeModel.findOne({ lakeId: req.params.lakeId }, { _id: 0, monitoredRegion: 0 }).lean();
   if (!lake) throw new HttpError(404, 'lake_not_found', `No lake with lakeId "${req.params.lakeId}"`);
-  res.json(lake);
+  res.json(withLakeName(lake));
 });
 
 /** Summary list; full provenance and polygon via GET /api/measurements/:id. */
