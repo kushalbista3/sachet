@@ -12,8 +12,10 @@ forecasts outbursts or their timing. MEAN stack: MongoDB Atlas + Express/TypeScr
 ## Repository
 ```
 apps/api        Express + TypeScript API, Earth Engine processing, scripts (npm run …)
-  config/       s2-method.json (thresholds), growth.json (rule set), timeseries.json, lake-names.json
-  src/ee/       ALL Earth Engine code (earthEngine.service.ts + s2/); nothing else calls ee.*
+  config/       s2-method.json (thresholds), growth.json (rule set), timeseries.json, lake-names.json,
+                discovery.json (discovery scan, all provisional)
+  reference/    glo-lakes.json (every GLO lake centre, for the discovery cross-check)
+  src/ee/       ALL Earth Engine code (earthEngine.service.ts + s2/ + discovery/); nothing else calls ee.*
   src/storage/  how measurements are stored (split params/regions/polygons) + backups
   test/         jest suites (in-memory MongoDB; no Atlas, no Earth Engine)
 apps/web        Angular viewer (standalone components); public/reference = GLO reference data
@@ -35,6 +37,7 @@ docs/           this file, experiments/
 | UI Step 2 | Overview map (EOX Terrain Light), status styles, clustering, preview card, filters |
 | UI Step 3 | Lake page: area history chart, flag evidence, flag records, measurements table, limits box |
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
+| Phase 4.5 (in progress, **not committed**) | Discovery scanner for one tile; candidates and review pages show discovery evidence. See "Phase 4.5 status" |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -67,6 +70,7 @@ docs/           this file, experiments/
 | `growth_flags` | Flags for review (4 open under 1.4.0, 1 superseded) |
 | `measurement_marks` | Invalid marks (1: a catalog scene with a world-covering footprint) |
 | `candidates`, `lineage_events` | Discovery and merge/split (empty so far) |
+| `discovery_scans` | One append-only record per tile scan: params, scene counts, every body and the filter that removed it, Earth Engine usage (new; none stored yet — only locate-only runs so far) |
 
 Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 under 1.0.0 (kept, excluded); 5,471 polygons; **157.8 MB of the 512 MB free tier** (`dataSize + indexSize`; 75.8 MB compressed on disk). Every current-method record is reconstructable (`GET /api/measurements/:id` resolves params and polygons).
 
@@ -95,7 +99,7 @@ Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 und
 - **No scheduled monitoring** yet (Agenda not built); the top bar says so. Runs are started by hand.
 - **No authentication**; reviewer is free text. No review workflow in the UI yet (flags show "Not reviewed yet").
 - **Coverage page** is an honest empty state; not built.
-- Candidates/discovery pipeline exists server-side but **no scanner** feeds it (next phase).
+- Discovery scanner exists for one tile at a time but has **not yet completed a full (non locate-only) scan**; no candidates stored yet. No tiling of the whole area of interest yet.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
 - `apps/api/.env` holds `PORT=3000`, but PostgreSQL on this machine uses 3000, so the API was run with `PORT=3099` and the viewer with `API_PORT=3099`.
@@ -115,16 +119,55 @@ cd apps/api && npm test                     # 21 suites, in-memory MongoDB; uses
 new machine). The key file must never be committed (`.gitignore` covers it).
 
 Useful commands (in `apps/api`): `timeseries`, `timeseries-all`, `growth`, `growth-all`,
-`compare-glo`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`.
+`compare-glo`, `scan-tile`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`.
 Screenshots: `node scripts/dev/screenshot.mjs <outDir> "<path>|1440|900|name.png|120000"`.
 
-## Next step: Phase 4.5, discovery of new lakes
-The inventory is a seed, not the universe (CLAUDE.md). Already in place: the `candidates`
-collection and service (`apps/api/src/services/candidate.service.ts`: ingestion, dismissal with
-suppression, promotion to a DISCOVERED lake carrying its observations), lineage, the new-water
-growth rule, and a Candidates page (empty state).
-To build: a scanner that finds water bodies not in the registry across high-altitude Nepal and
-its transboundary upstream catchments and feeds credible ones to `ingestDetection()` for human
-review. Start, per the working rules, by proposing the plan (area of interest, detection method
-and filters, false-positive controls, Earth Engine cost) and asking before adding any data
-source that CLAUDE.md does not name. One phase at a time; commit as "Phase 4.5: <name>" and stop.
+## Phase 4.5 status: discovery of new lakes (in progress, uncommitted)
+The inventory is a seed, not the universe (CLAUDE.md). Existing pieces: the `candidates`
+collection and service (`candidate.service.ts`: ingestion, dismissal with suppression, promotion
+to a DISCOVERED lake), lineage, the new-water growth rule.
+
+**Added (uncommitted working tree):**
+- `config/discovery.json` (`discovery-scan@0.1.0`, all provisional): 0.25° tiles, scan above
+  3,500 m (Copernicus DEM GLO-30), locate at 20 m, min area 0.01 km², max mean slope 12°, river =
+  MERIT Hydro `upa` ≥ 50 km² AND compactness < 0.2, frozen/partly-frozen shares, perennial-ice
+  glacier adjacency (150 m; debris-covered ice NOT detected), EMERGING (≥ 3 consecutive water
+  scenes, growth beyond combined uncertainty), STABLE_NEW (water in ≥ 3 years), GLO match 200 m.
+- Two steps: a fixed permissive **locating** rule (MNDWI > 0 and NIR < `nirMax`, seed in ≥ 3
+  scenes and ≥ 50 % of clear scenes inside a 90-day window) decides only *where to look*; every
+  water decision and area then comes from the per-date lake-zone **Otsu** threshold with the
+  current method's masking. Tile-wide Otsu was never separable (tested 2023, Imja tile).
+- Code: `src/ee/discovery/scanTile.ts` (EE), `src/analysis/discovery.ts` (rules),
+  `src/services/discovery.service.ts` (pipeline, one retry per timed-out locate chunk),
+  `src/models/discoveryScan.model.ts`, `src/scripts/scanTile.ts` (`npm run scan-tile -- --lake <id>
+  [--locate-only] [--nir-max N] [--estimate] [--dry-run] [--out f.json]`), `test/discovery.test.ts`.
+- Candidate model/shared type gain a `discovery` field (scan, observation summary incl. frozen and
+  obscured dates, GLO match, locating params); list sorted EMERGING then STABLE_NEW, oldest first
+  (review order, not a ranking).
+- Viewer: Candidates page table with discovery evidence; Review page "New water to review" section.
+- `build-glo-reference.cjs --lakes-out` writes `apps/api/reference/glo-lakes.json`.
+
+**First run: Imja tile `T86.75E27.75N`, locate-only, `nirMax` 0.25** (`runs/discovery/locate-nir0.25.{log,json}`):
+- 637 dates (4 skipped as ≥ 95 % cloudy), 2016–2026; 22 half-year chunks; 26 EE requests, 2 timeouts
+  (both succeeded on retry). Wall time 243 min, but the Mac slept for most of it; locating took
+  ~14 min and the local merge step is the slow part.
+- 27,025 outlines → 1,797 merged bodies → removed: 1,546 steep, 27 in registry, 10 river →
+  **214 bodies to follow through time** (63 at a GLO lake, 151 not; 54 ≥ 0.028 km²).
+- Locating check: registry 6/6, GLO lakes > 0.028 km² 46/46.
+- These are NOT candidates: the per-date Otsu, frozen, glacier and EMERGING/STABLE_NEW steps
+  have not run yet. Some bodies are below the 0.01 km² floor at the locate stage; the later steps apply it.
+- The 0.25 run's long wall time was the Mac sleeping, not the work itself.
+
+**Second run: same tile, locate-only, `nirMax` 0.15** (`runs/discovery/locate-nir0.15.{log,json}`):
+- 3.8 min end to end; 24 EE requests, 0 failures (mean 15 s vs 75 s at 0.25).
+- 13,525 outlines → 1,252 bodies → removed: 1,039 steep, 28 in registry, 0 river →
+  **185 bodies to follow** (73 at a GLO lake; 51 ≥ 0.028 km²). Locating check again 6/6 and 46/46.
+- 0.25 vs 0.15 overlap is small by a rough centroid match (within 200 m): only ~65 bodies are
+  found by both; 147 are 0.25-only and 120 are 0.15-only. Centroids move when merged shapes differ,
+  so this understates the overlap; compare by outline intersection before choosing `nirMax`.
+- An earlier 0.15 attempt (before the retry was added) crashed with a Node timer error.
+
+**Next:** compare 0.25 vs 0.15 by outline overlap, pick `nirMax`, run a full scan of the Imja tile, review the
+candidates by hand (report misses and false positives honestly), then propose tiling for
+high-altitude Nepal and upstream catchments with the Earth Engine cost. Speed up the O(n²)
+outline merge before scaling out. Commit as "Phase 4.5: <name>" and stop.
