@@ -28,6 +28,9 @@ export interface Flag {
     firstYearRuleFired?: number | null;
   } & Record<string, unknown>;
   thresholds: Record<string, unknown>;
+  createdAt?: string;
+  supersededAt?: string | null;
+  supersededByRuleSet?: string | null;
 }
 
 export interface FlagsResponse {

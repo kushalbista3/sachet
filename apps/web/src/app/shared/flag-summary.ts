@@ -46,7 +46,7 @@ import { StatusBadge } from './status-badge';
     .period { font-size: var(--text-xs); color: var(--slate); }
     .facts { font-size: var(--text-sm); color: var(--ink); display: flex; flex-wrap: wrap; gap: 2px 0; }
     .fact { white-space: nowrap; }
-    .fact + .fact::before { content: '·'; color: var(--gap); margin: 0 8px; }
+    .fact:not(:last-child)::after { content: '·'; color: var(--gap); margin: 0 8px; }
     .facts .num { font-weight: 500; }
     .context { font-size: var(--text-sm); color: var(--slate); }
     details { font-size: var(--text-sm); color: var(--slate); }

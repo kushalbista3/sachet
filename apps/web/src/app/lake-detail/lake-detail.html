@@ -58,6 +58,89 @@
       </form>
     </section>
 
+    <section class="card history">
+      <div class="history-head">
+        <h2>Area history</h2>
+        <p class="small text-slate">Every measurement with an area under method <code>{{ CURRENT_METHOD_LABEL }}</code>, with gaps shown, not filled. Hover for details; select a point to show its scene on the map below.</p>
+      </div>
+      <div class="history-grid">
+        @if (gapsError()) {
+          <sx-error-state title="Area history unavailable" [message]="gapsError()!" />
+        } @else if (series(); as pts) {
+          @if (pts.length) {
+            <app-area-chart [points]="pts" [glo]="glo()?.lake?.years ?? null" [now]="now" (pick)="select($event)" />
+          } @else {
+            <sx-empty-state title="History not built yet" icon="clock"><p>The background measurement run has not reached this lake. Nothing is shown until it has.</p></sx-empty-state>
+          }
+        } @else {
+          <sx-skeleton [widths]="['100%', '100%', '100%', '100%', '100%']" [height]="48" />
+        }
+        <aside class="history-side">
+          <div class="rate">
+            <p class="eyebrow">Growth rate</p>
+            @if (growth(); as g) {
+              <p class="rate-value"><span class="num">{{ g.slope >= 0 ? '+' : '' }}{{ g.slope | number: '1.3-3' }}</span> <span class="unit">km²/yr</span></p>
+              @if (g.ci) { <p class="small">95% interval <span class="num">{{ g.ci[0] | number: '1.3-3' }} to {{ g.ci[1] | number: '1.3-3' }}</span></p> }
+              @if (g.rel !== null) { <p class="small"><span class="num">{{ g.rel * 100 | number: '1.1-1' }}%</span> of the lake's area per year</p> }
+              <p class="small text-slate">{{ g.window }} medians, {{ g.years.join(', ') }} · rule set <code>{{ g.ruleSet }}</code>. A signal for review, not a forecast.</p>
+            } @else if (flagItems() === null) {
+              <sx-skeleton [widths]="['60%', '80%']" />
+            } @else {
+              <p class="small text-slate">No growth rate on record. The growth rule stores a rate only when it flags a lake for review.</p>
+            }
+          </div>
+          @if (series()) {
+            <dl class="facts counts">
+              <dt>Exact areas</dt><dd class="num">{{ seriesCounts().exact }}</dd>
+              <dt>Lower bounds</dt><dd class="num">{{ seriesCounts().lower }}</dd>
+              <dt>Not used for growth</dt><dd class="num">{{ seriesCounts().unused }}</dd>
+              <dt>No area (gaps)</dt><dd class="num">{{ seriesCounts().noArea }}</dd>
+            </dl>
+          }
+          @if (glo(); as gl) {
+            <p class="small text-slate">
+              @if (gl.lake) { GLO reference: <code>{{ gl.lake.gloId }}</code>, yearly May–November areas {{ gl.lake.years[0]?.year }}–{{ gl.lake.years.at(-1)?.year }}. }
+              @else { No GLO lake matched this outline. }
+              <span title="{{ gl.citation }} Matching: {{ gl.matching }}">Rawlins et al. (2025), CC BY 4.0.</span>
+            </p>
+          }
+        </aside>
+      </div>
+    </section>
+
+    <div class="grid two">
+      <section class="card">
+        <h2>Flagged for review</h2>
+        <p class="small text-slate">Change signals for a person to check. Growth does not say whether or when a lake will burst, and nothing is alerted automatically.</p>
+        @if (flagsError()) {
+          <sx-error-state title="Flags unavailable" [message]="flagsError()!" />
+        } @else if (flagItems() === null) {
+          <sx-skeleton [widths]="['55%', '85%']" />
+        } @else {
+          @if (flagItems()!.length === 0) {
+            <sx-empty-state title="No change signals for this lake" icon="flag"><p>No open flag under the current rule set.</p></sx-empty-state>
+          }
+          @for (f of flagItems(); track f._id) { <app-flag-record [flag]="f" [points]="series() ?? []" /> }
+          @if (pastFlags().length) {
+            <details class="past">
+              <summary>Earlier flags ({{ pastFlags().length }}), kept for the audit trail</summary>
+              @for (f of pastFlags(); track f._id) { <app-flag-record [flag]="f" [points]="series() ?? []" /> }
+            </details>
+          }
+        }
+      </section>
+      <section class="card limits">
+        <app-limits-box [points]="series() ?? []" [gaps]="gaps()" [glo]="glo()?.lake ?? null" [hasFlag]="(flagItems()?.length ?? 0) > 0" />
+      </section>
+    </div>
+
+    @if (flagItems()?.length && series()) {
+      <section class="card">
+        <h2>Evidence</h2>
+        @for (f of flagItems(); track f._id) { <app-flag-evidence [flag]="f" [points]="series()!" [reference]="$any(l.referenceGeometry)" [referenceLabel]="referenceSourceShort(l)" /> }
+      </section>
+    }
+
     <div class="grid">
       <section class="card map-card">
         <div class="scene-bar">
@@ -100,22 +183,6 @@
 
       <div class="side">
         <section class="card">
-          <h2>Flagged for review</h2>
-          <p class="small text-slate">Change signals for a person to check. Growth does not say whether or when a lake will burst, and nothing is alerted automatically.</p>
-          @if (flagsError()) {
-            <sx-error-state title="Flags unavailable" [message]="flagsError()!" />
-          } @else if (flagItems() === null) {
-            <sx-skeleton [widths]="['55%', '85%']" />
-          } @else if (flagItems()!.length === 0) {
-            <sx-empty-state title="No change signals for this lake" icon="flag">
-              <p>No open flag under the current rule set.</p>
-            </sx-empty-state>
-          } @else {
-            @for (f of flagItems(); track f._id) { <sx-flag-summary [flag]="f" /> }
-          }
-        </section>
-
-        <section class="card">
           <h2>Observation record</h2>
           @if (gapsError()) {
             <sx-error-state title="Observation record unavailable" [message]="gapsError()!" />
@@ -133,42 +200,7 @@
           } @else {
             <sx-skeleton [widths]="['60%', '80%', '70%']" />
           }
-
-          <h3>Measurements</h3>
-          @if (listLoading()) {
-            <sx-skeleton [widths]="['100%', '100%', '100%', '100%']" [height]="18" />
-          } @else if (items().length === 0) {
-            <sx-empty-state title="No measurements yet" icon="calendar-days">
-              <p>Measure a date above, or wait for the monitoring run to reach this lake.</p>
-            </sx-empty-state>
-          } @else {
-            <div class="table-wrap list">
-              <table>
-                <thead><tr><th>Acquired</th><th>Result</th><th class="num">Area km²</th></tr></thead>
-                <tbody>
-                  @for (m of items(); track m._id) {
-                    <tr [class.sel]="selected()?._id === m._id" (click)="select(m._id)">
-                      <td class="date"><time>{{ m.acquiredAt | date: 'yyyy-MM-dd' : 'UTC' }}</time></td>
-                      <td>
-                        <div class="badges">
-                          @for (b of badgesFor(m); track b) { <sx-status-badge [kind]="b" /> }
-                        </div>
-                        @if (m.invalid) { <div class="note"><sx-icon name="circle-x" [size]="13" />Invalid: {{ m.invalid.reason }}</div> }
-                        @if (m.method.name + '@' + m.method.version !== CURRENT_METHOD_LABEL) { <div class="note">Method {{ m.method.version }}: not in time series</div> }
-                        @if (m.carriedFrom) { <div class="note">Candidate observation</div> }
-                      </td>
-                      <td class="num">
-                        @if (m.areaM2 != null) { {{ m.areaBound === 'lower_bound' ? '≥ ' : '' }}{{ km2(m.areaM2, 3) }}<span class="pm"> ± {{ km2(m.uncertainty?.areaUncertaintyM2, 3) }}</span> }
-                        @else { <span class="text-slate">—</span> }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
         </section>
-
         @if (selected(); as m) {
           <section class="card">
             <h2>Provenance</h2>
@@ -263,5 +295,16 @@
         }
       </div>
     </div>
+
+    <section class="card">
+      <h2>Measurements</h2>
+      @if (listLoading()) {
+        <sx-skeleton [widths]="['100%', '100%', '100%', '100%']" [height]="18" />
+      } @else if (items().length === 0) {
+        <sx-empty-state title="No measurements yet" icon="calendar-days"><p>Measure a date above, or wait for the monitoring run to reach this lake.</p></sx-empty-state>
+      } @else {
+        <app-measurements-table [items]="items()" [selectedId]="selected()?._id ?? null" (select)="select($event)" />
+      }
+    </section>
   }
 </div>

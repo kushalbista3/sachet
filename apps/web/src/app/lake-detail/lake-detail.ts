@@ -2,10 +2,11 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, JsonPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { Lake, Measurement, MeasurementSummary, SceneImagery } from '@sachet/shared';
-import { ApiService, apiErrorMessage, type NamedLake } from '../core/api.service';
+import { ApiService, apiErrorMessage, type NamedLake, type SeriesPoint, type TimeSeriesResponse } from '../core/api.service';
+import { ReferenceData, type GloLake } from '../core/reference';
+import { windowLabel } from '../core/format';
 import type { Flag } from '../core/flags';
 import { CURRENT_METHOD_LABEL, ORIGIN_LABEL, REASON_LABEL, STATUS_LABEL, km2, pct, referenceSourceLabel, referenceSourceShort } from '../core/format';
-import { FlagSummary } from '../shared/flag-summary';
 import { LakeRef } from '../shared/lake-ref';
 import { BADGES } from '../shared/badges';
 import { measurementBadges } from '../shared/badges';
@@ -14,17 +15,23 @@ import { SourceLine } from '../shared/source-line';
 import { EmptyState, ErrorState, Skeleton } from '../shared/states';
 import { StatusBadge } from '../shared/status-badge';
 import { LakeMap } from './lake-map';
+import { AreaChart } from './area-chart';
+import { FlagEvidence } from './flag-evidence';
+import { FlagRecord } from './flag-record';
+import { LimitsBox } from './limits-box';
+import { MeasurementsTable } from './measurements-table';
 
 type FullMeasurement = Measurement & { _id: string };
 
 @Component({
   selector: 'app-lake-detail',
-  imports: [LakeMap, DatePipe, DecimalPipe, JsonPipe, RouterLink, Icon, StatusBadge, SourceLine, EmptyState, ErrorState, Skeleton, FlagSummary, LakeRef],
+  imports: [LakeMap, DatePipe, DecimalPipe, JsonPipe, RouterLink, Icon, StatusBadge, SourceLine, EmptyState, ErrorState, Skeleton, LakeRef, AreaChart, FlagEvidence, FlagRecord, LimitsBox, MeasurementsTable],
   templateUrl: './lake-detail.html',
   styleUrl: './lake-detail.css',
 })
 export class LakeDetail {
   private readonly api = inject(ApiService);
+  private readonly refs = inject(ReferenceData);
   /** Bound from the route parameter. */
   readonly lakeId = input.required<string>();
 
@@ -47,7 +54,25 @@ export class LakeDetail {
   /** null while loading; errors are shown, never read as "no flags". */
   protected readonly flagItems = signal<Flag[] | null>(null);
   protected readonly flagsError = signal<string | null>(null);
-  protected readonly gaps = signal<{ clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null } | null>(null);
+  protected readonly gaps = signal<TimeSeriesResponse['gaps'] | null>(null);
+  /** Current-method series (chart fields). null while loading. */
+  protected readonly series = signal<SeriesPoint[] | null>(null);
+  /** Earlier flags kept for the audit trail (superseded or reviewed). */
+  protected readonly pastFlags = signal<Flag[]>([]);
+  protected readonly glo = signal<{ lake: GloLake | null; source: string; citation: string; matching: string } | null>(null);
+  protected readonly now = new Date();
+  /** Growth rate, when a current sustained-growth flag records one. */
+  protected readonly growth = computed(() => {
+    const f = (this.flagItems() ?? []).find((x) => x.type === 'sustained_growth' && x.evidence.slopeKm2PerYear != null);
+    if (!f) return null;
+    const e = f.evidence;
+    return { slope: e.slopeKm2PerYear!, ci: e.ci95 ?? null, rel: e.relativeRatePerYear ?? null, window: windowLabel(e.window, e.months), years: (e.years ?? []).filter((y) => y.qualifies).map((y) => y.year), ruleSet: f.ruleSet };
+  });
+  protected readonly seriesCounts = computed(() => {
+    const s = this.series() ?? [];
+    const area = s.filter((p) => p.areaM2 != null);
+    return { records: s.length, exact: area.filter((p) => p.growthEligible && p.areaBound !== 'lower_bound' && p.status === 'ok').length, lower: area.filter((p) => p.growthEligible && (p.areaBound === 'lower_bound' || p.status === 'partial')).length, unused: area.filter((p) => !p.growthEligible).length, noArea: s.length - area.length };
+  });
   protected readonly gapsError = signal<string | null>(null);
   protected readonly referenceSourceLabel = referenceSourceLabel;
   protected readonly referenceSourceShort = referenceSourceShort;
@@ -69,8 +94,21 @@ export class LakeDetail {
       error: (e: unknown) => this.lakeError.set(apiErrorMessage(e)),
     });
     this.loadList();
-    this.api.flags(this.lakeId()).subscribe({ next: (r) => this.flagItems.set(r.items), error: (e: unknown) => this.flagsError.set(apiErrorMessage(e)) });
-    this.api.timeseries(this.lakeId()).subscribe({ next: (r) => this.gaps.set(r.gaps), error: (e: unknown) => this.gapsError.set(apiErrorMessage(e)) });
+    this.api.flags(this.lakeId(), true).subscribe({
+      next: (r) => {
+        this.flagItems.set(r.items.filter((f) => f.status === 'flagged_for_review'));
+        this.pastFlags.set(r.items.filter((f) => f.status !== 'flagged_for_review').sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')));
+      },
+      error: (e: unknown) => this.flagsError.set(apiErrorMessage(e)),
+    });
+    this.api.timeseries(this.lakeId()).subscribe({
+      next: (r) => {
+        this.gaps.set(r.gaps);
+        this.series.set(r.points);
+      },
+      error: (e: unknown) => this.gapsError.set(apiErrorMessage(e)),
+    });
+    this.refs.glo(this.lakeId()).subscribe({ next: (g) => this.glo.set(g), error: () => this.glo.set(null) });
   }
 
   private loadList(selectId?: string): void {

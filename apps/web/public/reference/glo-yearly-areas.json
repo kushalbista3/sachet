@@ -1,0 +1,4064 @@
+{
+ "source": "Glacial Lake Observatory (GLO), Sentinel-2 annual lake outlines 2017–2024, v1.02",
+ "citation": "Rawlins, L., Watson, C. S., Bhambri, R., Khadka, N., & Chand, M. B. (2025). Datasets supporting - Glacial Lake Observatory (GLO): A dataset of glacial lakes in Nepal and transboundary catchments (2017–2024) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.17802333. CC BY 4.0.",
+ "file": "S2_20172024_NTB_GLOID_v1.02.gpkg (fields AREA_YEAR, AREA, AREA_UNCERTAINTY, START_DATE, END_DATE, TS_OUTLIER)",
+ "matching": "A GLO lake is matched to a registry lake when its representative centre (LONGITUDE/LATITUDE) lies inside the registry lake's ICIMOD (2020) reference outline buffered by 200 m; if several do, the largest is used and the others are listed.",
+ "extractedAt": "2026-09-25",
+ "lakes": {
+  "GL080387E30445N": {
+   "gloId": "GLO_80.38782_30.44543",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.11438,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.10507,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.1064,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.11471,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.0926,
+     "uncertaintyKm2": 0.014,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.11687,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.11604,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.11879,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL082673E29802N": {
+   "gloId": "GLO_82.67398_29.80252",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.03749,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.03591,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.0335,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.03275,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.03832,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.0399,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.03965,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.03965,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL084485E28488N": {
+   "gloId": "GLO_84.485_28.48833",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.93749,
+     "uncertaintyKm2": 0.047,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.94547,
+     "uncertaintyKm2": 0.047,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.94905,
+     "uncertaintyKm2": 0.047,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.97407,
+     "uncertaintyKm2": 0.048,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.9744,
+     "uncertaintyKm2": 0.048,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.99152,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.0148,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.02461,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL085494E28508N": {
+   "gloId": "GLO_85.49546_28.50938",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.29501,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.30116,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.3,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.33067,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.33932,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.3458,
+     "uncertaintyKm2": 0.028,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.34971,
+     "uncertaintyKm2": 0.028,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.36492,
+     "uncertaintyKm2": 0.028,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL085630E28162N": {
+   "gloId": "GLO_85.63069_28.16272",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.13242,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.12868,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.12585,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.12868,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.1271,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.12876,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.12702,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.13117,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL085838E28322N": {
+   "gloId": "GLO_85.84205_28.32067",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 5.47458,
+     "uncertaintyKm2": 0.122,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 5.46333,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 5.44155,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 5.46208,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 5.43849,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 5.46035,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 5.44255,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 5.43766,
+     "uncertaintyKm2": 0.121,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL085870E28360N": {
+   "gloId": "GLO_85.87029_28.35943",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 4.5969,
+     "uncertaintyKm2": 0.111,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 4.60493,
+     "uncertaintyKm2": 0.111,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 4.61197,
+     "uncertaintyKm2": 0.111,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 4.60344,
+     "uncertaintyKm2": 0.111,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 4.56148,
+     "uncertaintyKm2": 0.11,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 4.58341,
+     "uncertaintyKm2": 0.111,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 4.58151,
+     "uncertaintyKm2": 0.111,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 4.5628,
+     "uncertaintyKm2": 0.11,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086157E28303N": {
+   "gloId": "GLO_86.15916_28.30298",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.59119,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.59094,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.58846,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.60228,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.60021,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.59144,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.58465,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.59003,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086225E28346N": {
+   "gloId": "GLO_86.22559_28.34634",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.57753,
+     "uncertaintyKm2": 0.036,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.58498,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.59905,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.59823,
+     "uncertaintyKm2": 0.037,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.62579,
+     "uncertaintyKm2": 0.038,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.62852,
+     "uncertaintyKm2": 0.038,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.6464,
+     "uncertaintyKm2": 0.039,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.66056,
+     "uncertaintyKm2": 0.039,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086304E28374N": {
+   "gloId": "GLO_86.3038_28.37485",
+   "otherGloIdsInOutline": [
+    "GLO_86.32168_28.39725",
+    "GLO_86.29805_28.35098"
+   ],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 3.95299,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 3.93502,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 3.95539,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 3.93204,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 3.97269,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 3.95713,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 3.94487,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 3.92708,
+     "uncertaintyKm2": 0.102,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086314E28194N": {
+   "gloId": "GLO_86.31406_28.1933",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.27349,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.273,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.27622,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.27018,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.27722,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.27755,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.27581,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.27656,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086371E28238N": {
+   "gloId": "GLO_86.36616_28.23956",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.28657,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.28409,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.28036,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.2898,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.28914,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.28326,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.28334,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.28516,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086447E27946N": {
+   "gloId": "GLO_86.44838_27.94802",
+   "otherGloIdsInOutline": [
+    "GLO_86.43243_27.93829",
+    "GLO_86.44566_27.95248"
+   ],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.79799,
+     "uncertaintyKm2": 0.067,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": true
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.80072,
+     "uncertaintyKm2": 0.067,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.83209,
+     "uncertaintyKm2": 0.068,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.87331,
+     "uncertaintyKm2": 0.068,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.91197,
+     "uncertaintyKm2": 0.069,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.93738,
+     "uncertaintyKm2": 0.07,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.98788,
+     "uncertaintyKm2": 0.071,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 2.03382,
+     "uncertaintyKm2": 0.071,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086476E27861N": {
+   "gloId": "GLO_86.47904_27.85858",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.586,
+     "uncertaintyKm2": 0.063,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.60528,
+     "uncertaintyKm2": 0.063,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.6369,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.63864,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.64617,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.66,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.66447,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.67043,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086500E28033N": {
+   "gloId": "GLO_86.50218_28.03313",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.66064,
+     "uncertaintyKm2": 0.039,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.6911,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.7055,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.77661,
+     "uncertaintyKm2": 0.043,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.33011,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.66817,
+     "uncertaintyKm2": 0.039,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.69805,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.87387,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086520E28073N": {
+   "gloId": "GLO_86.52119_28.07311",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.22846,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.22672,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.22366,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.22689,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.22706,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.22672,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.2206,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.22358,
+     "uncertaintyKm2": 0.022,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086530E28135N": {
+   "gloId": "GLO_86.53233_28.13395",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.00532,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.02361,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.02833,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.06384,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.05283,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.09273,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.1179,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.1352,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086532E28185N": {
+   "gloId": "GLO_86.53169_28.1845",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.68158,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.68059,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.67984,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.6762,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.68042,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.67719,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.6762,
+     "uncertaintyKm2": 0.04,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.67438,
+     "uncertaintyKm2": 0.039,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086612E27779N": {
+   "gloId": "GLO_86.59886_27.77762",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.30083,
+     "uncertaintyKm2": 0.056,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.33485,
+     "uncertaintyKm2": 0.057,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.37276,
+     "uncertaintyKm2": 0.058,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.40521,
+     "uncertaintyKm2": 0.059,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.42806,
+     "uncertaintyKm2": 0.059,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.48128,
+     "uncertaintyKm2": 0.06,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.51663,
+     "uncertaintyKm2": 0.061,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.56423,
+     "uncertaintyKm2": 0.062,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086858E27687N": {
+   "gloId": "GLO_86.85838_27.68723",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.31844,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.31794,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.31712,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.31695,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.31811,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.3148,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.31794,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.31662,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086917E27832N": {
+   "gloId": "GLO_86.91711_27.83257",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.33218,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.3215,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.32846,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.32399,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.33102,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.32457,
+     "uncertaintyKm2": 0.027,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.31894,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.31977,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086925E27898N": {
+   "gloId": "GLO_86.92845_27.89838",
+   "otherGloIdsInOutline": [
+    "GLO_86.91013_27.90037",
+    "GLO_86.90808_27.89993"
+   ],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.48733,
+     "uncertaintyKm2": 0.06,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.48882,
+     "uncertaintyKm2": 0.06,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.55545,
+     "uncertaintyKm2": 0.062,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.62813,
+     "uncertaintyKm2": 0.063,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.67556,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.76628,
+     "uncertaintyKm2": 0.066,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.76603,
+     "uncertaintyKm2": 0.066,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.85394,
+     "uncertaintyKm2": 0.068,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086928E27850N": {
+   "gloId": "GLO_86.9285_27.84945",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.47596,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.47497,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.48838,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.48606,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.48706,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.4811,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.47216,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.49235,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086935E27838N": {
+   "gloId": "GLO_86.93514_27.83641",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.29568,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.29543,
+     "uncertaintyKm2": 0.025,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.30097,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.3004,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.30271,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.30387,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.29998,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.30685,
+     "uncertaintyKm2": 0.026,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086957E27783N": {
+   "gloId": "GLO_86.95959_27.78209",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.88372,
+     "uncertaintyKm2": 0.046,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.87966,
+     "uncertaintyKm2": 0.046,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.86965,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.88298,
+     "uncertaintyKm2": 0.046,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.81022,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.84763,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.8151,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.9112,
+     "uncertaintyKm2": 0.046,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086958E27755N": {
+   "gloId": "GLO_86.95926_27.75524",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.85632,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.86212,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.85243,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.86435,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.85127,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.854,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.85309,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.85566,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL086977E27711N": {
+   "gloId": "GLO_86.9778_27.71083",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.06357,
+     "uncertaintyKm2": 0.011,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.06283,
+     "uncertaintyKm2": 0.011,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.06978,
+     "uncertaintyKm2": 0.012,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.06721,
+     "uncertaintyKm2": 0.011,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.06357,
+     "uncertaintyKm2": 0.011,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.0668,
+     "uncertaintyKm2": 0.011,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.06506,
+     "uncertaintyKm2": 0.011,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.07028,
+     "uncertaintyKm2": 0.012,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087092E27798N": {
+   "gloId": "GLO_87.08864_27.79792",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.83888,
+     "uncertaintyKm2": 0.068,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.94905,
+     "uncertaintyKm2": 0.07,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 2.04408,
+     "uncertaintyKm2": 0.072,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 2.1478,
+     "uncertaintyKm2": 0.074,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 2.2266,
+     "uncertaintyKm2": 0.075,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 2.28513,
+     "uncertaintyKm2": 0.076,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 2.33926,
+     "uncertaintyKm2": 0.077,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 2.43007,
+     "uncertaintyKm2": 0.079,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087095E27829N": {
+   "gloId": "GLO_87.09526_27.829",
+   "otherGloIdsInOutline": [
+    "GLO_87.10079_27.83515"
+   ],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.11705,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.11779,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.11862,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.12168,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.11572,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.11961,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.11986,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.11812,
+     "uncertaintyKm2": 0.015,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087134E28069N": {
+   "gloId": "GLO_87.13418_28.0688",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.25859,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.2629,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.27142,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.2624,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.27076,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.27101,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.27233,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.26811,
+     "uncertaintyKm2": 0.024,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087563E28178N": {
+   "gloId": "GLO_87.56571_28.17861",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.09737,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.09265,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.09008,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.07295,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.05705,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.07113,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.06674,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.05656,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087591E28229N": {
+   "gloId": "GLO_87.59324_28.22853",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.81469,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.80666,
+     "uncertaintyKm2": 0.043,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.80988,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.81601,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.81916,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.82247,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.81667,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.8151,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087596E27705N": {
+   "gloId": "GLO_87.59687_27.70532",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.02417,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.02467,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.02359,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.0245,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.02401,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.02525,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.02641,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.02616,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087626E28052N": {
+   "gloId": "GLO_87.62667_28.05218",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.17805,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.17871,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.17631,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.17838,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.17954,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.17888,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.17706,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.17954,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087632E27729N": {
+   "gloId": "GLO_87.63282_27.72907",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.03071,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.03179,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.03054,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.03452,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.02649,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.03137,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.03013,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.03054,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087636E28093N": {
+   "gloId": "GLO_87.63968_28.09329",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.76345,
+     "uncertaintyKm2": 0.042,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.78108,
+     "uncertaintyKm2": 0.043,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.81626,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.81022,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.80748,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.82578,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.83612,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.8401,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087749E27816N": {
+   "gloId": "GLO_87.74957_27.8161",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.16141,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.16555,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.1615,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.16001,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.16315,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.16439,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.16257,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.16009,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087771E27926N": {
+   "gloId": "GLO_87.77358_27.92529",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.01484,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.99845,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.99398,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.02055,
+     "uncertaintyKm2": 0.049,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.04249,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.05184,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.05292,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.08065,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087893E27694N": {
+   "gloId": "GLO_87.89315_27.69485",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.02905,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.02773,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.02881,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.03046,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.02997,
+     "uncertaintyKm2": 0.007,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.03187,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.03121,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.03137,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087930E27949N": {
+   "gloId": "GLO_87.93147_27.9492",
+   "otherGloIdsInOutline": [
+    "GLO_87.92888_27.96065"
+   ],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.84862,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.84333,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.84895,
+     "uncertaintyKm2": 0.045,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.82867,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.81427,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.81328,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.81303,
+     "uncertaintyKm2": 0.044,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.80483,
+     "uncertaintyKm2": 0.043,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087934E27790N": {
+   "gloId": "GLO_87.93418_27.79022",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.13302,
+     "uncertaintyKm2": 0.017,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.1269,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.12731,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.13178,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.13435,
+     "uncertaintyKm2": 0.017,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.1312,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.13253,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.13253,
+     "uncertaintyKm2": 0.016,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL087945E27781N": {
+   "gloId": "GLO_87.94571_27.78097",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.0394,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.03866,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.03833,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.03932,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.0394,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.03973,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.03874,
+     "uncertaintyKm2": 0.009,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.03841,
+     "uncertaintyKm2": 0.008,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL088002E27928N": {
+   "gloId": "GLO_88.00414_27.92844",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.13793,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.12833,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.14778,
+     "uncertaintyKm2": 0.053,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.13693,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.13511,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.14604,
+     "uncertaintyKm2": 0.053,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.13991,
+     "uncertaintyKm2": 0.052,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.15241,
+     "uncertaintyKm2": 0.053,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL088019E27928N": {
+   "gloId": "GLO_88.02012_27.92726",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.14809,
+     "uncertaintyKm2": 0.017,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.14767,
+     "uncertaintyKm2": 0.017,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.14676,
+     "uncertaintyKm2": 0.017,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.15355,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.16067,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.16365,
+     "uncertaintyKm2": 0.018,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.16456,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.16696,
+     "uncertaintyKm2": 0.019,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL088066E27933N": {
+   "gloId": "GLO_88.06495_27.93045",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.02999,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.03893,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.04886,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.05995,
+     "uncertaintyKm2": 0.05,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.08379,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.15423,
+     "uncertaintyKm2": 0.053,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.14794,
+     "uncertaintyKm2": 0.053,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.06699,
+     "uncertaintyKm2": 0.051,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL088075E27946N": {
+   "gloId": "GLO_88.07688_27.94426",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 1.54817,
+     "uncertaintyKm2": 0.062,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 1.54875,
+     "uncertaintyKm2": 0.062,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 1.60015,
+     "uncertaintyKm2": 0.063,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 1.63367,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 1.65735,
+     "uncertaintyKm2": 0.064,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 1.70072,
+     "uncertaintyKm2": 0.065,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 1.72357,
+     "uncertaintyKm2": 0.065,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 1.76935,
+     "uncertaintyKm2": 0.066,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  },
+  "GL088288E28017N": {
+   "gloId": "GLO_88.28778_28.01678",
+   "otherGloIdsInOutline": [],
+   "years": [
+    {
+     "year": 2017,
+     "areaKm2": 0.50154,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2017-05-01",
+      "2017-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2018,
+     "areaKm2": 0.49798,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2018-05-01",
+      "2018-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2019,
+     "areaKm2": 0.4998,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2019-05-01",
+      "2019-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2020,
+     "areaKm2": 0.50154,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2020-05-01",
+      "2020-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2021,
+     "areaKm2": 0.49277,
+     "uncertaintyKm2": 0.033,
+     "window": [
+      "2021-05-01",
+      "2021-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2022,
+     "areaKm2": 0.50369,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2022-05-01",
+      "2022-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2023,
+     "areaKm2": 0.50013,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2023-05-01",
+      "2023-11-30"
+     ],
+     "outlier": false
+    },
+    {
+     "year": 2024,
+     "areaKm2": 0.49997,
+     "uncertaintyKm2": 0.034,
+     "window": [
+      "2024-05-01",
+      "2024-11-30"
+     ],
+     "outlier": false
+    }
+   ]
+  }
+ }
+}

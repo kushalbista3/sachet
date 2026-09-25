@@ -6,6 +6,9 @@ import type {
   Candidate,
   CandidateStatus,
   HealthResponse,
+  LakeGeometry,
+  MeasurementReason,
+  MeasurementStatus,
   Lake,
   LakeListResponse,
   MeasureResponse,
@@ -47,15 +50,17 @@ export class ApiService {
   }
 
   timeseries(lakeId: string) {
-    return this.http.get<{
-      method: { name: string; version: string };
-      points: { id: string; date: string; status: string; reason: string | null; areaM2: number | null; sigmaM2: number | null; areaBound: string | null; growthEligible: boolean }[];
-      gaps: { clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null };
-    }>(`/api/lakes/${encodeURIComponent(lakeId)}/timeseries`);
+    return this.http.get<TimeSeriesResponse>(`/api/lakes/${encodeURIComponent(lakeId)}/timeseries`);
   }
 
-  flags(lakeId: string) {
-    return this.http.get<FlagsResponse>(`/api/lakes/${encodeURIComponent(lakeId)}/flags`);
+  /** Open flags; with `all`, also reviewed and superseded ones (the audit history). */
+  flags(lakeId: string, all = false) {
+    return this.http.get<FlagsResponse>(`/api/lakes/${encodeURIComponent(lakeId)}/flags`, all ? { params: { all: '1' } } : {});
+  }
+
+  /** Measured water outlines of one record. */
+  geometry(id: string) {
+    return this.http.get<{ id: string; waterGeometry: LakeGeometry | null; otherParts: { partIndex: number; waterGeometry: LakeGeometry | null }[] }>(`/api/measurements/${id}/geometry`);
   }
 
   /** Candidates without their observation arrays (the list endpoint omits them). */
@@ -66,6 +71,28 @@ export class ApiService {
   imagery(id: string) {
     return this.http.get<SceneImagery>(`/api/measurements/${id}/imagery`);
   }
+}
+
+/** One point of the current-method time series (chart fields only). */
+export interface SeriesPoint {
+  id: string;
+  date: string;
+  sceneId: string;
+  status: MeasurementStatus;
+  reason: MeasurementReason | null;
+  reasons: MeasurementReason[];
+  areaM2: number | null;
+  sigmaM2: number | null;
+  areaBound: 'exact' | 'lower_bound' | null;
+  nearResolutionLimit: boolean | null;
+  degraded: boolean | null;
+  growthEligible: boolean;
+}
+
+export interface TimeSeriesResponse {
+  method: { name: string; version: string };
+  points: SeriesPoint[];
+  gaps: { clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null };
 }
 
 /** A lake as the API serves it: the name may come from a sourced names file (nameSource). */

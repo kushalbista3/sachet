@@ -44,3 +44,17 @@ td.date, td.num { white-space: nowrap; }
 td.num { font-family: var(--font-mono); padding-left: 0; }
 .list th, .list td { padding: 6px var(--space-2); }
 .pm { color: var(--slate); }
+
+.history-head { display: grid; gap: 4px; }
+.history-grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: var(--space-5); align-items: start; }
+.history-side { display: grid; gap: var(--space-4); align-content: start; padding-left: var(--space-4); border-left: 1px solid var(--line); }
+.rate { display: grid; gap: 4px; }
+.rate-value { font-size: var(--text-2xl); line-height: 1.1; }
+.rate-value .num { font-weight: 500; }
+.rate-value .unit { font-size: var(--text-sm); color: var(--slate); }
+.counts { grid-template-columns: minmax(0, 1fr) max-content; }
+.counts dd { text-align: right; }
+.grid.two { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.past { display: grid; gap: var(--space-3); }
+.past summary { margin-bottom: var(--space-2); }
+.limits { background: color-mix(in srgb, var(--paper) 70%, var(--surface)); }
