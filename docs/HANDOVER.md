@@ -128,7 +128,7 @@ collection and service (`candidate.service.ts`: ingestion, dismissal with suppre
 to a DISCOVERED lake), lineage, the new-water growth rule.
 
 **Added:**
-- `config/discovery.json` (`discovery-scan@0.2.0`, all provisional): 0.25° tiles, scan above
+- `config/discovery.json` (`discovery-scan@0.3.0`, all provisional): 0.25° tiles, scan above
   3,500 m (Copernicus DEM GLO-30), locate at 20 m, min area 0.01 km², max mean slope 12°, river =
   MERIT Hydro `upa` ≥ 50 km² AND compactness < 0.2, frozen/partly-frozen shares, perennial-ice
   glacier adjacency (150 m; debris-covered ice NOT detected), EMERGING (≥ 3 consecutive water
@@ -200,7 +200,30 @@ image counts. 5 of 2,495 granules in the Imja tile have no Cloud Score+ image (t
 (listed first in review) or "Known lake (in GLO), not yet in Sachet's registry". Other
 inventories (e.g. the full ICIMOD inventory) are not loaded or checked.
 
-**Next:** decide the merge refinement for the 2 lost GLO lakes, re-run the acceptance
-(`npm run scan-tile -- --lake GL086925E27898N --locate-only --out …`), then the full Imja scan,
-review the candidates by hand (report misses and false positives honestly), then propose tiling
-for high-altitude Nepal and upstream catchments with the Earth Engine cost.
+**0.3.0 (current):** the 2 GLO lakes lost in 0.2.0 sat inside one located outline of lake + wet
+snow. A 20 % size-ratio merge rule was rejected (a lake growing from a small pond would be split,
+breaking the growth history EMERGING needs). Instead the steep filter is applied to EACH located
+outline (its median slope, computed in the same Earth Engine call) before merging. Also: all
+discovery reductions now run in the tile's UTM zone (without a crs Earth Engine reduced the mosaic
+in degrees: "20 m" pixels were ~17.7 × 20 m and discovery areas would have been ~13 % too large;
+the stored lake measurements use the scene's UTM projection and are not affected); pixel counts
+are exact integers (an area-derived count flipped pieces across the size floor); hole order is
+normalised too. `repeat-locate`: 4/4 and 3/3 identical runs.
+**Acceptance (Imja tile, 0.25, UTM):** 27,309 outlines located, 22,641 dropped as steep, 4,668
+merged into 557 bodies → 485 to follow. **Registry 6/6 and GLO > 0.028 km² 46/46 survive.** The
+full scan's own locate step reproduced these counts exactly.
+
+**Full scan: not completed (twice).** The per-date step (lake-zone Otsu histograms + counts for
+485 bodies, one date per request, 4 in flight) runs at ~27 min per 50 dates, i.e. ~5.5 h for 633
+dates. Run 1 aborted at 50/633 (a request cut off mid-response); run 2, with 2 retries per request,
+aborted at ~120/633 when one date (2019-12-24) failed 3 times (Earth Engine "Please try again",
+then two 280 s timeouts). Nothing is kept between dates, so each abort lost all work. No
+candidates stored; both scan records carry the error. Earth Engine also returned HTTP 502 twice.
+
+**Next:** make the per-date step resumable and robust before retrying: (1) cache each date's
+per-body histograms/counts in MongoDB (CLAUDE.md: never recompute a scene already measured), so
+a rerun continues where it stopped; (2) a date that still fails after retries is recorded as a gap
+(no clear observation, reason: Earth Engine failure) instead of aborting the scan; (3) consider
+Earth Engine batch exports for this step (CLAUDE.md prefers them for long series; needs an export
+destination the maintainer confirms). Then run the full Imja scan, review candidates by hand
+(report misses and false positives honestly), then propose tiling with the Earth Engine cost.
