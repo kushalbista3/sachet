@@ -87,3 +87,16 @@ npm run export-backup -- --collection <name> --out <file.ejson.gz> [--drop]
 - Method configuration and per-lake analysis regions are stored once (`method_configs`, `analysis_regions`) and referenced by content hash; water polygons are stored in `measurement_geometries` under the measurement's `_id`. `GET /api/measurements/:id` returns the fully reconstructed record.
 - Earth Engine usage: the scripts count requests, not compute units. Compute (EECU) usage is in Google Cloud Console → Monitoring → Metrics Explorer ("Earth Engine Cloud Project" metrics) and quotas under IAM & Admin → Quotas & System Limits (filter "Earth Engine").
 - Local backups go to `backups/` (gitignored): gzip-compressed canonical Extended JSON, verified document by document against the database when written.
+
+## Reference data (GLO)
+The lake page compares Sachet's areas with the Glacial Lake Observatory's yearly lake areas
+(Rawlins et al. 2025, doi:10.5281/zenodo.17802333, CC BY 4.0). The viewer reads them from
+`apps/web/public/reference/glo-yearly-areas.json`, built by a read-only script:
+```
+node scripts/reference/build-glo-reference.cjs \
+  --gpkg <path to S2_20172024_NTB_GLOID_v1.02.gpkg> \
+  [--api http://localhost:3099] [--out apps/web/public/reference/glo-yearly-areas.json]
+```
+- Needs Node 22.5 or later (`node:sqlite`) and the Sachet API running (it reads each lake's ICIMOD outline).
+- A GLO lake is matched to a registry lake when its representative centre lies inside the lake's outline or within 200 m of it; if several do, the largest is used and the others are listed in the file.
+- Re-run it after the lake registry changes, then commit the regenerated file.

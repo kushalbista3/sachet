@@ -28,11 +28,21 @@ const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
     <div class="legend small">
       <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" class="exact" /></svg>Exact area</span>
       <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" class="lower" /></svg>Lower bound (part of the shoreline hidden)</span>
-      <span><svg width="12" height="12"><rect x="2.5" y="2.5" width="7" height="7" class="unused" /></svg>Not used for growth (degraded, near resolution limit or partial ice)</span>
+      @if (showUnused()) {
+        <span><svg width="12" height="12"><rect x="2.5" y="2.5" width="7" height="7" class="unused" /></svg>Not used for growth (degraded, near resolution limit or partial ice)</span>
+      } @else if (unusedCount()) {
+        <span class="hidden-note"><span class="num">{{ unusedCount() }}</span> measurements not used for growth are hidden</span>
+      }
       @if (glo()?.length) { <span><svg width="14" height="12"><path d="M7 1 L12 6 L7 11 L2 6 Z" class="glo" /></svg>GLO yearly area, May–November (reference)</span> }
       <span><i class="band-sw"></i>No clear observation for {{ gapMin }}+ days</span>
       <span><i class="band-sw unfinished"></i>Season not finished</span>
     </div>
+    @if (unusedCount()) {
+      <label class="toggle small">
+        <input type="checkbox" [checked]="showUnused()" (change)="showUnused.set($any($event.target).checked)" />
+        Show measurements not used for growth <span class="text-slate">(degraded, near resolution limit or partial ice; {{ unusedCount() }})</span>
+      </label>
+    }
     <div class="wrap" #wrap>
       <svg [attr.width]="w()" [attr.height]="H" role="img" [attr.aria-label]="aria()" (pointermove)="hover($event)" (pointerleave)="tip.set(null)" (click)="clickPoint()">
         <!-- gap bands -->
@@ -97,6 +107,9 @@ const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
     :host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
     .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--slate); }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .hidden-note { color: var(--slate); font-style: italic; }
+    .toggle { display: inline-flex; align-items: center; gap: 6px; width: fit-content; cursor: pointer; }
+    .toggle input { margin: 0; accent-color: var(--water); }
     .band-sw { display: inline-block; width: 14px; height: 10px; background: color-mix(in srgb, var(--gap) 22%, transparent); border: 1px solid color-mix(in srgb, var(--gap) 50%, transparent); }
     .band-sw.unfinished { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--slate) 22%, transparent) 0 3px, transparent 3px 6px); }
     .wrap { position: relative; width: 100%; min-width: 0; overflow: hidden; }
@@ -155,7 +168,8 @@ export class AreaChart implements OnDestroy {
     return M.l + ((t - this.t0()) / (this.t1() - this.t0())) * (this.w() - M.l - M.r);
   }
   private readonly yDomain = computed(() => {
-    const vals = this.sorted().filter((p) => p.areaM2 != null).map((p) => p.areaM2! / 1e6);
+    const show = this.showUnused();
+    const vals = this.sorted().filter((p) => p.areaM2 != null && (show || p.growthEligible)).map((p) => p.areaM2! / 1e6);
     for (const g of this.glo() ?? []) vals.push(g.areaKm2 - g.uncertaintyKm2, g.areaKm2 + g.uncertaintyKm2);
     if (!vals.length) return [0, 1] as const;
     const lo = Math.min(...vals), hi = Math.max(...vals), pad = Math.max(0.02, (hi - lo) * 0.06);
@@ -166,9 +180,14 @@ export class AreaChart implements OnDestroy {
     return H - M.b - ((v - lo) / (hi - lo)) * (H - M.t - M.b);
   }
 
+  /** Measurements not used for growth are hidden unless the reader asks for them. */
+  protected readonly showUnused = signal(false);
+  protected readonly unusedCount = computed(() => this.sorted().filter((p) => p.areaM2 != null && !p.growthEligible).length);
+
   protected readonly plotted = computed<Plotted[]>(() => {
     this.w();
-    return this.sorted().filter((p) => p.areaM2 != null).map((p) => {
+    const show = this.showUnused();
+    return this.sorted().filter((p) => p.areaM2 != null && (show || p.growthEligible)).map((p) => {
       const t = Date.parse(p.date);
       const km2 = p.areaM2! / 1e6;
       const kind: Kind = !p.growthEligible ? 'unused' : p.areaBound === 'lower_bound' || p.status === 'partial' ? 'lower' : 'exact';
