@@ -100,3 +100,9 @@ node scripts/reference/build-glo-reference.cjs \
 - Needs Node 22.5 or later (`node:sqlite`) and the Sachet API running (it reads each lake's ICIMOD outline).
 - A GLO lake is matched to a registry lake when its representative centre lies inside the lake's outline or within 200 m of it; if several do, the largest is used and the others are listed in the file.
 - Re-run it after the lake registry changes, then commit the regenerated file.
+- The Sachet vs GLO growth-rate summary shown on Methods & sources is published by
+  `cd apps/api && npm run compare-glo -- --publish ../web/public/reference/glo-comparison.json`
+  (read-only; re-run after growth rules or data change, then commit the file).
+
+## Handover
+See `docs/HANDOVER.md` for what is built, key decisions, database contents, known limits and the next step.

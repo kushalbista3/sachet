@@ -25,6 +25,15 @@ interface GloFile {
   lakes: Record<string, GloLake>;
 }
 
+export interface GloComparison {
+  ranAt: string;
+  years: string;
+  method: string;
+  source: string;
+  counts: { compared: number; agree: number; disagree: number; cannotCompute: number; cannotComputeShorelineHidden: number; cannotComputeNearResolutionLimit: number };
+  rows: { lakeId: string; name: string | null; verdict: string; reason: 'shoreline_usually_hidden' | 'near_resolution_limit' | null; diff: number | null; combined: number | null; sachet: { slope: number | null; ci95: [number, number] | null }; glo: { slope: number; ci95: [number, number] } | null }[];
+}
+
 /**
  * Independent reference data shipped with the viewer (public/reference). GLO yearly lake areas
  * (Rawlins et al. 2025), matched to registry lakes by outline; see the file for the method.
@@ -37,6 +46,11 @@ export class ReferenceData {
   private gloFile(): Observable<GloFile> {
     this.glo$ ??= this.http.get<GloFile>('/reference/glo-yearly-areas.json').pipe(shareReplay({ bufferSize: 1, refCount: false }));
     return this.glo$;
+  }
+
+  /** Sachet vs GLO growth-rate comparison, as published by `npm run compare-glo -- --publish`. */
+  gloComparison(): Observable<GloComparison> {
+    return this.http.get<GloComparison>('/reference/glo-comparison.json');
   }
 
   /** GLO yearly areas for a lake plus the file's provenance, or null years when it has no match. */

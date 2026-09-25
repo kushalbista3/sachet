@@ -1,13 +1,17 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CURRENT_METHOD } from '@sachet/shared';
-import { ApiService } from '../core/api.service';
+import { ApiService, apiErrorMessage } from '../core/api.service';
+import { ReferenceData, type GloComparison } from '../core/reference';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { LakeRef } from '../shared/lake-ref';
+import { ErrorState, Skeleton } from '../shared/states';
 import { SCOPE_STATEMENT } from '../core/format';
 import { Health } from '../health/health';
 
 /** What Sachet measures, with which data, and what it does not do. */
 @Component({
   selector: 'app-methods',
-  imports: [Health],
+  imports: [Health, DatePipe, DecimalPipe, LakeRef, ErrorState, Skeleton],
   template: `
     <div class="page">
       <div class="page-head">
@@ -36,6 +40,46 @@ import { Health } from '../health/health';
         </section>
       </div>
 
+      <div class="cols">
+        <section class="card">
+          <h2>Limits</h2>
+          @if (comparison(); as c) {
+            <ul class="refs small">
+              <li>
+                Growth can't yet be computed for <b class="num">{{ c.counts.cannotCompute }}</b> of <span class="num">{{ c.counts.compared }}</span> lakes today:
+                <span class="num">{{ c.counts.cannotComputeShorelineHidden }}</span> whose shoreline is usually partly hidden (for example by a glacier front or mountain shadow), so almost every clear scene is only a lower bound,
+                and <span class="num">{{ c.counts.cannotComputeNearResolutionLimit }}</span> small lakes whose measurements are all near the sensor's resolution limit.
+              </li>
+              <li>Lakes with a hidden shoreline are often the fastest-growing ones. A way to give them upper as well as lower bounds has been tested and deferred (docs/experiments).</li>
+              <li>Growth is a signal for review. It does not say whether or when a lake will burst.</li>
+            </ul>
+          } @else if (comparisonError()) {
+            <sx-error-state title="Comparison unavailable" [message]="comparisonError()!" />
+          } @else { <sx-skeleton [widths]="['90%', '70%']" /> }
+        </section>
+
+        <section class="card">
+          <h2>Comparison with the Glacial Lake Observatory</h2>
+          @if (comparison(); as c) {
+            <p class="summary">
+              Compared for <b class="num">{{ c.counts.compared }}</b> lakes ({{ c.years }}):
+              <b class="num">{{ c.counts.agree }}</b> agree within uncertainty,
+              <b class="num">{{ c.counts.disagree }}</b> {{ c.counts.disagree === 1 ? 'differs' : 'differ' }}{{ marginal() ? ' marginally' : '' }},
+              <b class="num">{{ c.counts.cannotCompute }}</b> can't be computed yet.
+            </p>
+            @for (r of disagreements(); track r.lakeId) {
+              <p class="small">
+                <sx-lake-ref [lakeId]="r.lakeId" [knownName]="r.name" />: Sachet <span class="num">{{ r.sachet.slope | number: '1.4-4' }}</span>, GLO <span class="num">{{ r.glo?.slope | number: '1.4-4' }}</span> km²/yr;
+                difference <span class="num">{{ r.diff | number: '1.4-4' }}</span> against a combined uncertainty of <span class="num">{{ r.combined | number: '1.4-4' }}</span>.
+              </p>
+            }
+            <p class="small text-slate">{{ c.method }} Source: {{ c.source }}. Computed <time>{{ c.ranAt | date: 'yyyy-MM-dd' : 'UTC' }}</time> by <code>npm run compare-glo</code>.</p>
+          } @else if (comparisonError()) {
+            <sx-error-state title="Comparison unavailable" [message]="comparisonError()!" />
+          } @else { <sx-skeleton [widths]="['90%', '70%']" /> }
+        </section>
+      </div>
+
       <section class="card">
         <h2>Earth Engine datasets</h2>
         <app-health view="datasets" />
@@ -54,6 +98,7 @@ import { Health } from '../health/health';
   styles: `
     .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
     .refs { margin: 0; padding-left: 1.1em; display: grid; gap: var(--space-2); max-width: 90ch; }
+    .summary { font-size: var(--text-md); }
   `,
 })
 export class Methods {
@@ -62,8 +107,15 @@ export class Methods {
   protected readonly scope = SCOPE_STATEMENT;
   protected readonly ruleSet = signal<string | null>(null);
   protected readonly ruleSetUnknown = signal(false);
+  private readonly refs = inject(ReferenceData);
+  protected readonly comparison = signal<GloComparison | null>(null);
+  protected readonly comparisonError = signal<string | null>(null);
+  protected readonly disagreements = computed(() => (this.comparison()?.rows ?? []).filter((r) => r.verdict === 'disagree'));
+  /** "Marginally": every disagreement exceeds its combined uncertainty by less than a quarter. */
+  protected readonly marginal = computed(() => this.disagreements().length > 0 && this.disagreements().every((r) => r.diff != null && r.combined != null && Math.abs(r.diff) <= 1.25 * r.combined));
 
   constructor() {
+    this.refs.gloComparison().subscribe({ next: (c) => this.comparison.set(c), error: (e: unknown) => this.comparisonError.set(apiErrorMessage(e)) });
     // The rule-set id travels with every flags response; read it from the first lake.
     this.api.lakes().subscribe({
       next: (l) => {

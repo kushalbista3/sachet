@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+/**
+ * Viewer screenshots via the Chrome DevTools Protocol (no npm dependencies; Node >= 22 for WebSocket).
+ * Waits until no loading skeleton ([aria-busy]) remains and map tiles have loaded, reports
+ * horizontal overflow, then captures the viewport. The viewer must be running (default :4200).
+ *
+ *   node scripts/dev/screenshot.mjs <outDir> "<path>|<width>|<height>|<file.png>|<maxWaitMs>[|<scrollToCss>[|<actions>]]" ...
+ *
+ * actions, separated by ">>": a CSS selector to click ("css~text" picks the element whose title or
+ * text contains text), "hover:<css>" (mouse to the widest match), "select:<index>=<value>" (set the
+ * index-th <select>). Env: CHROME (browser binary), BASE_URL (default http://localhost:4200).
+ * Example: node scripts/dev/screenshot.mjs /tmp/shots "/lakes/GL086925E27898N|1440|900|imja.png|120000|.history|hover:rect.band"
+ */
+import { spawn } from 'node:child_process';
+import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const CH = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const BASE = process.env.BASE_URL ?? 'http://localhost:4200';
+const [outDir, ...jobs] = process.argv.slice(2); // jobs: path|width|height|name|maxWaitMs
+const port = 9333;
+mkdirSync(outDir, { recursive: true });
+const prof = mkdtempSync(join(tmpdir(), 'sachet-shot-'));
+const chrome = spawn(CH, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let ver; for (let i = 0; i < 50 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); } }
+const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+let id = 0; const pending = new Map();
+ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const evalJs = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true })).result?.result?.value;
+await send('Page.enable'); await send('Runtime.enable');
+for (const job of jobs) {
+  const [path, w, h, name, maxWait, scrollTo, clickSel] = job.split('|');
+  await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url: `${BASE}${path}` });
+  const t0 = Date.now(); let busy = true;
+  await sleep(1500);
+  while (Date.now() - t0 < +maxWait) {
+    busy = await evalJs(`document.querySelectorAll('[aria-busy="true"]').length > 0 || !document.querySelector('.page')`);
+    if (!busy) break;
+    await sleep(1000);
+  }
+  // Lake pages: also wait for the selected scene's imagery tiles (up to maxWait).
+  if (path.startsWith('/lakes/')) {
+    while (Date.now() - t0 < +maxWait && !(await evalJs(`!!document.querySelector('.leaflet-tile-loaded') || !!document.querySelector('sx-error-state')`))) await sleep(1000);
+  }
+  if (scrollTo) { await evalJs(`document.querySelector(${JSON.stringify(scrollTo)})?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -72);`); }
+  await sleep(600);
+  for (const sel of (clickSel ?? '').split('>>').filter(Boolean)) {
+    if (sel.startsWith('hover:')) {
+      // hover:<css> — move the mouse to the centre of the widest matching element.
+      const box = await evalJs(`(() => { const els = [...document.querySelectorAll(${JSON.stringify(sel.slice(6))})].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0); els.sort((a, b) => b.width - a.width); const r = els[0]; return r ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()`);
+      if (box) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box[0], y: box[1] }); }
+      console.log(`  hover ${sel}: ${!!box}`);
+      await sleep(800);
+      continue;
+    }
+    if (sel.startsWith('select:')) {
+      const [css, value] = sel.slice(7).split('=');
+      const ok = await evalJs(`(() => { const el = document.querySelectorAll('select')[${Number(css)}]; if (!el) return false; el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+      console.log(`  select ${css}=${value}: ${ok}`);
+      await sleep(3000);
+      continue;
+    }
+    const hit = await evalJs(`(() => { const all = [...document.querySelectorAll(${JSON.stringify(sel.split('~')[0])})]; const want = ${JSON.stringify(sel.split('~')[1] ?? '')}; const el = want ? all.find((e) => (e.title || e.textContent || '').includes(want)) : all[0]; if (!el) return false; el.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; })()`);
+    console.log(`  click ${sel}: ${hit}`);
+    await sleep(2500);
+  }
+  // Wait for basemap tiles to finish loading (up to 15 s).
+  for (let i = 0; i < 15 && (await evalJs(`[...document.querySelectorAll('.leaflet-tile')].some((t) => !t.complete)`)); i++) await sleep(1000);
+  await sleep(1500); // fonts, rendering
+  const overflow = await evalJs(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(`${outDir}/${name}`, Buffer.from(shot.result.data, 'base64'));
+  console.log(`${name} waited ${((Date.now() - t0) / 1000).toFixed(0)}s ${busy ? 'STILL LOADING' : 'loaded'} horizontalOverflow=${overflow}px`);
+}
+ws.close(); chrome.kill('SIGKILL');
+process.exit(0);
