@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { CANDIDATE_INVENTORY_LABEL, type Candidate } from '@sachet/shared';
 import { RouterLink } from '@angular/router';
 import { catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 import { ApiService, apiErrorMessage } from '../core/api.service';
@@ -20,7 +21,7 @@ interface QueueItem {
  */
 @Component({
   selector: 'app-review',
-  imports: [FlagSummary, LakeRef, EmptyState, ErrorState, Skeleton],
+  imports: [DatePipe, RouterLink, FlagSummary, LakeRef, EmptyState, ErrorState, Skeleton],
   template: `
     <div class="page">
       <div class="page-head">
@@ -53,6 +54,32 @@ interface QueueItem {
           <sx-skeleton [widths]="['100%', '100%', '100%']" [height]="18" />
         }
       </section>
+      <section class="card">
+        <h2>New water to review</h2>
+        <p class="small text-slate">Water bodies found outside the registry by the discovery scan: water not in GLO (Glacial Lake Observatory 2017–2024) or Sachet's registry first (other inventories not checked), then lakes GLO already maps; emerging before stable within each. This order is for review, not a ranking. A person confirms or dismisses each on the <a routerLink="/candidates">Candidates</a> page.</p>
+        @if (candError()) {
+          <sx-error-state title="Candidates unavailable" [message]="candError()!" [retryable]="true" (retry)="loadCandidates()" />
+        } @else if (candidates(); as cs) {
+          @if (cs.length === 0) {
+            <sx-empty-state title="No new water waiting for review" icon="scan-search">
+              <p>No discovery candidate is pending review.</p>
+            </sx-empty-state>
+          } @else {
+            <ol class="queue">
+              @for (c of cs; track c._id) {
+                <li>
+                  <div class="lake">{{ c.type === 'EMERGING' ? 'Emerging water' : 'Stable new water' }}
+                    @if (c.discovery; as d) { · <span class="mono">{{ (d.maxAreaM2 / 1e6).toFixed(3) }} km²</span> · {{ INVENTORY_LABEL[d.inventory] }}@if (d.glo) { (<span class="mono">{{ d.glo.gloId }}</span>)} }
+                  </div>
+                  <div class="small text-slate">First detected <time>{{ c.firstDetectedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time>, last <time>{{ c.lastDetectedAt | date: 'yyyy-MM-dd' : 'UTC' }}</time> · Not reviewed yet</div>
+                </li>
+              }
+            </ol>
+          }
+        } @else {
+          <sx-skeleton [widths]="['100%', '100%']" [height]="18" />
+        }
+      </section>
     </div>
   `,
   styles: `
@@ -69,8 +96,20 @@ export class Review {
   private readonly lakeCount = signal(0);
   protected readonly checked = computed(() => this.lakeCount() - this.failed().length);
 
+  protected readonly INVENTORY_LABEL = CANDIDATE_INVENTORY_LABEL;
+  protected readonly candidates = signal<Omit<Candidate, 'observations'>[] | null>(null);
+  protected readonly candError = signal<string | null>(null);
+
   constructor() {
     this.load();
+    this.loadCandidates();
+  }
+
+  /** Pending candidates in the API's order (not in GLO or Sachet's registry first, then EMERGING first, then oldest first). */
+  protected loadCandidates(): void {
+    this.candError.set(null);
+    this.candidates.set(null);
+    this.api.candidates('PENDING').subscribe({ next: (r) => this.candidates.set(r.items), error: (e: unknown) => this.candError.set(apiErrorMessage(e)) });
   }
 
   protected load(): void {

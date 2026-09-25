@@ -4,6 +4,17 @@ import type { Measurement } from './measurement.js';
 export const CANDIDATE_TYPES = ['STABLE_NEW', 'EMERGING'] as const;
 export type CandidateType = (typeof CANDIDATE_TYPES)[number];
 
+/**
+ * Whether a discovery candidate is already mapped elsewhere: in neither Sachet's registry nor the
+ * Glacial Lake Observatory (2017–2024), or in GLO only. Other inventories are not checked.
+ */
+export const CANDIDATE_INVENTORY = ['not_in_glo_or_registry', 'in_glo_not_registry'] as const;
+export type CandidateInventory = (typeof CANDIDATE_INVENTORY)[number];
+export const CANDIDATE_INVENTORY_LABEL: Record<CandidateInventory, string> = {
+  not_in_glo_or_registry: "Not in GLO or Sachet's registry",
+  in_glo_not_registry: "Known lake (in GLO), not yet in Sachet's registry",
+};
+
 export const CANDIDATE_STATUSES = ['PENDING', 'CONFIRMED', 'DISMISSED'] as const;
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 
@@ -45,6 +56,45 @@ export interface Candidate {
   dismissedGeometry: LakeGeometry | null;
   /** Dismissed candidates this one overlaps but changed significantly from. */
   resurfacedFrom: string[];
+  /** How a discovery scan found it (null for other sources). */
+  discovery: CandidateDiscovery | null;
+}
+
+export interface CandidateDiscovery {
+  scanId: string;
+  tileId: string;
+  scannedAt: string;
+  configVersion: string;
+  summary: {
+    waterScenes: number;
+    frozenScenes: number;
+    partlyFrozenScenes: number;
+    obscuredScenes: number;
+    /** Clear dates whose lake-zone Otsu found no water/land split (water not counted). */
+    notSeparableScenes: number;
+    yearsWithWater: number[];
+    firstWater: string | null;
+    lastWater: string | null;
+    nearGlacier: boolean;
+    run: { length: number; from: string | null; to: string | null; firstAreaM2: number | null; lastAreaM2: number | null; growthM2: number | null; combinedSigmaM2: number | null; growing: boolean };
+  };
+  maxAreaM2: number;
+  elevationM: number | null;
+  /** Listed first in review when not in GLO or Sachet's registry; derived from `glo`. */
+  inventory: CandidateInventory;
+  /** Glacial Lake Observatory lake at the same place (centre inside the outline or within the match buffer), or null. */
+  glo: { gloId: string; years: number[]; maxAreaKm2: number; distanceM: number } | null;
+  /** The locating rule that found this body (where to look; it never measures water). */
+  locating: {
+    seedMndwiMin: number;
+    nirMax: number;
+    windowDays: number;
+    windowStepDays: number;
+    minSeedScenes: number;
+    minSeedShare: number;
+    minElevationM: number;
+    scaleM: number;
+  };
 }
 
 export const LINEAGE_EVENT_TYPES = ['MERGE', 'SPLIT'] as const;

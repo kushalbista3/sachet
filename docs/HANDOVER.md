@@ -37,7 +37,7 @@ docs/           this file, experiments/
 | UI Step 2 | Overview map (EOX Terrain Light), status styles, clustering, preview card, filters |
 | UI Step 3 | Lake page: area history chart, flag evidence, flag records, measurements table, limits box |
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
-| Phase 4.5 (in progress, **not committed**) | Discovery scanner for one tile; candidates and review pages show discovery evidence. See "Phase 4.5 status" |
+| Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence. See "Phase 4.5 status" |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -119,16 +119,16 @@ cd apps/api && npm test                     # 21 suites, in-memory MongoDB; uses
 new machine). The key file must never be committed (`.gitignore` covers it).
 
 Useful commands (in `apps/api`): `timeseries`, `timeseries-all`, `growth`, `growth-all`,
-`compare-glo`, `scan-tile`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`.
+`compare-glo`, `scan-tile`, `repeat-locate`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`.
 Screenshots: `node scripts/dev/screenshot.mjs <outDir> "<path>|1440|900|name.png|120000"`.
 
-## Phase 4.5 status: discovery of new lakes (in progress, uncommitted)
+## Phase 4.5 status: discovery of new lakes (in progress)
 The inventory is a seed, not the universe (CLAUDE.md). Existing pieces: the `candidates`
 collection and service (`candidate.service.ts`: ingestion, dismissal with suppression, promotion
 to a DISCOVERED lake), lineage, the new-water growth rule.
 
-**Added (uncommitted working tree):**
-- `config/discovery.json` (`discovery-scan@0.1.0`, all provisional): 0.25° tiles, scan above
+**Added:**
+- `config/discovery.json` (`discovery-scan@0.2.0`, all provisional): 0.25° tiles, scan above
   3,500 m (Copernicus DEM GLO-30), locate at 20 m, min area 0.01 km², max mean slope 12°, river =
   MERIT Hydro `upa` ≥ 50 km² AND compactness < 0.2, frozen/partly-frozen shares, perennial-ice
   glacier adjacency (150 m; debris-covered ice NOT detected), EMERGING (≥ 3 consecutive water
@@ -167,7 +167,40 @@ to a DISCOVERED lake), lineage, the new-water growth rule.
   so this understates the overlap; compare by outline intersection before choosing `nirMax`.
 - An earlier 0.15 attempt (before the retry was added) crashed with a Node timer error.
 
-**Next:** compare 0.25 vs 0.15 by outline overlap, pick `nirMax`, run a full scan of the Imja tile, review the
-candidates by hand (report misses and false positives honestly), then propose tiling for
-high-altitude Nepal and upstream catchments with the Earth Engine cost. Speed up the O(n²)
-outline merge before scaling out. Commit as "Phase 4.5: <name>" and stop.
+**Outline-overlap comparison (0.1.0):** both settings locate all 6 registry lakes and 46/46 GLO
+lakes > 0.028 km², but at 0.25 the chained merge joined lakes to kilometres of wet snow (largest body
+9 km, 1,742 pieces) and the mean-slope filter then removed 4 GLO lakes that 0.15 kept. Decision:
+keep `nirMax` 0.25 (the method's snow/ice NIR limit; finding every lake matters more than extras,
+since the per-date Otsu removes false ones) and fix the merge.
+
+**0.2.0 changes:** an outline joins a body only if it overlaps the body's LARGEST outline (no
+chaining); the steep filter uses the pixel-weighted median of the outlines' median slopes
+(`maxMedianSlopeDeg`, 12°); locate-only reports every body's outlines and fate, and whether each
+registry and GLO lake survived the filters. Merge now takes seconds (was ~20 min).
+Acceptance run (`runs/discovery/v0.2-locate-nir0.25.*`): 27,031 outlines → 2,729 bodies → 343 to
+follow; registry 6/6 survive; **GLO 44/46 survive — acceptance NOT met**. The two lost
+(GLO_86.89786_27.88618, 0.057 km²; GLO_86.79328_27.89079, 0.037 km²) lie inside a single located
+outline that is itself a connected patch of lake + wet snow (4.4 km² and 1.3 km²), so their own
+outlines join that body. An offline test of an extra rule (join only if the outline is ≥ 20 % of
+the largest outline's area) gives both lakes their own body; not adopted, awaiting decision.
+Full scan NOT run; no candidates stored.
+
+**Reproducibility:** repeating a locate chunk with identical inputs gives identical outlines
+(`npm run repeat-locate`, sequential and concurrent), after normalising each ring's start vertex
+(Earth Engine sometimes starts the same ring at a different vertex; `canonicalRings`). Earth
+Engine best-effort/automatic scaling is not involved (fixed 20 m scale, no bestEffort). The one
+observed difference (0.25 run at 09:07 UTC vs 13:24 UTC on 25 Sep: 2 of 22 chunks changed, 27,025
+→ 27,030 outlines, 1,797 → 1,799 bodies, 214 to follow in both) coincides with Earth Engine
+re-versioning every Level-2A and Cloud Score+ image in these chunks at 13:15–13:20 UTC; the 0.15
+runs either side matched exactly. Correlated, not proven. Earth Engine cannot pin a collection
+version, so every scan now records the inputs' latest `system:version` (S2 and Cloud Score+) and
+image counts. 5 of 2,495 granules in the Imja tile have no Cloud Score+ image (treated as cloud).
+
+**Labels:** discovery candidates carry `discovery.inventory`: "Not in GLO or Sachet's registry"
+(listed first in review) or "Known lake (in GLO), not yet in Sachet's registry". Other
+inventories (e.g. the full ICIMOD inventory) are not loaded or checked.
+
+**Next:** decide the merge refinement for the 2 lost GLO lakes, re-run the acceptance
+(`npm run scan-tile -- --lake GL086925E27898N --locate-only --out …`), then the full Imja scan,
+review the candidates by hand (report misses and false positives honestly), then propose tiling
+for high-altitude Nepal and upstream catchments with the Earth Engine cost.

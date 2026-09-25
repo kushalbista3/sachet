@@ -57,6 +57,12 @@ const CandidateSchema = new Schema(
     },
     dismissedGeometry: { type: polygonalGeometrySchema(), default: null },
     resurfacedFrom: { type: [String], default: [] },
+    /**
+     * How a discovery scan found this candidate (null for other sources): scan and tile, the
+     * observation summary behind its label (including frozen and obscured dates), and whether
+     * the Glacial Lake Observatory mapped a lake at the same place.
+     */
+    discovery: { type: Schema.Types.Mixed, default: null },
   },
   { collection: 'candidates', strict: 'throw', versionKey: false, timestamps: true, autoCreate: false, autoIndex: false },
 );
@@ -64,6 +70,7 @@ const CandidateSchema = new Schema(
 CandidateSchema.index({ geometry: '2dsphere' });
 CandidateSchema.index({ dismissedGeometry: '2dsphere' });
 CandidateSchema.index({ status: 1, firstDetectedAt: 1 });
+CandidateSchema.index({ status: 1, type: 1, firstDetectedAt: 1 });
 
 // A review decision always names the reviewer, the date and the reason.
 CandidateSchema.pre('validate', function () {

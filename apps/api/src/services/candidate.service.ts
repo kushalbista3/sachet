@@ -4,7 +4,7 @@
  * and promotion to a DISCOVERED lake with its observation history carried over.
  */
 import mongoose from 'mongoose';
-import type { CandidateObservation, CandidateType, FilterResult, LakeGeometry, Sensor } from '@sachet/shared';
+import type { CandidateObservation, CandidateStatus, CandidateType, FilterResult, LakeGeometry, Sensor } from '@sachet/shared';
 import { DISCOVERED_ID_PREFIX } from '@sachet/shared';
 import { env } from '../config/env.js';
 import { HttpError } from '../http/errors.js';
@@ -214,4 +214,20 @@ export async function promoteCandidate(candidateId: string, reviewer: unknown, r
   // Step 4: done.
   await CandidateModel.updateOne({ _id: c._id }, { $set: { 'promotion.completedAt': new Date() } });
   return { lakeId: promotion.lakeId, created: true, carriedMeasurements: carried };
+}
+
+/**
+ * Candidates without observations, in review order (not a ranking): water not in GLO or Sachet's registry
+ * first (candidates from other sources count as such), then lakes GLO already maps; within each,
+ * EMERGING before STABLE_NEW (alphabetical on type), then oldest first.
+ */
+export async function listCandidates(status?: CandidateStatus) {
+  return CandidateModel.aggregate([
+    { $match: status ? { status } : {} },
+    { $project: { observations: 0 } },
+    { $addFields: { inGlo: { $cond: [{ $eq: ['$discovery.inventory', 'in_glo_not_registry'] }, 1, 0] } } },
+    { $sort: { inGlo: 1, type: 1, firstDetectedAt: 1, _id: 1 } },
+    { $limit: 1000 },
+    { $project: { inGlo: 0 } },
+  ]);
 }

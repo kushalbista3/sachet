@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { CANDIDATE_STATUSES, type CandidateStatus } from '@sachet/shared';
 import { HttpError } from '../http/errors.js';
 import { CandidateModel } from '../models/candidate.model.js';
-import { dismissCandidate, promoteCandidate } from '../services/candidate.service.js';
+import { dismissCandidate, listCandidates, promoteCandidate } from '../services/candidate.service.js';
 import { requireMongo } from '../services/measurement.service.js';
 
 // Reviewer is free text: there is no authentication yet, so any API caller can review.
@@ -15,7 +15,7 @@ candidatesRouter.get('/', async (req, res) => {
   if (status !== undefined && !CANDIDATE_STATUSES.includes(status)) {
     throw new HttpError(400, 'invalid_status', `status must be one of ${CANDIDATE_STATUSES.join(', ')}`);
   }
-  const items = await CandidateModel.find(status ? { status } : {}, { observations: 0 }).sort({ firstDetectedAt: 1 }).limit(1000).lean();
+  const items = await listCandidates(status);
   res.json({ items });
 });
 

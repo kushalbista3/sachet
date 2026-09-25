@@ -2,7 +2,7 @@ import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { CandidateModel } from '../src/models/candidate.model.js';
 import { LakeModel } from '../src/models/lake.model.js';
 import { MeasurementModel } from '../src/models/measurement.model.js';
-import { discoveredLakeId, dismissCandidate, ingestDetection, promoteCandidate } from '../src/services/candidate.service.js';
+import { discoveredLakeId, dismissCandidate, ingestDetection, listCandidates, promoteCandidate } from '../src/services/candidate.service.js';
 import { clearDb, clearObservation, square, startDb, stopDb } from './helpers/db.js';
 
 let rs: MongoMemoryReplSet;
@@ -117,5 +117,24 @@ describe('promotion', () => {
     await dismissCandidate(id, 'reviewer-b', 'shadow');
     await expect(promoteCandidate(id, 'r', 'x')).rejects.toMatchObject({ status: 409, code: 'dismissed' });
     expect(await LakeModel.countDocuments()).toBe(0);
+  });
+});
+
+describe('review order', () => {
+  test("not in GLO or Sachet's registry first, then known to GLO; EMERGING before STABLE_NEW; oldest first", async () => {
+    const make = async (x: number, iso: string, type: 'EMERGING' | 'STABLE_NEW', inventory: string) => {
+      const r = await ingestDetection({ observation: clearObservation(square(x, 0, 0.0009), iso, `scene-${x}`), type, filterResults: [] });
+      if (!('candidateId' in r)) throw new Error('not created');
+      await CandidateModel.updateOne({ _id: r.candidateId }, { $set: { discovery: { inventory } } });
+      return r.candidateId;
+    };
+    const gloOld = await make(0.1, '2020-07-01T05:00:00Z', 'EMERGING', 'in_glo_not_registry');
+    const newStable = await make(0.2, '2019-07-01T05:00:00Z', 'STABLE_NEW', 'not_in_glo_or_registry');
+    const newEmergingLate = await make(0.3, '2024-07-01T05:00:00Z', 'EMERGING', 'not_in_glo_or_registry');
+    const newEmergingEarly = await make(0.4, '2022-07-01T05:00:00Z', 'EMERGING', 'not_in_glo_or_registry');
+    const items = await listCandidates('PENDING');
+    expect(items.map((c) => String(c._id))).toEqual([newEmergingEarly, newEmergingLate, newStable, gloOld]);
+    expect(items[0]).not.toHaveProperty('observations');
+    expect(items[0]).not.toHaveProperty('inGlo');
   });
 });

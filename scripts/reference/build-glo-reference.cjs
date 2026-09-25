@@ -10,7 +10,10 @@
  * Usage (Node >= 22.5 for node:sqlite; the Sachet API must be running):
  *   node scripts/reference/build-glo-reference.cjs \
  *     --gpkg <path to S2_20172024_NTB_GLOID_v1.02.gpkg> \
- *     [--api http://localhost:3099] [--out apps/web/public/reference/glo-yearly-areas.json]
+ *     [--api http://localhost:3099] [--out apps/web/public/reference/glo-yearly-areas.json] \
+ *     [--lakes-out apps/api/reference/glo-lakes.json]
+ * --lakes-out also writes every GLO lake's centre, years mapped and largest area (used by the
+ * discovery scan to report whether GLO mapped a lake where a candidate is).
  *
  * Source: Rawlins et al. (2025), Glacial Lake Observatory (GLO) v1.02, Zenodo,
  * doi:10.5281/zenodo.17802333, CC BY 4.0.
@@ -35,7 +38,7 @@ const distM = (x, y, g) => {
   return best;
 };
 const bbox = (g) => { const xs = rings(g).flat().map((p) => p[0]), ys = rings(g).flat().map((p) => p[1]); return [Math.min(...xs) - 0.01, Math.min(...ys) - 0.01, Math.max(...xs) + 0.01, Math.max(...ys) + 0.01]; };
-const { values } = parseArgs({ options: { gpkg: { type: 'string' }, api: { type: 'string', default: 'http://localhost:3099' }, out: { type: 'string', default: path.join(__dirname, '../../apps/web/public/reference/glo-yearly-areas.json') } } });
+const { values } = parseArgs({ options: { gpkg: { type: 'string' }, api: { type: 'string', default: 'http://localhost:3099' }, out: { type: 'string', default: path.join(__dirname, '../../apps/web/public/reference/glo-yearly-areas.json') }, 'lakes-out': { type: 'string', default: path.join(__dirname, '../../apps/api/reference/glo-lakes.json') } } });
 if (!values.gpkg) { console.error('Usage: node scripts/reference/build-glo-reference.cjs --gpkg <S2_20172024_NTB_GLOID_v1.02.gpkg> [--api URL] [--out FILE]'); process.exit(2); }
 const { gpkg, api, out } = values;
 const MATCH_BUFFER_M = 200;
@@ -43,6 +46,7 @@ const MATCH_BUFFER_M = 200;
   const db = new DatabaseSync(gpkg, { readOnly: true });
   const rows = db.prepare('select GLO_ID id, AREA_YEAR y, AREA a, AREA_UNCERTAINTY u, START_DATE s, END_DATE e, TS_OUTLIER o, LONGITUDE lon, LATITUDE lat from "s2_20172024_ntb_gloid_v1.02"').all();
   const byId = new Map();
+  const lakesOut = values['lakes-out'];
   for (const r of rows) (byId.get(r.id) ?? byId.set(r.id, []).get(r.id)).push(r);
   const centres = [...byId.entries()].map(([id, rs]) => ({ id, lon: rs[0].lon, lat: rs[0].lat }));
   const list = await (await fetch(`${api}/api/lakes`)).json();
@@ -73,6 +77,11 @@ const MATCH_BUFFER_M = 200;
     lakes,
   };
   fs.writeFileSync(out, JSON.stringify(file, null, 1) + '\n');
+  // All GLO lakes (for the discovery scan's cross-check).
+  const allLakes = [...byId.entries()].map(([id, rs]) => ({ id, lon: rs[0].lon, lat: rs[0].lat, years: [...new Set(rs.map((r) => r.y))].sort(), maxAreaKm2: +Math.max(...rs.map((r) => r.a)).toFixed(5) }));
+  fs.mkdirSync(path.dirname(lakesOut), { recursive: true });
+  fs.writeFileSync(lakesOut, JSON.stringify({ source: file.source, citation: file.citation, note: 'Representative centre (LONGITUDE/LATITUDE), years with an outline, and largest yearly area of every GLO lake.', lakes: allLakes }) + '\n');
+  console.log(`wrote ${allLakes.length} GLO lake centres to ${lakesOut}`);
   for (const r of report) console.log(r.join('\t'));
   console.log(`matched ${Object.keys(lakes).length} of ${list.items.length} registry lakes; wrote ${out}`);
 })();

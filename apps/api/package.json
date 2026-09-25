@@ -13,6 +13,8 @@
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "timeseries": "tsx --env-file-if-exists=.env src/scripts/buildTimeSeries.ts",
     "growth": "tsx --env-file-if-exists=.env src/scripts/runGrowth.ts",
+    "scan-tile": "tsx --env-file-if-exists=.env src/scripts/scanTile.ts",
+    "repeat-locate": "tsx --env-file-if-exists=.env src/scripts/repeatLocate.ts",
     "mark-invalid": "tsx --env-file-if-exists=.env src/scripts/markInvalid.ts",
     "migrate-storage": "tsx --env-file-if-exists=.env src/scripts/migrateMeasurementStorage.ts",
     "export-backup": "tsx --env-file-if-exists=.env src/scripts/exportBackup.ts",
