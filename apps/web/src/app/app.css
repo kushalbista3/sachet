@@ -68,6 +68,7 @@ nav a.active sx-icon { color: var(--water); }
 .topbar > div { display: flex; align-items: center; gap: 6px; color: var(--slate); white-space: nowrap; }
 .topbar .k { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .topbar .v { color: var(--ink); }
+.topbar .muted { color: var(--gap); }
 .topbar code { color: var(--ink); }
 
 .main {

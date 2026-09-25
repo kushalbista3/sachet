@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { type Observable, shareReplay } from 'rxjs';
-import type { FlagsResponse } from './flags';
+import type { Flag, FlagsResponse } from './flags';
 import type {
   Candidate,
   CandidateStatus,
@@ -11,6 +11,7 @@ import type {
   MeasurementStatus,
   Lake,
   LakeListResponse,
+  LakeSummary,
   MeasureResponse,
   Measurement,
   MeasurementListResponse,
@@ -63,6 +64,16 @@ export class ApiService {
     return this.http.get<{ id: string; waterGeometry: LakeGeometry | null; otherParts: { partIndex: number; waterGeometry: LakeGeometry | null }[] }>(`/api/measurements/${id}/geometry`);
   }
 
+  /** Everything the Overview page needs, in one request (lakes, outlines, statuses, open flags). */
+  overview() {
+    return this.http.get<OverviewResponse>('/api/overview');
+  }
+
+  /** When the most recent measurement was stored. */
+  status() {
+    return this.http.get<{ latestMeasurementStored: LatestStored | null }>('/api/status');
+  }
+
   /** Candidates without their observation arrays (the list endpoint omits them). */
   candidates(status?: CandidateStatus) {
     return this.http.get<{ items: Omit<Candidate, 'observations'>[] }>('/api/candidates', status ? { params: { status } } : {});
@@ -93,6 +104,46 @@ export interface TimeSeriesResponse {
   method: { name: string; version: string };
   points: SeriesPoint[];
   gaps: { clearObservations: number; longestGap: { days: number; from: string | null; to: string | null }; lastClear: string | null; daysSinceLastClear: number | null };
+}
+
+export interface LatestStored {
+  storedAt: string;
+  measurementId: string;
+  lakeId: string;
+  acquiredAt: string;
+  sceneId: string;
+  method: { name: string; version: string };
+}
+
+export interface OverviewLake {
+  lakeId: string;
+  origin: LakeSummary['origin'];
+  status: LakeSummary['status'];
+  name: string | null;
+  nameSource: string | null;
+  basin: string | null;
+  country: string | null;
+  elevationM: number | null;
+  centroid: LakeSummary['centroid'];
+  referenceGeometry: LakeGeometry;
+  records: number;
+  firstRecord: string | null;
+  historyBuilt: boolean;
+  lastClear: string | null;
+  daysSinceLastClear: number | null;
+  latest: { measurementId: string; date: string; areaM2: number; sigmaM2: number | null; bound: 'exact' | 'lower_bound'; status: string; reason: string | null; sceneId: string } | null;
+  flags: Flag[];
+}
+
+export interface OverviewResponse {
+  generatedAt: string;
+  method: { name: string; version: string };
+  recentClearDays: number;
+  historyBuiltBefore: string;
+  latestMeasurementStored: LatestStored | null;
+  candidates: { total: number };
+  cachedForSeconds: number;
+  lakes: OverviewLake[];
 }
 
 /** A lake as the API serves it: the name may come from a sourced names file (nameSource). */

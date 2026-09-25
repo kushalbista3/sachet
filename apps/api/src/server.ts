@@ -2,12 +2,17 @@ import { env } from './config/env.js';
 import { createApp } from './app.js';
 import { connectMongo, disconnectMongo, isMongoConfigured } from './db/mongo.js';
 import { initEarthEngine, isEarthEngineConfigured } from './ee/earthEngine.service.js';
+import { overviewSummaryCached } from './services/overview.service.js';
 
 async function main() {
   // Dependencies that are missing or failing are reported by /api/health; they do not stop the API.
   if (isMongoConfigured()) {
     await connectMongo().then(
-      () => console.log('[mongo] connected'),
+      () => {
+        console.log('[mongo] connected');
+        // Warm the Overview summary: the first aggregation on a new connection is the slowest.
+        overviewSummaryCached().catch((err: unknown) => console.warn('[overview] warm-up failed:', err instanceof Error ? err.message : err));
+      },
       (err: unknown) => console.error('[mongo] connection failed:', err instanceof Error ? err.message : err),
     );
   } else {

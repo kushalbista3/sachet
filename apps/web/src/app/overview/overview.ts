@@ -9,7 +9,7 @@ import { Icon } from '../shared/icon';
 import { MetricCard } from '../shared/metric-card';
 import { ErrorState, Skeleton } from '../shared/states';
 import { StatusBadge } from '../shared/status-badge';
-import { RECENT_CLEAR_DAYS, loadLakeStates, type LakeState } from './lake-states';
+import { RECENT_CLEAR_DAYS, fromOverview, type LakeState } from './lake-states';
 import { OverviewMap } from './overview-map';
 
 const ALL = '';
@@ -82,12 +82,14 @@ export class Overview {
     this.api.candidates().subscribe({ next: (r) => this.candidates.set(r.items), error: (e: unknown) => this.candidatesError.set(apiErrorMessage(e)) });
   }
 
+  /** One request (GET /api/overview) gives every lake with its outline, status and open flags. */
   protected load(): void {
     this.error.set(null);
-    this.api.lakes().subscribe({
-      next: (l) => {
-        this.list.set(l);
-        loadLakeStates(this.api, l.items).subscribe((s) => this.states.update((m) => new Map(m).set(s.lake.lakeId, s)));
+    this.api.overview().subscribe({
+      next: (o) => {
+        const states = o.lakes.map((l) => fromOverview(l, o.recentClearDays));
+        this.list.set({ total: states.length, skip: 0, limit: states.length, items: states.map((s) => s.lake) });
+        this.states.set(new Map(states.map((s) => [s.lake.lakeId, s])));
       },
       error: (e: unknown) => this.error.set(apiErrorMessage(e)),
     });

@@ -21,6 +21,14 @@
       <span class="k">Last monitoring run</span>
       <span class="v">No scheduled monitoring run yet</span>
     </div>
+    <div class="run" [title]="asStored(latest()) ? 'Lake ' + asStored(latest())!.lakeId + ' · scene ' + asStored(latest())!.sceneId + ' · acquired ' + asStored(latest())!.acquiredAt.slice(0, 10) : ''">
+      <sx-icon name="database" [size]="14" />
+      <span class="k">Latest measurement stored</span>
+      @if (latest() === undefined) { <span class="v muted">checking…</span> }
+      @else if (latest() === 'error') { <span class="v muted">unavailable</span> }
+      @else if (asStored(latest()); as l) { <time class="v">{{ l.storedAt | date: 'd MMM yyyy, HH:mm' : 'UTC' }} UTC</time> }
+      @else { <span class="v">none yet</span> }
+    </div>
     <div class="method">
       <sx-icon name="layers" [size]="14" />
       <span class="k">Method</span>
