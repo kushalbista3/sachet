@@ -40,6 +40,16 @@ export function tileFor(lon: number, lat: number, sizeDeg: number): Tile {
 
 const rect = (t: Tile) => ee.Geometry.Rectangle([t.west, t.south, t.east, t.north], null, false);
 
+/**
+ * Every discovery reduction runs in the tile's UTM zone (northern hemisphere), so pixels are
+ * true squares of the given scale. Without a crs, Earth Engine reduces a mosaic in degrees: at
+ * 28°N a "20 m" pixel is about 17.7 × 20 m and pixel counts × scale² overstate area by ~13 %.
+ */
+export function tileCrs(t: Tile): string {
+  const zone = Math.floor(((t.west + t.east) / 2 + 180) / 6) + 1;
+  return `EPSG:326${String(zone).padStart(2, '0')}`;
+}
+
 export interface TileDate {
   date: string;
   sceneIds: string[];
@@ -123,8 +133,9 @@ export interface WaterBodyRaw {
 }
 
 /**
- * Earth Engine may start the same polygon ring at a different vertex on repeated calls. Start
- * every ring at its lowest (lon, then lat) vertex so the same inputs give identical outlines.
+ * Earth Engine may start the same ring at a different vertex, and list holes in a different
+ * order, on repeated calls. Start every ring at its lowest (lon, then lat) vertex and sort holes
+ * and polygons, so the same inputs give identical outlines.
  */
 export function canonicalRings(g: LakeGeometry): LakeGeometry {
   const ring = (r: number[][]) => {
@@ -134,10 +145,13 @@ export function canonicalRings(g: LakeGeometry): LakeGeometry {
     const rot = [...open.slice(k), ...open.slice(0, k)];
     return [...rot, rot[0]!];
   };
+  // Outer ring first, then holes (and polygons of a MultiPolygon) in order of their first vertex.
+  const byStart = (a: number[][], b: number[][]) => a[0]![0]! - b[0]![0]! || a[0]![1]! - b[0]![1]!;
+  const poly = (p: number[][][]) => { const [outer, ...holes] = p.map(ring); return [outer!, ...holes.sort(byStart)]; };
   const c = g.coordinates as unknown as number[][][] | number[][][][];
   return (g.type === 'Polygon'
-    ? { type: 'Polygon', coordinates: (c as number[][][]).map(ring) }
-    : { type: 'MultiPolygon', coordinates: (c as number[][][][]).map((p) => p.map(ring)) }) as unknown as LakeGeometry;
+    ? { type: 'Polygon', coordinates: poly(c as number[][][]) }
+    : { type: 'MultiPolygon', coordinates: (c as number[][][][]).map(poly).sort((a, b) => byStart(a[0]!, b[0]!)) }) as unknown as LakeGeometry;
 }
 
 export interface LocateParams {
@@ -186,13 +200,16 @@ export async function locateBodies(evaluate: Evaluator, tile: Tile, dates: { dat
     const dem = ee.ImageCollection(DEM_COLLECTION).select('DEM').mosaic();
     const slope = ee.Terrain.slope(dem.setDefaultProjection(ee.Image(ee.ImageCollection(DEM_COLLECTION).first()).projection())).rename('slope');
     const upa = ee.Image(MERIT_HYDRO).select('upa').rename('upa');
-    const stack = isWater.toInt().rename('label').addBands(slope).addBands(upa).addBands(dem.rename('elev')).addBands(slope.rename('slopeMedianIn'));
+    const stack = isWater.toInt().rename('label').addBands(slope).addBands(upa).addBands(dem.rename('elev')).addBands(slope.rename('slopeMedianIn')).addBands(ee.Image.constant(1).rename('countIn'));
     const vectors = stack.reduceToVectors({
-      geometry: region, scale: o.scaleM, geometryType: 'polygon', eightConnected: true, labelProperty: 'label',
-      reducer: ee.Reducer.mean().forEach(['slope', 'upa', 'elev']).combine({ reducer2: ee.Reducer.median().setOutputs(['slopeMedian']), sharedInputs: false }),
+      geometry: region, crs: tileCrs(tile), scale: o.scaleM, geometryType: 'polygon', eightConnected: true, labelProperty: 'label',
+      // pixels = exact count of the outline's pixels (an area-derived count wobbles at the size floor)
+      reducer: ee.Reducer.mean().forEach(['slope', 'upa', 'elev'])
+        .combine({ reducer2: ee.Reducer.median().setOutputs(['slopeMedian']), sharedInputs: false })
+        .combine({ reducer2: ee.Reducer.count().setOutputs(['pixels']), sharedInputs: false }),
       maxPixels: 1e10, tileScale: 4,
     });
-    const withCount = vectors.map((f: any) => f.set('pixels', ee.Number(f.geometry(1).area(1)).divide(o.scaleM * o.scaleM)));
+    const withCount = vectors;
     const big = withCount.filter(ee.Filter.gte('pixels', o.minPixels));
     return ee.Dictionary({
       bodies: big.toList(5000).map((f: unknown) => ee.Dictionary({ geometry: ee.Feature(f).geometry(1).transform('EPSG:4326', 1), properties: ee.Feature(f).toDictionary() })),
@@ -217,7 +234,7 @@ export async function zoneHistograms(evaluate: Evaluator, tile: Tile, dates: { d
       const p = ee.List(pair);
       const im = dateImage(tile, ee.List(p.get(1)) as never);
       const mndwi = im.select('mndwi').updateMask(im.select('clear'));
-      return mndwi.reduceRegions({ collection: fc, reducer: ee.Reducer.fixedHistogram(h.min, h.max, h.bins).unweighted(), scale: PARAMS.resolutionM, tileScale: 4 })
+      return mndwi.reduceRegions({ collection: fc, reducer: ee.Reducer.fixedHistogram(h.min, h.max, h.bins).unweighted(), crs: tileCrs(tile), scale: PARAMS.resolutionM, tileScale: 4 })
         .map((f: any) => ee.Feature(null, { date: p.get(0), bodyId: f.get('bodyId'), hist: ee.Algorithms.If(f.get('histogram'), f.get('histogram'), ee.List([])) }));
     });
     return ee.FeatureCollection(per).flatten().toList(100000).map((f: unknown) => ee.Feature(f).toDictionary());
@@ -250,7 +267,7 @@ export async function bodyDateStats(
       const fc = ee.FeatureCollection(d.bodies.map((b) => ee.Feature(ee.Geometry(b.footprint), { bodyId: b.id, thr: b.threshold ?? 2 })));
       return fc.map((f: any) => {
         const water = im.select('mndwi').gt(ee.Number(f.get('thr'))).and(im.select('clear')).unmask(0).rename('water');
-        const sums = base.addBands(water).reduceRegion({ reducer: ee.Reducer.sum(), geometry: f.geometry(), scale: PARAMS.resolutionM, maxPixels: 1e9, tileScale: 2 });
+        const sums = base.addBands(water).reduceRegion({ reducer: ee.Reducer.sum(), geometry: f.geometry(), crs: tileCrs(tile), scale: PARAMS.resolutionM, maxPixels: 1e9, tileScale: 2 });
         return ee.Feature(null, sums.set('bodyId', f.get('bodyId')).set('date', d.date));
       });
     });
@@ -283,7 +300,7 @@ export async function bodyGlacierContext(evaluate: Evaluator, tile: Tile, summer
     const sums = per.sum();
     const perennial = sums.select('snow').divide(sums.select('seen').max(1)).gte(o.perennialShare).and(sums.select('seen').gte(3)).rename('ice');
     const fc = ee.FeatureCollection(bodies.map((b) => ee.Feature(ee.Geometry(b.footprint).buffer(o.adjacencyM, 5), { bodyId: b.id })));
-    return perennial.reduceRegions({ collection: fc, reducer: ee.Reducer.mean(), scale: 20, tileScale: 4 })
+    return perennial.reduceRegions({ collection: fc, reducer: ee.Reducer.mean(), crs: tileCrs(tile), scale: 20, tileScale: 4 })
       .toList(5000).map((f: unknown) => ee.Dictionary({ bodyId: ee.Feature(f).get('bodyId'), perennialIceShare: ee.Feature(f).get('mean') }));
   }, LONG);
 }
@@ -296,8 +313,8 @@ export async function evidenceOutlines(evaluate: Evaluator, tile: Tile, requests
       const region = ee.Geometry(p.get(3));
       const im = dateImage(tile, ee.List(p.get(1)) as never);
       const water = im.select('mndwi').gt(ee.Number(p.get(2))).and(im.select('clear')).selfMask().rename('water');
-      const vec = water.toInt().reduceToVectors({ geometry: region, scale: PARAMS.resolutionM, geometryType: 'polygon', eightConnected: true, maxPixels: 1e9, tileScale: 2 });
-      const px = water.reduceRegion({ reducer: ee.Reducer.count(), geometry: region, scale: PARAMS.resolutionM, maxPixels: 1e9 }).get('water');
+      const vec = water.toInt().reduceToVectors({ geometry: region, crs: tileCrs(tile), scale: PARAMS.resolutionM, geometryType: 'polygon', eightConnected: true, maxPixels: 1e9, tileScale: 2 });
+      const px = water.reduceRegion({ reducer: ee.Reducer.count(), geometry: region, crs: tileCrs(tile), scale: PARAMS.resolutionM, maxPixels: 1e9 }).get('water');
       return ee.Dictionary({
         key: p.get(0),
         geometry: ee.Algorithms.If(vec.size().gt(0), vec.geometry(1).transform('EPSG:4326', 1), null),

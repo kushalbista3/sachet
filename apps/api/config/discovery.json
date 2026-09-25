@@ -1,5 +1,5 @@
 {
-  "version": "discovery-scan@0.2.0",
+  "version": "discovery-scan@0.3.0",
   "status": "provisional",
   "note": "Discovery scan of high-altitude tiles for water not in the registry. All values are PROVISIONAL and recorded with every scan and candidate. Two steps: a fixed, permissive LOCATING rule decides only where to look; every water decision and area then comes from a per-date Otsu threshold over each body's lake zone, with the current method's masking (Level-2A + Cloud Score+, NIR+NDSI snow/ice, terrain shadow) and its separability floor.",
   "tileSizeDeg": {
@@ -42,7 +42,7 @@
   "maxMedianSlopeDeg": {
     "value": 12,
     "status": "provisional",
-    "basis": "Lakes are flat; water detected on steeper ground is almost always shadow or wet rock. Median, not mean (0.2.0): each located outline carries the median Copernicus DEM slope of its pixels; a body's slope is the pixel-weighted median of its outlines' medians, so a few steep shadow pieces cannot disqualify a lake."
+    "basis": "Lakes are flat; water detected on steeper ground is almost always shadow or wet rock. Median, not mean (0.2.0): each located outline carries the median Copernicus DEM slope of its pixels; a body's slope is the pixel-weighted median of its outlines' medians, so a few steep shadow pieces cannot disqualify a lake. Applied to each located outline BEFORE merging (0.3.0): steep outlines (wet snow, shadow) are dropped so they cannot join lakes into one steep body; the body-level check is still recorded."
   },
   "river": {
     "value": {

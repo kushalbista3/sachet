@@ -5,6 +5,7 @@
  * plus the catalog versions read. Identical hashes = same inputs gave the same output.
  */
 import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { connectMongo, disconnectMongo } from '../db/mongo.js';
 import { ensureEarthEngine, evaluate } from '../ee/earthEngine.service.js';
@@ -16,7 +17,7 @@ const { values } = parseArgs({
   options: {
     lake: { type: 'string', default: 'GL086925E27898N' }, lon: { type: 'string' }, lat: { type: 'string' },
     from: { type: 'string', default: '2021-01-01' }, to: { type: 'string', default: '2021-07-01' },
-    n: { type: 'string', default: '3' }, parallel: { type: 'boolean', default: false },
+    n: { type: 'string', default: '3' }, parallel: { type: 'boolean', default: false }, dump: { type: 'string' },
   },
 });
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -43,6 +44,7 @@ const one = async (i: number) => {
   const t0 = Date.now();
   const r = await locateBodies(evaluate, tile, usable, { minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value, seedMndwiMin: L.seedMndwiMin, nirMax: L.nirMax, windows, minSeedScenes: L.minSeedScenes, minSeedShare: L.minSeedShare, minPixels });
   const keys = r.bodies.map((b) => JSON.stringify(b.geometry, (_k, v) => (typeof v === 'number' ? Math.round(v * 1e7) / 1e7 : v))).sort();
+  if (values.dump) writeFileSync(`${values.dump}-${i + 1}.txt`, keys.join('\n'));
   const hash = createHash('sha256').update(keys.join('\n')).digest('hex').slice(0, 12);
   console.log(JSON.stringify({ run: i + 1, outlines: r.bodies.length, tooSmall: r.tooSmall, pixels: Math.round(r.bodies.reduce((a, b) => a + b.pixels, 0)), outlineHash: hash, seconds: Math.round((Date.now() - t0) / 1000) }));
 };

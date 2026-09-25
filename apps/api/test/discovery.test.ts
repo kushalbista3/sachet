@@ -91,3 +91,8 @@ describe('reproducible outlines', () => {
     expect((canonicalRings(b as never) as { coordinates: number[][][] }).coordinates[0]).toEqual([[1, 1], [2, 1], [2, 2], [1, 2], [1, 1]]);
   });
 });
+
+test('holes listed in a different order give the same outline', () => {
+  const outer = [[0, 0], [9, 0], [9, 9], [0, 9], [0, 0]], h1 = [[1, 1], [2, 1], [2, 2], [1, 1]], h2 = [[5, 5], [6, 5], [6, 6], [5, 5]];
+  expect(canonicalRings({ type: 'Polygon', coordinates: [outer, h2, h1] } as never)).toEqual(canonicalRings({ type: 'Polygon', coordinates: [outer, h1, h2] } as never));
+});

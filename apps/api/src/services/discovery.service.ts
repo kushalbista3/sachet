@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { classifyBody, sceneState, type BodyFacts, type DiscoveryParams, type SceneRow } from '../analysis/discovery.js';
 import { eeUsage, ensureEarthEngine, evaluate } from '../ee/earthEngine.service.js';
 import {
-  bodyDateStats, bodyGlacierContext, elevationsAt, evidenceOutlines, inputVersions, listTileDates, locateBodies, zoneHistograms, type Tile, type WaterBodyRaw,
+  bodyDateStats, bodyGlacierContext, canonicalRings, elevationsAt, evidenceOutlines, inputVersions, listTileDates, locateBodies, zoneHistograms, type Tile, type WaterBodyRaw,
 } from '../ee/discovery/scanTile.js';
 import { fromEeFixedHistogram, otsu } from '../ee/s2/otsu.js';
 import { PARAMS } from '../ee/s2/params.js';
@@ -148,6 +148,17 @@ export async function estimateScan(tile: Tile, o: Pick<ScanOptions, 'start' | 'e
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** An Earth Engine request, retried up to twice after 30 s: requests time out or are cut off when Earth Engine is busy. */
+async function withRetry<T>(label: string, f: () => Promise<T>, log: (s: string) => void): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await f(); } catch (e) {
+      if (attempt > 2) throw e;
+      log(`${label} failed (${(e as Error).message}); retry ${attempt} of 2 in 30 s`);
+      await new Promise((r) => setTimeout(r, 30_000));
+    }
+  }
+}
+
 /** Run async jobs with at most `n` in flight; results in input order. */
 async function pool<T, R>(items: T[], n: number, f: (x: T, i: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -205,12 +216,17 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const located = await pool(chunks, 3, async (ch) => {
       const ds = usable.filter((d) => d.date >= ch.from && d.date < addDays(ch.to, L.windowDays));
       const run = () => locateBodies(evaluate, tile, ds, { minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value, seedMndwiMin: L.seedMndwiMin, nirMax: L.nirMax, windows: ch.windows, minSeedScenes: L.minSeedScenes, minSeedShare: L.minSeedShare, minPixels });
-      // One retry: a chunk can time out when Earth Engine is busy.
-      const r = await run().catch((e: Error) => { log(`locating ${ch.from}..${ch.to} failed (${e.message}); retrying once`); return run(); });
+      const r = await withRetry(`locating ${ch.from}..${ch.to}`, run, log);
       log(`located ${ch.from}..${ch.to}: ${r.bodies.length} outlines from ${ds.length} dates (${r.tooSmall} pieces too small) [${mins()} min]`);
       return r;
     });
-    const raw = located.flatMap((r) => r.bodies);
+    // Steep outlines are dropped BEFORE merging (0.3.0): lakes sit on flat ground, so wet snow and
+    // shadow on steep slopes cannot glue lakes together, and a growing lake stays one body.
+    const locatedAll = located.flatMap((r) => r.bodies);
+    const isSteep = (q: WaterBodyRaw) => q.slopeMedian !== null && q.slopeMedian > p.maxMedianSlopeDeg;
+    const raw = locatedAll.filter((q) => !isSteep(q));
+    const steepOutlines = locatedAll.length - raw.length;
+    log(`outlines: ${locatedAll.length} located, ${steepOutlines} dropped as steep (median slope > ${p.maxMedianSlopeDeg}°), ${raw.length} merged`);
     const tooSmallPieces = located.reduce((a, r) => a + r.tooSmall, 0);
 
     // 3. merge into bodies, largest outline first: an outline joins the first body whose LARGEST
@@ -310,7 +326,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       const ee1 = eeUsage();
       return {
         locateOnly: true, tile, inputs, locating: { ...L, minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value }, locatingCheck,
-        bodies: { locatedOutlines: raw.length, tooSmallPiecesAtLocating: tooSmallPieces, merged: bodies.length, removedByFilter: byFilter, toFollow: kept.length },
+        bodies: { locatedOutlines: locatedAll.length, steepOutlinesDropped: steepOutlines, tooSmallPiecesAtLocating: tooSmallPieces, merged: bodies.length, removedByFilter: byFilter, toFollow: kept.length },
         toFollow: kept.map((b) => ({ bodyId: b.id, centroid: centroidOf(b.largest.geometry), areaM2: Math.round(areaM2(b.largest.geometry)), medianSlopeDeg: wmedianSlope(b), elev: wmean(b, 'elev'), glo: gloMatch(b.largest.geometry) })),
         // Every merged body's located outlines and what happened to it (for comparing locating settings by overlap).
         outlines: bodies.map((b) => ({
@@ -331,15 +347,16 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       const h = PARAMS.histogram;
       let done = 0;
       await pool(batches, 4, async (batch) => {
-        const hs = await zoneHistograms(evaluate, tile, batch, kept.map((b) => ({ id: b.id, zone: b.zone })));
+        const label = `dates ${batch[0]!.date}..${batch.at(-1)!.date}`;
+        const hs = await withRetry(`histograms for ${label}`, () => zoneHistograms(evaluate, tile, batch, kept.map((b) => ({ id: b.id, zone: b.zone }))), log);
         for (const r of hs) {
           const res = otsu(fromEeFixedHistogram(r.hist, h.min, h.max, h.bins), PARAMS.otsu);
           thr.set(`${r.bodyId}|${r.date}`, { threshold: res.separable && res.threshold !== null ? res.threshold : null, separability: +res.separability.toFixed(3) });
         }
-        const rows = await bodyDateStats(evaluate, tile, batch.map((d) => ({
+        const rows = await withRetry(`counts for ${label}`, () => bodyDateStats(evaluate, tile, batch.map((d) => ({
           date: d.date, sceneIds: d.sceneIds,
           bodies: kept.map((b) => ({ id: b.id, footprint: b.footprint, threshold: thr.get(`${b.id}|${d.date}`)?.threshold ?? null })),
-        })));
+        }))), log);
         for (const r of rows) {
           const t = thr.get(`${r.bodyId}|${r.date}`);
           stats.set(r.bodyId, [...(stats.get(r.bodyId) ?? []), sceneState({ ...r, separable: t?.threshold != null }, p)]);
@@ -353,7 +370,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const summer = usable.filter((d) => d.date.startsWith(String(lastFullYear)) && [7, 8, 9, 10].includes(Number(d.date.slice(5, 7))));
     const ice = new Map<string, number | null>();
     if (kept.length && summer.length) {
-      const r = await bodyGlacierContext(evaluate, tile, summer, kept.map((b) => ({ id: b.id, footprint: b.footprint })), { perennialShare: C.glacier.value.perennialIceShare, adjacencyM: C.glacier.value.adjacencyM });
+      const r = await withRetry('glacier context', () => bodyGlacierContext(evaluate, tile, summer, kept.map((b) => ({ id: b.id, footprint: b.footprint })), { perennialShare: C.glacier.value.perennialIceShare, adjacencyM: C.glacier.value.adjacencyM }), log);
       for (const x of r) ice.set(x.bodyId, x.perennialIceShare ?? null);
     }
 
@@ -375,7 +392,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const outlines = new Map<string, { geometry: LakeGeometry | null; pixels: number }>();
     const reqs = survivors.flatMap((s) => s.c.evidenceDates.map((date) => ({ key: `${s.b.id}|${date}`, sceneIds: datedBy.get(date)!.sceneIds, threshold: thr.get(`${s.b.id}|${date}`)!.threshold!, footprint: s.b.footprint })));
     for (let i = 0; i < reqs.length; i += 30) {
-      for (const r of await evidenceOutlines(evaluate, tile, reqs.slice(i, i + 30))) outlines.set(r.key, { geometry: r.geometry, pixels: Number(r.pixels ?? 0) });
+      for (const r of await withRetry(`evidence outlines ${i}`, () => evidenceOutlines(evaluate, tile, reqs.slice(i, i + 30)), log)) outlines.set(r.key, { geometry: r.geometry ? canonicalRings(r.geometry) : null, pixels: Number(r.pixels ?? 0) });
     }
     const locating = LOCATING(o.locatingOverride);
     const results: Record<string, unknown>[] = [];
@@ -414,7 +431,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     for (const r of removed) byFilter[r.removedBy] = (byFilter[r.removedBy] ?? 0) + 1;
     const thrValues = [...thr.values()];
     const scenes = { inputs, dates: all.length, skippedCloudy: cloudy.length, used: usable.length, bodyDates: thrValues.length, bodyDatesNotSeparable: thrValues.filter((t) => t.threshold === null).length };
-    const bodySummary = { locatedOutlines: raw.length, tooSmallPiecesAtLocating: tooSmallPieces, merged: bodies.length, removedByFilter: byFilter, candidates: survivors.length };
+    const bodySummary = { locatedOutlines: locatedAll.length, steepOutlinesDropped: steepOutlines, tooSmallPiecesAtLocating: tooSmallPieces, merged: bodies.length, removedByFilter: byFilter, candidates: survivors.length };
     const ee1 = eeUsage();
     const earthEngine = { requests: ee1.calls - ee0.calls, failures: ee1.failures - ee0.failures, seconds: Math.round((ee1.totalMs - ee0.totalMs) / 1000) };
     await DiscoveryScanModel.updateOne({ _id: scan!._id }, {
