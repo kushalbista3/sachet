@@ -72,6 +72,8 @@ export interface CandidateDiscovery {
     obscuredScenes: number;
     /** Clear dates whose lake-zone Otsu found no water/land split (water not counted). */
     notSeparableScenes: number;
+    /** Dates with no result because Earth Engine failed after retries (a gap, not an observation). Absent on scans before this field existed. */
+    noResultScenes?: number;
     yearsWithWater: number[];
     firstWater: string | null;
     lastWater: string | null;

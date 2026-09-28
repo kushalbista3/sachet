@@ -20,7 +20,8 @@
     "export-backup": "tsx --env-file-if-exists=.env src/scripts/exportBackup.ts",
     "timeseries-all": "tsx --env-file-if-exists=.env src/scripts/buildAllTimeSeries.ts",
     "growth-all": "tsx --env-file-if-exists=.env src/scripts/runGrowthAll.ts",
-    "compare-glo": "tsx --env-file-if-exists=.env src/scripts/compareGlo.ts"
+    "compare-glo": "tsx --env-file-if-exists=.env src/scripts/compareGlo.ts",
+    "storage-stats": "tsx --env-file-if-exists=.env src/scripts/storageStats.ts"
   },
   "dependencies": {
     "@google/earthengine": "^1.7.45",

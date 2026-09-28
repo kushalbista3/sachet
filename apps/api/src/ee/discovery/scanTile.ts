@@ -81,21 +81,29 @@ export async function listTileDates(evaluate: Evaluator, tile: Tile, start: stri
 }
 
 /**
- * Catalog state of the inputs: the latest ingestion time (system:version) of the Level-2A
- * granules and of their Cloud Score+ images. Earth Engine cannot pin an older version of a
- * collection, so a scan records which state it read (the catalog was re-versioned on
- * 25 Sep 2026 and a few locate outlines changed).
+ * What the inputs are, per granule: the Level-2A PRODUCT_ID (ESA product: processing baseline and
+ * generation time; it changes only when ESA reprocesses) and the Cloud Score+ image's
+ * DATE_PRODUCT_GENERATED and MODEL_VERSION. These identify content and are part of every
+ * per-date cache key (`byScene`; not stored on the scan record).
+ * The latest system:version is recorded too, but it is NOT a content version: on 28 Sep 2026
+ * every image in both collections carried the same value, and it moved from ~20:21 to ~21:21 UTC
+ * with no content change (a catalog-wide restamp). Keying on it made every rerun recompute
+ * everything.
  */
 export async function inputVersions(evaluate: Evaluator, sceneIds: string[]) {
-  const r = await evaluate<{ s2: number[]; cs: number[] }>(() => {
+  const r = await evaluate<{ s2: [string, number, string | null][]; cs: [string, number, string | null, string | null][] }>(() => {
     const f = ee.Filter.inList('system:index', sceneIds);
+    const cols = (id: string, props: string[]) => ee.ImageCollection(id).filter(f).reduceColumns(ee.Reducer.toList(props.length), props).get('list');
     return ee.Dictionary({
-      s2: ee.ImageCollection(S2_COLLECTION).filter(f).aggregate_array('system:version'),
-      cs: ee.ImageCollection(CS_PLUS_COLLECTION).filter(f).aggregate_array('system:version'),
+      s2: cols(S2_COLLECTION, ['system:index', 'system:version', 'PRODUCT_ID']),
+      cs: cols(CS_PLUS_COLLECTION, ['system:index', 'system:version', 'DATE_PRODUCT_GENERATED', 'MODEL_VERSION']),
     });
   }, LONG);
-  const iso = (xs: number[]) => (xs.length ? new Date(Math.max(...xs) / 1000).toISOString() : null);
-  return { granules: sceneIds.length, s2Images: r.s2.length, s2LatestVersion: iso(r.s2), csPlusImages: r.cs.length, csPlusLatestVersion: iso(r.cs) };
+  const iso = (xs: { 1: number }[]) => (xs.length ? new Date(Math.max(...xs.map((x) => x[1])) / 1000).toISOString() : null);
+  const s2 = new Map(r.s2.map((x) => [x[0], x[2] ?? null]));
+  const cs = new Map(r.cs.map((x) => [x[0], { generated: x[2] ?? null, model: x[3] ?? null }]));
+  const byScene = new Map(sceneIds.map((id) => [id, { s2ProductId: s2.get(id) ?? null, csPlusGenerated: cs.get(id)?.generated ?? null, csPlusModelVersion: cs.get(id)?.model ?? null }]));
+  return { granules: sceneIds.length, s2Images: r.s2.length, s2LatestVersion: iso(r.s2), csPlusImages: r.cs.length, csPlusLatestVersion: iso(r.cs), byScene };
 }
 
 /** Per-date image: mndwi, nir (reflectance), water-eligible clear pixels, snow/ice, obscured; granules masked first, then mosaicked. */

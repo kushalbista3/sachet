@@ -17,6 +17,8 @@ const EnvSchema = z.object({
   DISMISSAL_AREA_CHANGE: z.coerce.number().positive().default(0.5),
   /** Dismissal suppression: overlap (IoU) below which a dismissed water body resurfaces. */
   DISMISSAL_MIN_IOU: z.coerce.number().min(0).max(1).default(0.5),
+  /** Folder for discovery lake-zone histogram files (default: <repo>/runs/discovery/histograms). */
+  DISCOVERY_HISTOGRAM_DIR: optionalString,
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -1,6 +1,6 @@
 /** Discovery rules (pure): scene states, filters, STABLE_NEW / EMERGING. Synthetic numbers only. */
 import { canonicalRings } from '../src/ee/discovery/scanTile.js';
-import { classifyBody, latestRun, sceneState, thin, type BodyDate, type BodyFacts, type DiscoveryParams } from '../src/analysis/discovery.js';
+import { classifyBody, latestRun, noResultRow, sceneState, thin, type BodyDate, type BodyFacts, type DiscoveryParams } from '../src/analysis/discovery.js';
 
 const p: DiscoveryParams = {
   minAreaM2: 10000, maxMedianSlopeDeg: 12,
@@ -30,6 +30,12 @@ describe('scene state', () => {
     expect(sceneState(d('2024-01-12', 0, { clear: 900, snow: 1100, separable: false }), p).state).toBe('frozen');
     const r = rows([d('2026-01-01', 1500), d('2026-02-01', 1550), d('2026-02-10', 0, { separable: false }), d('2026-03-01', 1600)]);
     expect(latestRun(r).map((x) => x.date)).toEqual(['2026-01-01', '2026-02-01', '2026-03-01']);
+  });
+  test('a date with no result (Earth Engine failed) neither extends nor breaks a run, and is counted', () => {
+    const r = [...rows([d('2026-01-01', 1500), d('2026-02-01', 1550)]), noResultRow('2026-02-10'), ...rows([d('2026-03-01', 1600)]), noResultRow('2026-03-10')];
+    expect(noResultRow('2026-02-10').state).toBe('no_result');
+    expect(latestRun(r).map((x) => x.date)).toEqual(['2026-01-01', '2026-02-01', '2026-03-01']);
+    expect(classifyBody(facts(), r, p).summary).toMatchObject({ noResultScenes: 2, waterScenes: 3, obscuredScenes: 0 });
   });
 });
 

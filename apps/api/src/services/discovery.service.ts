@@ -11,19 +11,22 @@ import booleanIntersects from '@turf/boolean-intersects';
 import mongoose from 'mongoose';
 import type { CandidateInventory, FilterResult, LakeGeometry } from '@sachet/shared';
 import { z } from 'zod';
-import { classifyBody, sceneState, type BodyFacts, type DiscoveryParams, type SceneRow } from '../analysis/discovery.js';
+import { classifyBody, noResultRow, sceneState, type BodyFacts, type DiscoveryParams, type SceneRow } from '../analysis/discovery.js';
 import { eeUsage, ensureEarthEngine, evaluate } from '../ee/earthEngine.service.js';
 import {
   bodyDateStats, bodyGlacierContext, canonicalRings, elevationsAt, evidenceOutlines, inputVersions, listTileDates, locateBodies, zoneHistograms, type Tile, type WaterBodyRaw,
 } from '../ee/discovery/scanTile.js';
-import { fromEeFixedHistogram, otsu } from '../ee/s2/otsu.js';
-import { PARAMS } from '../ee/s2/params.js';
+import { CS_PLUS, CS_PLUS_COLLECTION, DEFAULT_RULES, DEM_COLLECTION, METHOD_VERSION as S2_METHOD_VERSION, PARAMS, S2_COLLECTION } from '../ee/s2/params.js';
 import { CandidateModel } from '../models/candidate.model.js';
+import { DiscoveryBodySetModel } from '../models/discoveryBodySet.model.js';
 import { DiscoveryScanModel } from '../models/discoveryScan.model.js';
 import { LakeModel } from '../models/lake.model.js';
 import { withLakeName } from '../registry/lakeNames.js';
 import { areaM2 } from '../registry/geometry.js';
+import { histogramRoot } from '../storage/histogramFiles.js';
+import { contentHash } from '../storage/measurementStorage.js';
 import { ingestDetection, type Detection } from './candidate.service.js';
+import { pool, runDates, withRetry } from './discoveryDates.js';
 import { findRegistryLakesAt } from './registry.service.js';
 
 // ---- configuration ----
@@ -128,6 +131,8 @@ export interface ScanOptions {
   /** Replace locating values (experiments; recorded in the report). */
   locatingOverride?: Partial<typeof C.locating.value>;
   log?: (s: string) => void;
+  /** Stop after the dates in flight (their results are stored); the scan record says interrupted. */
+  signal?: AbortSignal;
 }
 
 export function tileGrid(lon: number, lat: number): Tile {
@@ -148,26 +153,15 @@ export async function estimateScan(tile: Tile, o: Pick<ScanOptions, 'start' | 'e
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-/** An Earth Engine request, retried up to twice after 30 s: requests time out or are cut off when Earth Engine is busy. */
-async function withRetry<T>(label: string, f: () => Promise<T>, log: (s: string) => void): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try { return await f(); } catch (e) {
-      if (attempt > 2) throw e;
-      log(`${label} failed (${(e as Error).message}); retry ${attempt} of 2 in 30 s`);
-      await new Promise((r) => setTimeout(r, 30_000));
-    }
-  }
-}
-
-/** Run async jobs with at most `n` in flight; results in input order. */
-async function pool<T, R>(items: T[], n: number, f: (x: T, i: number) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
-    while (next < items.length) { const i = next++; out[i] = await f(items[i]!, i); }
-  }));
-  return out;
-}
+/**
+ * Everything in the S2 method that shapes a lake-zone histogram (masking, resolution, bins,
+ * collections), without the Otsu criteria (those are keyed separately).
+ */
+const { otsu: _otsu, ...HIST_PARAMS } = PARAMS;
+export const DISCOVERY_PARAMS_HASH = contentHash({
+  params: HIST_PARAMS, rules: DEFAULT_RULES, csPlus: CS_PLUS,
+  collections: { s2: S2_COLLECTION, csPlus: CS_PLUS_COLLECTION, dem: DEM_COLLECTION },
+});
 
 /** Lake zone as in the method: footprint + max(min buffer, factor × equivalent radius). */
 function zoneOf(footprint: LakeGeometry): LakeGeometry {
@@ -199,7 +193,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const cloudy = all.filter((d) => (d.minCloudyPercent ?? 0) >= C.sceneCloudyMax.value);
     const usable = all.filter((d) => !cloudy.includes(d));
     log(`dates: ${all.length} (${cloudy.length} skipped: every granule ≥ ${C.sceneCloudyMax.value}% cloudy)`);
-    const inputs = await inputVersions(evaluate, usable.flatMap((d) => d.sceneIds));
+    const { byScene, ...inputs } = await inputVersions(evaluate, usable.flatMap((d) => d.sceneIds));
     log(`inputs: ${inputs.s2Images}/${inputs.granules} Level-2A granules (latest version ${inputs.s2LatestVersion}), ${inputs.csPlusImages} Cloud Score+ (latest ${inputs.csPlusLatestVersion})`);
 
     // 2. locate, in half-year chunks of window starts (each chunk also reads the 90 days after it)
@@ -337,33 +331,42 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       };
     }
 
-    // 6. per date and body: Otsu over the lake zone, then counts in the footprint at that threshold
+    // 6. per date and body: Otsu over the lake zone, then counts in the footprint at that
+    // threshold. Resumable: each date is stored as soon as it is done (discovery_dates, histograms
+    // to local files) and skipped on a rerun with the same inputs; a date that still fails after
+    // retries is a gap (no_result for every body), never an abort.
     const thr = new Map<string, Thr>(); // `${bodyId}|${date}`
     const stats = new Map<string, SceneRow[]>();
+    const bodySet = kept.map((b) => ({ id: b.id, footprint: b.footprint, zone: b.zone }));
+    const bodySetHash = contentHash({ tileId: tile.id, bodies: bodySet });
+    let dateStep = { cached: 0, computed: 0, histogramsFromDisk: 0, gaps: [] as { date: string; stage: string; error: string }[] };
     if (kept.length) {
-      const perReq = Math.max(1, Math.min(10, Math.floor(400 / kept.length)));
-      const batches: typeof usable[] = [];
-      for (let i = 0; i < usable.length; i += perReq) batches.push(usable.slice(i, i + perReq));
-      const h = PARAMS.histogram;
-      let done = 0;
-      await pool(batches, 4, async (batch) => {
-        const label = `dates ${batch[0]!.date}..${batch.at(-1)!.date}`;
-        const hs = await withRetry(`histograms for ${label}`, () => zoneHistograms(evaluate, tile, batch, kept.map((b) => ({ id: b.id, zone: b.zone }))), log);
-        for (const r of hs) {
-          const res = otsu(fromEeFixedHistogram(r.hist, h.min, h.max, h.bins), PARAMS.otsu);
-          thr.set(`${r.bodyId}|${r.date}`, { threshold: res.separable && res.threshold !== null ? res.threshold : null, separability: +res.separability.toFixed(3) });
-        }
-        const rows = await withRetry(`counts for ${label}`, () => bodyDateStats(evaluate, tile, batch.map((d) => ({
-          date: d.date, sceneIds: d.sceneIds,
-          bodies: kept.map((b) => ({ id: b.id, footprint: b.footprint, threshold: thr.get(`${b.id}|${d.date}`)?.threshold ?? null })),
-        }))), log);
-        for (const r of rows) {
-          const t = thr.get(`${r.bodyId}|${r.date}`);
-          stats.set(r.bodyId, [...(stats.get(r.bodyId) ?? []), sceneState({ ...r, separable: t?.threshold != null }, p)]);
-        }
-        done += batch.length;
-        if (done % 50 < batch.length) log(`per-body thresholds and counts: ${done}/${usable.length} dates [${mins()} min]`);
+      // Stored dates are reused only for the same body set. New acquisitions inside the locating
+      // period, or a catalog re-version, can change it: say so rather than silently recompute.
+      const previous = await DiscoveryBodySetModel.findOne({ tileId: tile.id }, { _id: 1, createdAt: 1, n: { $size: '$bodies' } }).sort({ createdAt: -1 }).lean();
+      if (previous && previous._id !== bodySetHash) log(`body set differs from the one stored ${previous.createdAt.toISOString()} (${(previous as { n?: number }).n} bodies, now ${kept.length}): dates stored for it are not reused`);
+      await DiscoveryBodySetModel.updateOne({ _id: bodySetHash }, { $setOnInsert: { tileId: tile.id, configVersion: C.version, bodies: bodySet, createdAt: new Date() } }, { upsert: true });
+      const r = await runDates({
+        ctx: { tileId: tile.id, discoveryVersion: C.version, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu, bodySetHash },
+        dates: usable.map((d) => ({ date: d.date, sceneIds: d.sceneIds, inputs: d.sceneIds.map((id) => ({ sceneId: id, ...(byScene.get(id) ?? { s2ProductId: null, csPlusGenerated: null, csPlusModelVersion: null }) })) })),
+        bodyIds: kept.map((b) => b.id),
+        fetch: {
+          histograms: (ds) => zoneHistograms(evaluate, tile, ds, kept.map((b) => ({ id: b.id, zone: b.zone }))),
+          counts: (ds) => bodyDateStats(evaluate, tile, ds.map((d) => ({ date: d.date, sceneIds: d.sceneIds, bodies: kept.map((b) => ({ id: b.id, footprint: b.footprint, threshold: d.thresholds.get(b.id) ?? null })) }))),
+        },
+        histogram: PARAMS.histogram, otsuCriteria: PARAMS.otsu, histogramRoot: histogramRoot(),
+        signal: o.signal, log, progressEvery: 10,
       });
+      const add = (bodyId: string, row: SceneRow) => { const xs = stats.get(bodyId); if (xs) xs.push(row); else stats.set(bodyId, [row]); };
+      for (const [date, rows] of r.results) {
+        for (const row of rows) {
+          thr.set(`${row.bodyId}|${date}`, { threshold: row.threshold, separability: row.separability });
+          const { bodyId, threshold, separability: _s, ...counts } = row;
+          add(bodyId, sceneState({ date, ...counts, separable: threshold != null }, p));
+        }
+      }
+      for (const g of r.gaps) for (const b of kept) add(b.id, noResultRow(g.date));
+      dateStep = { cached: r.cached, computed: r.computed, histogramsFromDisk: r.histogramsFromDisk, gaps: r.gaps };
     }
     const years = [...new Set(usable.map((d) => Number(d.date.slice(0, 4))))];
     const lastFullYear = Math.min(new Date(o.end).getUTCFullYear() - 1, Math.max(...years));
@@ -430,7 +433,12 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const byFilter: Record<string, number> = {};
     for (const r of removed) byFilter[r.removedBy] = (byFilter[r.removedBy] ?? 0) + 1;
     const thrValues = [...thr.values()];
-    const scenes = { inputs, dates: all.length, skippedCloudy: cloudy.length, used: usable.length, bodyDates: thrValues.length, bodyDatesNotSeparable: thrValues.filter((t) => t.threshold === null).length };
+    const scenes = {
+      inputs, dates: all.length, skippedCloudy: cloudy.length, used: usable.length, bodyDates: thrValues.length, bodyDatesNotSeparable: thrValues.filter((t) => t.threshold === null).length,
+      bodySetHash, storedEarlier: dateStep.cached, computed: dateStep.computed, histogramsFromDisk: dateStep.histogramsFromDisk,
+      // Dates with no result (Earth Engine failed after retries): gaps, recorded per date in discovery_dates.
+      gaps: dateStep.gaps,
+    };
     const bodySummary = { locatedOutlines: locatedAll.length, steepOutlinesDropped: steepOutlines, tooSmallPiecesAtLocating: tooSmallPieces, merged: bodies.length, removedByFilter: byFilter, candidates: survivors.length };
     const ee1 = eeUsage();
     const earthEngine = { requests: ee1.calls - ee0.calls, failures: ee1.failures - ee0.failures, seconds: Math.round((ee1.totalMs - ee0.totalMs) / 1000) };

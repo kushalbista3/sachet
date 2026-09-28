@@ -39,7 +39,7 @@ const usable = all.filter((d) => (d.minCloudyPercent ?? 0) < C.sceneCloudyMax.va
 const windows: [string, string][] = [];
 for (let ws = '2016-01-01'; ws < to; ws = addDays(ws, L.windowStepDays)) if (ws >= from) windows.push([ws, addDays(ws, L.windowDays)]);
 const minPixels = Math.ceil((0.5 * C.minAreaM2.value) / C.detectionScaleM.value ** 2);
-console.log(JSON.stringify({ tile: tile.id, chunk: `${from}..${to}`, dates: usable.length, inputs: await inputVersions(evaluate, usable.flatMap((d) => d.sceneIds)) }));
+console.log(JSON.stringify({ tile: tile.id, chunk: `${from}..${to}`, dates: usable.length, inputs: (({ byScene: _b, ...summary }) => summary)(await inputVersions(evaluate, usable.flatMap((d) => d.sceneIds))) }));
 const one = async (i: number) => {
   const t0 = Date.now();
   const r = await locateBodies(evaluate, tile, usable, { minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value, seedMndwiMin: L.seedMndwiMin, nirMax: L.nirMax, windows, minSeedScenes: L.minSeedScenes, minSeedShare: L.minSeedShare, minPixels });

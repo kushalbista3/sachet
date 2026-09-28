@@ -17,7 +17,8 @@ export interface DiscoveryParams {
   edgeResolutionM: number;
 }
 
-export type SceneState = 'water' | 'no_water' | 'frozen' | 'partly_frozen' | 'obscured' | 'not_separable';
+/** no_result: Earth Engine failed for that date after retries (a gap, not an observation). */
+export type SceneState = 'water' | 'no_water' | 'frozen' | 'partly_frozen' | 'obscured' | 'not_separable' | 'no_result';
 
 export interface BodyDate {
   date: string;
@@ -60,6 +61,11 @@ export function sceneState(s: BodyDate, p: DiscoveryParams): SceneRow {
   return { ...base, state: areaM2 >= p.minAreaM2 ? 'water' : 'no_water' };
 }
 
+/** A date with no result (Earth Engine failed after retries): no counts, never water or no water. */
+export function noResultRow(date: string): SceneRow {
+  return { date, water: 0, clear: 0, snow: 0, obscured: 0, total: 0, state: 'no_result', areaM2: 0, sigmaM2: 0 };
+}
+
 export interface BodyFacts {
   maxAreaM2: number;
   medianSlopeDeg: number | null;
@@ -79,6 +85,7 @@ export interface Classification {
     partlyFrozenScenes: number;
     obscuredScenes: number;
     notSeparableScenes: number;
+    noResultScenes: number;
     yearsWithWater: number[];
     firstWater: string | null;
     lastWater: string | null;
@@ -91,8 +98,8 @@ export interface Classification {
 
 /**
  * The most recent run of water observations: consecutive clear observations with water, ending
- * at the latest clear (non-obscured, non-frozen) observation. Frozen, partly frozen, obscured and
- * not-separable dates neither extend nor break the run; a clear date without water ends it.
+ * at the latest clear (non-obscured, non-frozen) observation. Frozen, partly frozen, obscured,
+ * not-separable and no-result dates neither extend nor break the run; a clear date without water ends it.
  */
 export function latestRun(rows: SceneRow[]): SceneRow[] {
   const informative = rows.filter((r) => r.state === 'water' || r.state === 'no_water');
@@ -136,6 +143,7 @@ export function classifyBody(facts: BodyFacts, rowsIn: SceneRow[], p: DiscoveryP
     partlyFrozenScenes: rows.filter((r) => r.state === 'partly_frozen').length,
     obscuredScenes: rows.filter((r) => r.state === 'obscured').length,
     notSeparableScenes: rows.filter((r) => r.state === 'not_separable').length,
+    noResultScenes: rows.filter((r) => r.state === 'no_result').length,
     yearsWithWater: years,
     firstWater: water[0]?.date ?? null,
     lastWater: water.at(-1)?.date ?? null,

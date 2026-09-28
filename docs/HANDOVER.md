@@ -1,6 +1,6 @@
 # Sachet (सचेत) — handover
 
-State as of **25 Sep 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
+State as of **29 Sep 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
 provenance on every number, gaps are data, language rules, one phase at a time, UI design
 rules). This file says what exists, why, and what comes next.
 
@@ -71,6 +71,8 @@ docs/           this file, experiments/
 | `measurement_marks` | Invalid marks (1: a catalog scene with a world-covering footprint) |
 | `candidates`, `lineage_events` | Discovery and merge/split (empty so far) |
 | `discovery_scans` | One append-only record per tile scan: params, scene counts, every body and the filter that removed it, Earth Engine usage (new; none stored yet — only locate-only runs so far) |
+| `discovery_dates` | Per tile and date of a discovery scan: each followed body's Otsu threshold and pixel counts, or a gap with its Earth Engine error; keyed by inputs (see "Phase 4.5: resumable per-date step") |
+| `discovery_body_sets` | The bodies a scan follows (footprints + lake zones), once per content hash |
 
 Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 under 1.0.0 (kept, excluded); 5,471 polygons; **157.8 MB of the 512 MB free tier** (`dataSize + indexSize`; 75.8 MB compressed on disk). Every current-method record is reconstructable (`GET /api/measurements/:id` resolves params and polygons).
 
@@ -112,14 +114,15 @@ npm run build -w @sachet/shared
 cp apps/api/.env.example apps/api/.env      # then fill in (see below)
 cd apps/api && PORT=3099 npm run dev        # API
 cd apps/web && API_PORT=3099 npx ng serve --port 4200   # viewer
-cd apps/api && npm test                     # 21 suites, in-memory MongoDB; uses /opt/homebrew/bin/mongod or MONGOMS_SYSTEM_BINARY
+cd apps/api && npm test                     # 23 suites, in-memory MongoDB; uses /opt/homebrew/bin/mongod or MONGOMS_SYSTEM_BINARY
 ```
 `.env` needs `PORT`, `MONGODB_URI` (Atlas SRV string), `EE_PROJECT_ID` (`sachet-509601`) and
 `EE_SERVICE_ACCOUNT_KEY_PATH` (**absolute path** to the service-account JSON key; update it on a
 new machine). The key file must never be committed (`.gitignore` covers it).
 
 Useful commands (in `apps/api`): `timeseries`, `timeseries-all`, `growth`, `growth-all`,
-`compare-glo`, `scan-tile`, `repeat-locate`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`.
+`compare-glo`, `scan-tile`, `repeat-locate`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`,
+`storage-stats`.
 Screenshots: `node scripts/dev/screenshot.mjs <outDir> "<path>|1440|900|name.png|120000"`.
 
 ## Phase 4.5 status: discovery of new lakes (in progress)
@@ -195,6 +198,13 @@ re-versioning every Level-2A and Cloud Score+ image in these chunks at 13:15–1
 runs either side matched exactly. Correlated, not proven. Earth Engine cannot pin a collection
 version, so every scan now records the inputs' latest `system:version` (S2 and Cloud Score+) and
 image counts. 5 of 2,495 granules in the Imja tile have no Cloud Score+ image (treated as cloud).
+**Correction (29 Sep):** `system:version` is not a per-image content version. On 28 Sep every
+image in both collections over the Imja tile (2,515 Level-2A) carried one and the same value, and
+it moved from ~20:21 to ~21:21 UTC with no content change: the locate step reproduced exactly
+(27,309 outlines, 485 bodies, same body-set hash). The 25 Sep "re-versioning" was most likely the
+same kind of routine restamp, so it does not explain the 2 changed chunks; that difference is
+unexplained. Content is identified by the Level-2A `PRODUCT_ID` (processing baseline + ESA
+generation time) and the Cloud Score+ `DATE_PRODUCT_GENERATED` / `MODEL_VERSION`.
 
 **Labels:** discovery candidates carry `discovery.inventory`: "Not in GLO or Sachet's registry"
 (listed first in review) or "Known lake (in GLO), not yet in Sachet's registry". Other
@@ -220,10 +230,70 @@ aborted at ~120/633 when one date (2019-12-24) failed 3 times (Earth Engine "Ple
 then two 280 s timeouts). Nothing is kept between dates, so each abort lost all work. No
 candidates stored; both scan records carry the error. Earth Engine also returned HTTP 502 twice.
 
-**Next:** make the per-date step resumable and robust before retrying: (1) cache each date's
-per-body histograms/counts in MongoDB (CLAUDE.md: never recompute a scene already measured), so
-a rerun continues where it stopped; (2) a date that still fails after retries is recorded as a gap
-(no clear observation, reason: Earth Engine failure) instead of aborting the scan; (3) consider
-Earth Engine batch exports for this step (CLAUDE.md prefers them for long series; needs an export
-destination the maintainer confirms). Then run the full Imja scan, review candidates by hand
-(report misses and false positives honestly), then propose tiling with the Earth Engine cost.
+**Resumable per-date step (done; see below).** Batch exports were not evaluated (maintainer: not now).
+
+## Phase 4.5: resumable per-date step
+The per-date step (lake-zone histogram → Otsu in Node → pixel counts at that threshold, for every
+followed body) now stores each date as soon as it is done, and a rerun skips stored dates.
+- **Atlas, `discovery_dates`**: one record per tile, date and `cacheKey`, holding each body's
+  threshold, separability and water/clear/snow/obscured/total counts, or a **gap**
+  (`reason: 'earth_engine_failure'`, with every failure's stage, error and attempts, kept for audit
+  after a later success). A date that still fails after its retries is a gap, never an abort. It
+  becomes `no_result` for every body: it neither extends nor breaks an EMERGING run, and it is
+  counted in the candidate summary (`noResultScenes`). The viewer does not show it yet.
+- **Keys**: `histKey` hashes the tile, the date, each granule's Level-2A `PRODUCT_ID` and Cloud
+  Score+ `DATE_PRODUCT_GENERATED` + `MODEL_VERSION` (record format 2; format 1 keyed on
+  `system:version`, a catalog-wide restamp, and never matched a rerun: see "Correction" above),
+  the body set, the S2 method version and its masking/resolution/histogram
+  parameters. `cacheKey` adds the discovery config version and the Otsu parameters. Any change
+  is a cache miss, and old records stay.
+- **`discovery_body_sets`**: the followed bodies' footprints and lake zones, stored once per
+  hash, so every stored row traces to the geometry it was measured over.
+- **Histograms on local disk, not Atlas** (maintainer decision): one gzip JSON per tile and date
+  under `runs/discovery/histograms/<tile>/<date>_<histKey12>.json.gz` (`DISCOVERY_HISTOGRAM_DIR`
+  overrides), trimmed to non-zero bins. The Atlas record keeps its path, size and SHA-256.
+  - A file is reused only if its hash matches, e.g. after a counts-stage gap, or when only the
+    Otsu parameters change (recalibrating the separability floor then needs no Earth Engine
+    histograms).
+  - A missing or altered file → Earth Engine is asked again.
+  - Below 1 GiB free disk the file is not written, the record says `low_disk`, and the scan goes on.
+  - `runs/` is not in git and not backed up: losing it only costs Earth Engine requests.
+- **Stopping**: Ctrl-C / SIGTERM lets the dates in flight finish and be stored, then the scan
+  record says "interrupted by operator after N of M dates". A second signal exits at once. Rerun
+  the same command to continue.
+- **Limit: the body set must match.** Stored dates are reused only for the same body set.
+  - The locate step reads every date up to `--end`, so a new Sentinel-2 acquisition, or products
+    reprocessed by ESA, can change the located bodies. Then no stored date is reused (the scan
+    logs "body set differs").
+  - **Use a fixed `--end` for a scan you intend to resume** (the default is "tomorrow").
+  - Keying rows per body geometry, rather than per body set, would make this robust; not built.
+- `npm run storage-stats`: dataSize/indexSize per collection and the total against 512 MB.
+
+**Resume test (Imja tile, 28 Sep, `--dry-run --end 2026-09-29`, logs `runs/discovery/resume-*.log`):**
+- **First attempt failed, and exposed the `system:version` problem.** The key used
+  `system:version`, and the catalog was restamped between runs (`resume-1`/`resume-2`), so run 2
+  reused none of run 1's 24 dates. The keys were switched to product identifiers (record format 2).
+- **Retest with format 2:**
+  - `resume-3` stored 24 dates (20 + 4 in flight after Ctrl-C), 0 gaps. Record: "interrupted by
+    operator after 24 of 634 dates".
+  - `resume-4`, the same command: "24 already stored (skipped), 610 to compute". It computed 14
+    new dates, then stopped the same way.
+  - All 24 earlier records are unchanged (same `_id`, `computedAt`, file hash); no date has two
+    records; 0 gaps.
+  - All 38 histogram files match their recorded SHA-256.
+  - Earth Engine requests: 73 in `resume-3` (25 for locating etc. + 2 × 24 dates); 53 in
+    `resume-4` (the same 25 + 2 × 14 new dates only).
+  - Locating reproduced exactly in all four runs (27,309 outlines, 485 bodies, same body-set hash).
+- **Speed:** about 20 dates per 7–10 min with 4 in flight → roughly 3.5–5 h for the full 634 dates.
+- **Storage, measured:**
+  - One date record is 61.4 KB in Atlas (485 bodies), so the full tile is ~39 MB.
+  - The body set is one 4.2 MB document (estimate was ~1.6 MB).
+  - Histogram files average 48.9 KB per date, so the full tile is ~31 MB on disk.
+  - Atlas total after the test: 159.5 of 512 MB (31.2 %). The full Imja scan will add ~35 MB more.
+- **Left from the failed first attempt:**
+  - 36 format-1 records (~2.2 MB, never matched again) and their ~38 histogram files (~1.9 MB),
+    kept pending a decision.
+  - The run-2 scan record has no `finishedAt`: it was stopped with a second Ctrl-C, which exits
+    without writing the record.
+- **Not done:** the full scan (next step). It will start from the 38 stored dates, if the body set
+  is unchanged.
