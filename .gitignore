@@ -16,6 +16,10 @@ secrets/
 *sachet-509601-94a541079db1.json
 *.pem
 
+# Claude Code: per-machine state and personal settings (shared .claude/ files may be committed)
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+
 # Source data supplied by the maintainer is kept out of git
 data/
 /backups/
