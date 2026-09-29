@@ -102,7 +102,7 @@ Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 und
 - **No scheduled monitoring** yet (Agenda not built); the top bar says so. Runs are started by hand.
 - **No authentication**; reviewer is free text. No review workflow in the UI yet (flags show "Not reviewed yet").
 - **Coverage page** is an honest empty state; not built.
-- Discovery: one full scan of the Imja tile completed as a **dry run** (62 flagged, many with a likely-false-positive signature: see "Finding" under the full-scan section). No candidates stored or sent to review yet. No tiling of the whole area of interest yet.
+- Discovery: one full scan of the Imja tile completed as a **dry run** (62 flagged, many with a likely-false-positive signature: see "Finding" under the full-scan section). **End to end it re-finds only 23 of the 46 GLO lakes > 0.028 km²** (the "46/46" in the locating check measures locating only): 12 are lost to the registry filter's monitored region, 11 to the 0.8 separability floor (Phase 4.6b). No candidates stored or sent to review yet. No tiling of the whole area of interest yet.
 - Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
@@ -369,7 +369,18 @@ per **(date, body)** as soon as it is computed, and a rerun computes only the mi
   (2,490 → 2,492), so that date's key changed and it was correctly recomputed.
 - The scan finished in 16.5 min: 48 Earth Engine requests, **0 gaps**, evidence outlines OK.
   - Registry lakes: **6/6** located and surviving the filters.
-  - GLO lakes > 0.028 km²: **46/46** located and surviving.
+  - GLO lakes > 0.028 km²: 46/46 **located** and surviving the static filters. **Correction (29 Sep):**
+    that check measures the locating step only. **End to end, the scan re-finds only 23 of the 46**
+    GLO lakes: 6 as registry lakes and 17 as candidates. Checked offline from the stored rows; the
+    no-floor reclassification reproduces the scan's 62 candidates exactly. Two causes:
+    - **12 are removed as "in registry" without being registry lakes.** Discovery drops any body
+      that touches a registry lake's *monitored region* (outline + ≥ 1 km, built for measuring that
+      lake), so separate lakes 0.3–2 km from Imja, Hongu 1, Hongu 2, GL086917E27832N and
+      GL086928E27850N are dropped. The largest is GLO_86.938_27.85715 (0.217 km²).
+    - **11 are followed but almost never count as water**: most of their clear dates fail the 0.8
+      separability floor. E.g. GLO_86.86939_27.77145 (0.555 km²): 5 water dates, 188 not
+      separable.
+    - Phase 4.6b addresses both before any threshold floor is chosen.
   - Removed by filter: in registry 55, river 17, too small 334, not persistent 85.
   - **62 flagged for review** (dry run: nothing sent): 33 "Not in GLO or Sachet's registry",
     29 "Known lake (in GLO)". 2 are EMERGING, both GLO lakes: B36 and B193.
