@@ -423,3 +423,43 @@ per **(date, body)** as soon as it is computed, and a rerun computes only the mi
     provenance).
 - Histogram files: 31 MB, 673 files.
 - Free disk 5.1 GiB.
+
+## Phase 4.6b: discovery recall, core-zone pilot (not adopted)
+Context: end to end the 29 Sep scan re-finds 24/46 GLO lakes (23 credible). 11 of the losses
+come from the registry filter's monitored region, 11 from classification: 10 fail the 0.8
+separability floor because their lake zones are 8–100× the lake, and 1 is frozen.
+
+**Pilot** (29 Sep, dry run, discovery only; the measurement method was not touched). Code is on
+branch **`pilot/zone-core`** (commit 8450164), not on main.
+- **Rule:** the Otsu zone is seeded from a "typical water" core instead of the largest located
+  outline. The core is the area covered by the body's located outlines in at least half of the
+  half-year periods in which it was located (vectors only). Zone = (core + 30 m) + max(150 m,
+  1 × equivalent radius). The footprint for water counts is unchanged.
+- **Scope:** 56 bodies (the separability losses, 15 passing GLO lakes, 20 unmapped candidates,
+  6 registry-outline-fix bodies) plus the current zones of the 6 registry-fix bodies:
+  60 zone-bodies × 633 dates = 37,980 pairs.
+  - 265 Earth Engine requests, ~3.6 h. The 24 gap dates were retried at 2 dates per request
+    (`--pairs-per-request 120`).
+  - The cores were reproducible (identical keys on the retry).
+  - Rows are in `discovery_dates`. 60 `discovery_bodies` documents carry pilot-only fields
+    (`zoneSource`, `core`, `coreAreaM2`, `coreMaxCoverage`, `derivedFrom`) that main's schema
+    does not declare; that is harmless (main never rewrites them).
+  - Report: `runs/discovery/pilot-zone-report.json`.
+- **Result:**
+  - It recovers 3 of the 11 GLO lakes lost to separability, each with its own body:
+    GLO_86.86939 (0.555 km², B11), GLO_86.80435 (0.308, B18) and GLO_86.88821 (0.072, B39).
+  - 1 passing lake drops (B104: 3 → 2 years with water).
+  - Of 20 current unmapped candidates, only 3 are removed (B94, B38, B98). The 13
+    positive-threshold ones, including B519 at 7,922 m, are unchanged, and so are 4
+    negative-threshold ones (B240, B223, B121, B472).
+- **Why not adopted:** a small gain for a full recompute. The core fixes grossly oversized zones,
+  but the zone is still footprint + max(150 m, 1 × equivalent radius), about 4× the footprint,
+  so small lakes stay at roughly 10–15 % of their zone and separability at 0.5–0.7.
+- **Corrected expectation for the registry-outline fix: 2–3 GLO lakes, not 11.**
+  - The pilot followed 6 of its 48 bodies. Only B33 (GLO_86.938, 0.217 km²; water in 10 years)
+    and B62 (GLO_86.91506, 0.056; 11 years) are clearly recovered; B44 (GLO_86.91386, 0.113) is
+    marginal with 3 years.
+  - B46, B71 and B6 have water on 0–1 dates or years under either zone. B6 is a 10 km² merged
+    body next to Imja covering 3 small lakes.
+  - Registering a body is necessary but not sufficient: separability still limits most of these
+    lakes.
