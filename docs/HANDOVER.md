@@ -37,7 +37,7 @@ docs/           this file, experiments/
 | UI Step 2 | Overview map (EOX Terrain Light), status styles, clustering, preview card, filters |
 | UI Step 3 | Lake page: area history chart, flag evidence, flag records, measurements table, limits box |
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
-| Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence. See "Phase 4.5 status" |
+| Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence; resumable per-(date, body) cache; full Imja scan (dry run). See "Phase 4.5" sections |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -71,8 +71,9 @@ docs/           this file, experiments/
 | `measurement_marks` | Invalid marks (1: a catalog scene with a world-covering footprint) |
 | `candidates`, `lineage_events` | Discovery and merge/split (empty so far) |
 | `discovery_scans` | One append-only record per tile scan: params, scene counts, every body and the filter that removed it, Earth Engine usage (new; none stored yet — only locate-only runs so far) |
-| `discovery_dates` | Per tile and date of a discovery scan: each followed body's Otsu threshold and pixel counts, or a gap with its Earth Engine error; keyed by inputs (see "Phase 4.5: resumable per-date step") |
-| `discovery_body_sets` | The bodies a scan follows (footprints + lake zones), once per content hash |
+| `discovery_dates` | Per tile and date of a discovery scan: per body (by geometry key) its Otsu threshold and pixel counts, plus Earth Engine failures; keyed by inputs (see "Phase 4.5: resumable per-date step") |
+| `discovery_bodies` | Each followed body's footprint and lake zone, once per geometry key |
+| `discovery_body_sets` | Legacy (format 2): two body sets from 28–29 Sep, kept as provenance; no longer written |
 
 Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 under 1.0.0 (kept, excluded); 5,471 polygons; **157.8 MB of the 512 MB free tier** (`dataSize + indexSize`; 75.8 MB compressed on disk). Every current-method record is reconstructable (`GET /api/measurements/:id` resolves params and polygons).
 
@@ -101,7 +102,8 @@ Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 und
 - **No scheduled monitoring** yet (Agenda not built); the top bar says so. Runs are started by hand.
 - **No authentication**; reviewer is free text. No review workflow in the UI yet (flags show "Not reviewed yet").
 - **Coverage page** is an honest empty state; not built.
-- Discovery scanner exists for one tile at a time but has **not yet completed a full (non locate-only) scan**; no candidates stored yet. No tiling of the whole area of interest yet.
+- Discovery: one full scan of the Imja tile completed as a **dry run** (62 flagged, many with a likely-false-positive signature: see "Finding" under the full-scan section). No candidates stored or sent to review yet. No tiling of the whole area of interest yet.
+- Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
 - `apps/api/.env` holds `PORT=3000`, but PostgreSQL on this machine uses 3000, so the API was run with `PORT=3099` and the viewer with `API_PORT=3099`.
@@ -122,7 +124,7 @@ new machine). The key file must never be committed (`.gitignore` covers it).
 
 Useful commands (in `apps/api`): `timeseries`, `timeseries-all`, `growth`, `growth-all`,
 `compare-glo`, `scan-tile`, `repeat-locate`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`,
-`storage-stats`.
+`storage-stats`, `migrate-discovery-dates`.
 Screenshots: `node scripts/dev/screenshot.mjs <outDir> "<path>|1440|900|name.png|120000"`.
 
 ## Phase 4.5 status: discovery of new lakes (in progress)
@@ -232,41 +234,56 @@ candidates stored; both scan records carry the error. Earth Engine also returned
 
 **Resumable per-date step (done; see below).** Batch exports were not evaluated (maintainer: not now).
 
-## Phase 4.5: resumable per-date step
-The per-date step (lake-zone histogram → Otsu in Node → pixel counts at that threshold, for every
-followed body) now stores each date as soon as it is done, and a rerun skips stored dates.
-- **Atlas, `discovery_dates`**: one record per tile, date and `cacheKey`, holding each body's
-  threshold, separability and water/clear/snow/obscured/total counts, or a **gap**
-  (`reason: 'earth_engine_failure'`, with every failure's stage, error and attempts, kept for audit
-  after a later success). A date that still fails after its retries is a gap, never an abort. It
-  becomes `no_result` for every body: it neither extends nor breaks an EMERGING run, and it is
-  counted in the candidate summary (`noResultScenes`). The viewer does not show it yet.
-- **Keys**: `histKey` hashes the tile, the date, each granule's Level-2A `PRODUCT_ID` and Cloud
-  Score+ `DATE_PRODUCT_GENERATED` + `MODEL_VERSION` (record format 2; format 1 keyed on
-  `system:version`, a catalog-wide restamp, and never matched a rerun: see "Correction" above),
-  the body set, the S2 method version and its masking/resolution/histogram
-  parameters. `cacheKey` adds the discovery config version and the Otsu parameters. Any change
-  is a cache miss, and old records stay.
-- **`discovery_body_sets`**: the followed bodies' footprints and lake zones, stored once per
-  hash, so every stored row traces to the geometry it was measured over.
-- **Histograms on local disk, not Atlas** (maintainer decision): one gzip JSON per tile and date
-  under `runs/discovery/histograms/<tile>/<date>_<histKey12>.json.gz` (`DISCOVERY_HISTOGRAM_DIR`
-  overrides), trimmed to non-zero bins. The Atlas record keeps its path, size and SHA-256.
-  - A file is reused only if its hash matches, e.g. after a counts-stage gap, or when only the
-    Otsu parameters change (recalibrating the separability floor then needs no Earth Engine
-    histograms).
-  - A missing or altered file → Earth Engine is asked again.
+## Phase 4.5: resumable per-date step (record format 3: per-body keys)
+The per-date step (lake-zone histogram → Otsu in Node → pixel counts at that threshold) is stored
+per **(date, body)** as soon as it is computed, and a rerun computes only the missing pairs.
+- **A body is its geometry.** `discovery_bodies` stores each followed body once, `_id` = the first
+  16 hex characters of the SHA-256 of its canonical `{ footprint, zone }`. Scan-local IDs (B1…Bn)
+  are for display only; each scan record lists them (`bodies.followed: [{ id, bodyKey }]`).
+  - Why: on 29 Sep one Level-2A date left the catalog and one 2021 locate chunk changed. Locating
+    then gave 481 bodies instead of 485, and under format 2 (keyed by body set) nothing stored
+    was reused, although the two sets share 471 identical geometries.
+- **Atlas, `discovery_dates`**: one record per tile, date and `dateKey`.
+  - `rows: [{ bodyKey, threshold, separability, water, clear, snow, obscured, total }]`. Pairs
+    computed later for new bodies are pushed onto the same record.
+  - `failures`: each Earth Engine failure after retries, with its stage, error, attempts and the
+    number of bodies it left without a result, kept after a later success. Such pairs are a gap,
+    never an abort. They become `no_result`, which neither extends nor breaks an EMERGING run,
+    and are counted in the candidate summary (`noResultScenes`). The viewer does not show it yet.
+- **Keys**:
+  - `histKey` hashes the tile, the date, each granule's Level-2A `PRODUCT_ID` and Cloud Score+
+    `DATE_PRODUCT_GENERATED` + `MODEL_VERSION`, the S2 method version and its
+    masking/resolution/histogram parameters.
+  - `dateKey` adds the discovery config version and the Otsu parameters.
+  - Neither depends on the other bodies. Any change is a miss, and old records stay.
+  - History: format 1 keyed on `system:version` (a catalog-wide restamp, see "Correction" above)
+    and never matched a rerun; format 2 keyed on the body set.
+- **Histograms on local disk, not Atlas** (maintainer decision): one gzip JSON per computation
+  (tile, date, the bodies computed together), bodies listed by key, trimmed to non-zero bins:
+  `runs/discovery/histograms/<tile>/<date>_<sha16>.json.gz` (`DISCOVERY_HISTOGRAM_DIR` overrides).
+  - The record's `histogramFiles` keeps each file's path, size, SHA-256 and body keys.
+  - A file is reused for any body it holds when its hash matches: after a counts-stage failure,
+    or when only the Otsu parameters change (recalibrating the separability floor needs no
+    Earth Engine histograms).
+  - A missing or altered file → Earth Engine is asked again, for those bodies only.
   - Below 1 GiB free disk the file is not written, the record says `low_disk`, and the scan goes on.
   - `runs/` is not in git and not backed up: losing it only costs Earth Engine requests.
 - **Stopping**: Ctrl-C / SIGTERM lets the dates in flight finish and be stored, then the scan
-  record says "interrupted by operator after N of M dates". A second signal exits at once. Rerun
-  the same command to continue.
-- **Limit: the body set must match.** Stored dates are reused only for the same body set.
-  - The locate step reads every date up to `--end`, so a new Sentinel-2 acquisition, or products
-    reprocessed by ESA, can change the located bodies. Then no stored date is reused (the scan
-    logs "body set differs").
-  - **Use a fixed `--end` for a scan you intend to resume** (the default is "tomorrow").
-  - Keying rows per body geometry, rather than per body set, would make this robust; not built.
+  record says "interrupted by operator …". A second signal exits at once. Rerun the same command
+  to continue.
+- **What still forces a recompute**: a date whose inputs changed (a reprocessed product, a new
+  Cloud Score+ model), new bodies, or new method parameters. A fixed `--end` still keeps the
+  date list stable across a resume.
+- **Migration**: `npm run migrate-discovery-dates -- --body-set <hash> [--dry-run]` converts one
+  stored body set's format-2 records.
+  - Body keys come from the stored body set; histogram files are re-encoded with body keys.
+  - It writes and verifies the new records (value by value) and files, and **never deletes**. It
+    reports what the delete step would remove.
+  - The delete step is separate and runs only on the maintainer's go-ahead, after a backup:
+    `--delete-old [--dry-run]`. It deletes that set's format-2 records and old files only if every
+    one has a verified format-3 counterpart; otherwise nothing is deleted.
+  - `--compare <hash>` (read-only) checks another stored body set's rows against the migrated ones
+    for the same geometry and inputs.
 - `npm run storage-stats`: dataSize/indexSize per collection and the total against 512 MB.
 
 **Resume test (Imja tile, 28 Sep, `--dry-run --end 2026-09-29`, logs `runs/discovery/resume-*.log`):**
@@ -291,9 +308,102 @@ followed body) now stores each date as soon as it is done, and a rerun skips sto
   - Histogram files average 48.9 KB per date, so the full tile is ~31 MB on disk.
   - Atlas total after the test: 159.5 of 512 MB (31.2 %). The full Imja scan will add ~35 MB more.
 - **Left from the failed first attempt:**
-  - 36 format-1 records (~2.2 MB, never matched again) and their ~38 histogram files (~1.9 MB),
-    kept pending a decision.
-  - The run-2 scan record has no `finishedAt`: it was stopped with a second Ctrl-C, which exits
-    without writing the record.
-- **Not done:** the full scan (next step). It will start from the 38 stored dates, if the body set
-  is unchanged.
+  - **Deleted on 29 Sep (maintainer decision)**, because they are cache entries that can never be
+    reused: the 36 format-1 `discovery_dates` records (tile `T86.75E27.75N`, written 21:20–21:41
+    UTC on 28 Sep), their 36 histogram files, and 2 files the same attempt wrote without records
+    (`2017-03-29_fdf726e11fe7`, `2017-04-18_811c29b94756`, from the run stopped with a second
+    Ctrl-C). That was 38 files, 1.99 MB.
+  - The deletion script checked the exact count and time window first. Afterwards: 0 format-1
+    records, 38 format-2 records and 38 files, all matching their recorded SHA-256.
+  - Scan records were not touched. The run-2 scan record still has no `finishedAt`: it was
+    stopped with a second Ctrl-C, which exits without writing the record.
+- The full scan did **not** start from these 38 dates: the body set had changed overnight (see below).
+
+## Phase 4.5: full Imja scan (29 Sep), per-body migration, resume
+**Scan 1** (01:47–09:50 UTC, format-2 code, `runs/discovery/full-imja-1.log`):
+- Detached with `nohup caffeinate`, `--dry-run --end 2026-09-29`. Free disk was 1.2 GiB, so
+  the pip and Homebrew download caches were cleared first (maintainer decision) → 3.2 GiB.
+- **Body set changed overnight:** Earth Engine dropped one Level-2A granule-date (638 → 637
+  dates; 2,499 → 2,498 granules, between Jul and Sep 2026), and the Jul–Dec 2021 locate chunk
+  gave 1,611 outlines instead of 1,630 from the same 54 dates. That gave 481 bodies instead of
+  485, so none of the 38 stored dates were reused (format 2 keys on the body set). The two sets
+  share 471 identical geometries.
+- All 633 dates computed; **4 gaps** (2023-11-18, 11-23, 11-28, 12-03).
+  - They fell during a local network outage (06:01–06:46 UTC: DNS failures for both Earth
+    Engine and Atlas). Retries of the same date ran ~30–40 min apart instead of ~5, so the Mac
+    probably slept despite `caffeinate`.
+  - The 2023-11-18 gap record itself could not be written (Atlas unreachable).
+  - Earth Engine was also intermittently slow: timeouts, "socket hang up", "Internal error",
+    "Unknown reference to value named ''".
+- Classification: 61 candidates (2 EMERGING). Then the scan **crashed in the evidence-outline
+  step**: `evidenceOutlines` passed each footprint through a server-side `ee.List`, where it
+  becomes a Dictionary and `reduceRegion` rejects it. This step had never run before.
+  - Fixed: each request is built client-side.
+  - Checked live on 2 stored pairs: outline pixel counts 2,847 and 5,478 vs the counts step's
+    2,847 and 5,477.6.
+  - Note: the counts step's `sum` weights edge pixels fractionally; the outline's `count` does
+    not.
+
+**Per-body keys (record format 3), backup, migration, delete** (maintainer requirement and decisions):
+- **Backup first**, verified document by document:
+  `backups/pre-discovery-migration-2026-09-29/discovery_dates.ejson.gz` (670 documents, 7.0 MB,
+  sha256 `c328ba1f…`) and `discovery_body_sets.ejson.gz` (2 documents, 1.6 MB, sha256 `3294a8b5…`).
+- **Migration** of the 29 Sep body set `c5e3299d03d1…`:
+  - 632 format-2 records (629 ok, 3 gaps) → format 3; 302,549 rows (629 × 481); 0 skipped.
+  - 629 histogram files re-encoded with body keys (28.7 MB); every record verified value by value.
+- **Delete step**, run on the maintainer's go-ahead after its own check (every record had a
+  verified counterpart): deleted 632 format-2 records and 631 old histogram files (25.8 MB).
+  The 28 Sep set's 38 format-2 records and files are untouched (inert).
+- **Consistency (28 Sep vs 29 Sep scans, same geometry, same date, same inputs):** 17,898 pairs
+  (38 dates × 471 shared bodies).
+  - 17,833 identical (99.64 %). The other 65 differ **only in the separability score**, by up
+    to 0.025, on zones whose histograms were not separable either time.
+  - No threshold and no pixel count changed. Earth Engine returned very slightly different
+    histograms for identical inputs on those 65. None crossed the 0.8 floor, but a zone near the
+    floor could.
+
+**Scan 2 (resume, format-3 code, `runs/discovery/full-imja.log`), from 12:50 UTC:**
+- Locating found the same 481 geometries (all known, 0 new).
+- **302,068 pairs reused, 2,405 computed (5 dates × 481):** the 4 gap dates, plus 1 date whose
+  inputs changed. Earth Engine now has Cloud Score+ images for 2 granules that had none
+  (2,490 → 2,492), so that date's key changed and it was correctly recomputed.
+- The scan finished in 16.5 min: 48 Earth Engine requests, **0 gaps**, evidence outlines OK.
+  - Registry lakes: **6/6** located and surviving the filters.
+  - GLO lakes > 0.028 km²: **46/46** located and surviving.
+  - Removed by filter: in registry 55, river 17, too small 334, not persistent 85.
+  - **62 flagged for review** (dry run: nothing sent): 33 "Not in GLO or Sachet's registry",
+    29 "Known lake (in GLO)". 2 are EMERGING, both GLO lakes: B36 and B193.
+  - Full report (tables, yearly areas, all evidence granules): `runs/discovery/full-imja-report.md`
+    (not in git; the scan record in Atlas holds the same data).
+
+**Finding: many candidates carry a likely-false-positive signature (negative Otsu thresholds).**
+- On each date, water = MNDWI above that date's lake-zone Otsu threshold. For **20 of the 33
+  unmapped** candidates, and **9 of the 29 GLO-matched** ones, the median threshold on their
+  water dates is **below 0** (−0.56 to −0.08).
+  - Otsu there split two kinds of land (e.g. dry rock vs damp debris or shadowed ground), not
+    water from land.
+  - Their "water" area stays near a constant share of the footprint for years.
+  - The GLO-matched lakes with this signature have land-inflated areas.
+- Known lakes sit well above 0: the GLO-matched candidates' median threshold is +0.135.
+- The **13 unmapped candidates with positive thresholds** (+0.06 to +0.43) are the actual review
+  list, but a positive threshold is not proof: **B519 lies at 7,922 m** (DEM), where no lake can be.
+- Per-candidate thresholds and footprint fill: `runs/discovery/full-imja-signatures.json`.
+- The measurement method for registry lakes is not affected in the same way: its lake zones are
+  centred on mapped water.
+- **Proposed next step (maintainer decision; not implemented):** a physical floor for discovery
+  water, e.g. require the Otsu threshold ≥ 0 (or the upper class's mean MNDWI > 0).
+  - Validate it first against the 6 registry lakes and 46 GLO lakes in this tile, and report any
+    it loses.
+  - Then reclassify. The histograms are on disk; only counts at changed thresholds need Earth
+    Engine.
+  - Do not send candidates to review before that.
+
+**Storage after the scan:**
+- Atlas **215.9 MB of 512 MB (42.2 %)**:
+  - `discovery_dates` 51.0 MB (672 records: 634 format 3, incl. the superseded record of the
+    date whose inputs changed, + 38 format 2 from 28 Sep).
+  - `discovery_bodies` 4.3 MB.
+  - Legacy `discovery_body_sets` 8.4 MB (2 documents, could be removed once no longer needed as
+    provenance).
+- Histogram files: 31 MB, 673 files.
+- Free disk 5.1 GiB.

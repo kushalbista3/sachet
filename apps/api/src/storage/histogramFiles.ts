@@ -1,8 +1,9 @@
 /**
- * Discovery lake-zone histograms on LOCAL DISK (not Atlas): one gzip JSON file per tile and date
- * (and histogram key), so thresholds can be audited and the separability floor recalibrated
- * without asking Earth Engine again. The Atlas record (discovery_dates.histogramFile) keeps the
- * file's path, size and SHA-256; a file whose hash does not match is never used.
+ * Discovery lake-zone histograms on LOCAL DISK (not Atlas), so thresholds can be audited and the
+ * separability floor recalibrated without asking Earth Engine again. One gzip JSON file per
+ * computation (a tile, a date and the bodies computed together; a date can gain bodies later),
+ * bodies listed by their geometry key. The Atlas record (discovery_dates.histogramFiles) keeps
+ * each file's path, size, SHA-256 and body keys; a file whose hash does not match is never used.
  * Counts are stored trimmed to the first..last non-zero bin and decode to the exact dense bins.
  */
 import { createHash } from 'node:crypto';
@@ -20,7 +21,8 @@ export interface HistogramSpec {
 
 /** Dense counts (length = bins), or [] when the zone had no clear pixels that date. */
 export interface BodyHistogram {
-  bodyId: string;
+  /** The body's geometry key (record format 3); record format 2 files hold the scan's body ID here. */
+  bodyKey: string;
   counts: number[];
 }
 
@@ -28,7 +30,7 @@ export interface DateHistograms {
   tileId: string;
   date: string;
   histKey: string;
-  /** Everything the histogram key hashes (inputs, body set, parameters), for traceability. */
+  /** Everything the histogram key hashes (inputs, parameters), for traceability. */
   components: Record<string, unknown>;
   histogram: HistogramSpec;
   bodies: BodyHistogram[];
@@ -48,10 +50,6 @@ export function histogramRoot(): string {
   return env.DISCOVERY_HISTOGRAM_DIR ?? fileURLToPath(new URL('../../../../runs/discovery/histograms', import.meta.url));
 }
 
-export function histogramFilePath(tileId: string, date: string, histKey: string): string {
-  return `${tileId}/${date}_${histKey.slice(0, 12)}.json.gz`;
-}
-
 function trim(counts: number[]): { firstBin: number | null; counts: number[] } {
   const a = counts.findIndex((c) => c !== 0);
   if (a < 0) return { firstBin: null, counts: [] };
@@ -61,20 +59,22 @@ function trim(counts: number[]): { firstBin: number | null; counts: number[] } {
 }
 
 export function encodeHistograms(h: DateHistograms): Buffer {
-  const bodies = h.bodies.map((b) => ({ bodyId: b.bodyId, ...trim(b.counts) }));
+  const bodies = h.bodies.map((b) => ({ bodyKey: b.bodyKey, ...trim(b.counts) }));
   return gzipSync(JSON.stringify({ ...h, bodies }), { level: 9 });
 }
 
 export function decodeHistograms(buf: Buffer): DateHistograms {
-  const raw = JSON.parse(gunzipSync(buf).toString('utf8')) as Omit<DateHistograms, 'bodies'> & { bodies: { bodyId: string; firstBin: number | null; counts: number[] }[] };
+  type Raw = { bodyKey?: string; bodyId?: string; firstBin: number | null; counts: number[] };
+  const raw = JSON.parse(gunzipSync(buf).toString('utf8')) as Omit<DateHistograms, 'bodies'> & { bodies: Raw[] };
   const bins = raw.histogram.bins;
   return {
     ...raw,
     bodies: raw.bodies.map((b) => {
-      if (b.firstBin === null) return { bodyId: b.bodyId, counts: [] };
+      const bodyKey = b.bodyKey ?? b.bodyId!; // format-2 files list the scan's body IDs
+      if (b.firstBin === null) return { bodyKey, counts: [] };
       const dense = new Array<number>(bins).fill(0);
       b.counts.forEach((c, i) => { dense[b.firstBin! + i] = c; });
-      return { bodyId: b.bodyId, counts: dense };
+      return { bodyKey, counts: dense };
     }),
   };
 }
@@ -82,20 +82,22 @@ export function decodeHistograms(buf: Buffer): DateHistograms {
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
 /**
- * Writes the file (to a temporary name, then renamed, so an interrupted write never leaves a
- * half file). Returns null with a reason when the disk is too full.
+ * Writes the file, named by its content hash (`<tile>/<date>_<sha16>.json.gz`: two computations
+ * never overwrite each other), to a temporary name and then renamed, so an interrupted write
+ * never leaves a half file. Returns null with a reason when the disk is too full.
  */
 export function writeHistograms(root: string, h: DateHistograms, minFreeBytes = MIN_FREE_BYTES): { ref: HistogramFileRef | null; reason: string | null } {
-  const rel = histogramFilePath(h.tileId, h.date, h.histKey);
+  const buf = encodeHistograms(h);
+  const hash = sha256(buf);
+  const rel = `${h.tileId}/${h.date}_${hash.slice(0, 16)}.json.gz`;
   const full = join(root, rel);
   mkdirSync(dirname(full), { recursive: true });
   const fs = statfsSync(dirname(full));
   if (fs.bavail * fs.bsize < minFreeBytes) return { ref: null, reason: 'low_disk' };
-  const buf = encodeHistograms(h);
   const tmp = `${full}.tmp-${process.pid}`;
   writeFileSync(tmp, buf);
   renameSync(tmp, full);
-  return { ref: { path: rel, sha256: sha256(buf), bytes: buf.length }, reason: null };
+  return { ref: { path: rel, sha256: hash, bytes: buf.length }, reason: null };
 }
 
 /** Reads a file and checks it against the hash on its Atlas record. */

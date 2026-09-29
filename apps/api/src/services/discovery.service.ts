@@ -18,7 +18,7 @@ import {
 } from '../ee/discovery/scanTile.js';
 import { CS_PLUS, CS_PLUS_COLLECTION, DEFAULT_RULES, DEM_COLLECTION, METHOD_VERSION as S2_METHOD_VERSION, PARAMS, S2_COLLECTION } from '../ee/s2/params.js';
 import { CandidateModel } from '../models/candidate.model.js';
-import { DiscoveryBodySetModel } from '../models/discoveryBodySet.model.js';
+import { DiscoveryBodyModel } from '../models/discoveryBody.model.js';
 import { DiscoveryScanModel } from '../models/discoveryScan.model.js';
 import { LakeModel } from '../models/lake.model.js';
 import { withLakeName } from '../registry/lakeNames.js';
@@ -26,7 +26,7 @@ import { areaM2 } from '../registry/geometry.js';
 import { histogramRoot } from '../storage/histogramFiles.js';
 import { contentHash } from '../storage/measurementStorage.js';
 import { ingestDetection, type Detection } from './candidate.service.js';
-import { pool, runDates, withRetry } from './discoveryDates.js';
+import { bodyKeyOf, pool, runDates, withRetry } from './discoveryDates.js';
 import { findRegistryLakesAt } from './registry.service.js';
 
 // ---- configuration ----
@@ -262,6 +262,8 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         inTile: gloRows.length, found: gloRows.filter((g) => g.found).length,
         aboveFloor: above.length, foundAboveFloor: above.filter((g) => g.found).length,
         missed: gloRows.filter((g) => !g.found),
+        /** Every GLO lake > 0.028 km² in the tile, found or not (fate added after the static filters). */
+        lakes: gloRows,
       },
     };
     log(`locating check: registry ${locatingCheck.registry.found}/${locatingCheck.registry.inTile}; GLO > 0.028 km² ${locatingCheck.glo.found}/${locatingCheck.glo.inTile} (above ${C.minElevationM.value} m: ${locatingCheck.glo.foundAboveFloor}/${locatingCheck.glo.aboveFloor})`);
@@ -332,27 +334,32 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     }
 
     // 6. per date and body: Otsu over the lake zone, then counts in the footprint at that
-    // threshold. Resumable: each date is stored as soon as it is done (discovery_dates, histograms
-    // to local files) and skipped on a rerun with the same inputs; a date that still fails after
-    // retries is a gap (no_result for every body), never an abort.
+    // threshold. Resumable per (date, body): rows are stored keyed by the body's GEOMETRY
+    // (discovery_bodies), so a rerun reuses every pair already stored, even when locating returns
+    // a different body set, and computes only the missing pairs. A computation that still fails
+    // after retries is a gap (no_result for those pairs), never an abort.
     const thr = new Map<string, Thr>(); // `${bodyId}|${date}`
     const stats = new Map<string, SceneRow[]>();
-    const bodySet = kept.map((b) => ({ id: b.id, footprint: b.footprint, zone: b.zone }));
-    const bodySetHash = contentHash({ tileId: tile.id, bodies: bodySet });
-    let dateStep = { cached: 0, computed: 0, histogramsFromDisk: 0, gaps: [] as { date: string; stage: string; error: string }[] };
+    const keyOf = new Map(kept.map((b) => [b.id, bodyKeyOf(b.footprint, b.zone)]));
+    const idsOf = new Map<string, string[]>(); // bodyKey -> body IDs (one, unless two bodies share a geometry)
+    for (const b of kept) { const k = keyOf.get(b.id)!.bodyKey; idsOf.set(k, [...(idsOf.get(k) ?? []), b.id]); }
+    const bodyOfKey = new Map(kept.map((b) => [keyOf.get(b.id)!.bodyKey, b]));
+    let dateStep = { pairsStoredEarlier: 0, pairsComputed: 0, pairsHistogramsFromDisk: 0, datesComputed: 0, gaps: [] as { date: string; stage: string; error: string; bodies: number }[] };
     if (kept.length) {
-      // Stored dates are reused only for the same body set. New acquisitions inside the locating
-      // period, or a catalog re-version, can change it: say so rather than silently recompute.
-      const previous = await DiscoveryBodySetModel.findOne({ tileId: tile.id }, { _id: 1, createdAt: 1, n: { $size: '$bodies' } }).sort({ createdAt: -1 }).lean();
-      if (previous && previous._id !== bodySetHash) log(`body set differs from the one stored ${previous.createdAt.toISOString()} (${(previous as { n?: number }).n} bodies, now ${kept.length}): dates stored for it are not reused`);
-      await DiscoveryBodySetModel.updateOne({ _id: bodySetHash }, { $setOnInsert: { tileId: tile.id, configVersion: C.version, bodies: bodySet, createdAt: new Date() } }, { upsert: true });
+      const known = new Set((await DiscoveryBodyModel.find({ _id: { $in: [...idsOf.keys()] } }, { _id: 1 }).lean()).map((x) => x._id));
+      log(`bodies: ${idsOf.size} distinct geometries, ${known.size} followed by an earlier scan, ${idsOf.size - known.size} new`);
+      await DiscoveryBodyModel.bulkWrite(kept.filter((b) => !known.has(keyOf.get(b.id)!.bodyKey)).map((b) => ({
+        updateOne: { filter: { _id: keyOf.get(b.id)!.bodyKey }, update: { $setOnInsert: { tileId: tile.id, fullHash: keyOf.get(b.id)!.fullHash, footprint: b.footprint, zone: b.zone, firstSeenAt: new Date() } }, upsert: true },
+      })));
       const r = await runDates({
-        ctx: { tileId: tile.id, discoveryVersion: C.version, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu, bodySetHash },
+        ctx: { tileId: tile.id, discoveryVersion: C.version, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu },
         dates: usable.map((d) => ({ date: d.date, sceneIds: d.sceneIds, inputs: d.sceneIds.map((id) => ({ sceneId: id, ...(byScene.get(id) ?? { s2ProductId: null, csPlusGenerated: null, csPlusModelVersion: null }) })) })),
-        bodyIds: kept.map((b) => b.id),
+        bodyKeys: [...idsOf.keys()],
         fetch: {
-          histograms: (ds) => zoneHistograms(evaluate, tile, ds, kept.map((b) => ({ id: b.id, zone: b.zone }))),
-          counts: (ds) => bodyDateStats(evaluate, tile, ds.map((d) => ({ date: d.date, sceneIds: d.sceneIds, bodies: kept.map((b) => ({ id: b.id, footprint: b.footprint, threshold: d.thresholds.get(b.id) ?? null })) }))),
+          histograms: async (ds) => (await zoneHistograms(evaluate, tile, ds.map((d) => ({ date: d.date, sceneIds: d.sceneIds, zones: d.bodyKeys.map((k) => ({ id: k, zone: bodyOfKey.get(k)!.zone })) }))))
+            .map((x) => ({ date: x.date, bodyKey: x.bodyId, hist: x.hist })),
+          counts: async (ds) => (await bodyDateStats(evaluate, tile, ds.map((d) => ({ date: d.date, sceneIds: d.sceneIds, bodies: d.bodies.map((x) => ({ id: x.bodyKey, footprint: bodyOfKey.get(x.bodyKey)!.footprint, threshold: x.threshold })) }))))
+            .map(({ bodyId, ...c }) => ({ ...c, bodyKey: bodyId })),
         },
         histogram: PARAMS.histogram, otsuCriteria: PARAMS.otsu, histogramRoot: histogramRoot(),
         signal: o.signal, log, progressEvery: 10,
@@ -360,13 +367,15 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       const add = (bodyId: string, row: SceneRow) => { const xs = stats.get(bodyId); if (xs) xs.push(row); else stats.set(bodyId, [row]); };
       for (const [date, rows] of r.results) {
         for (const row of rows) {
-          thr.set(`${row.bodyId}|${date}`, { threshold: row.threshold, separability: row.separability });
-          const { bodyId, threshold, separability: _s, ...counts } = row;
-          add(bodyId, sceneState({ date, ...counts, separable: threshold != null }, p));
+          const { bodyKey, threshold, separability, ...counts } = row;
+          for (const id of idsOf.get(bodyKey) ?? []) {
+            thr.set(`${id}|${date}`, { threshold, separability });
+            add(id, sceneState({ date, ...counts, separable: threshold != null }, p));
+          }
         }
       }
-      for (const g of r.gaps) for (const b of kept) add(b.id, noResultRow(g.date));
-      dateStep = { cached: r.cached, computed: r.computed, histogramsFromDisk: r.histogramsFromDisk, gaps: r.gaps };
+      for (const [date, keys] of r.failed) for (const k of keys) for (const id of idsOf.get(k) ?? []) add(id, noResultRow(date));
+      dateStep = { pairsStoredEarlier: r.pairsStoredEarlier, pairsComputed: r.pairsComputed, pairsHistogramsFromDisk: r.pairsHistogramsFromDisk, datesComputed: r.datesComputed, gaps: r.gaps };
     }
     const years = [...new Set(usable.map((d) => Number(d.date.slice(0, 4))))];
     const lastFullYear = Math.min(new Date(o.end).getUTCFullYear() - 1, Math.max(...years));
@@ -409,12 +418,18 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         maxAreaM2: Math.round(s.facts.maxAreaM2), elevationM: elev === null ? null : Math.round(elev), inventory, glo, locating,
       };
       const detections: Detection[] = [];
+      const evidence: { date: string; granules: string[]; areaM2: number; areaBound: string; status: string; threshold: number }[] = [];
       for (const date of s.c.evidenceDates) {
         const out = outlines.get(`${s.b.id}|${date}`);
         const row = s.rows.find((r) => r.date === date)!;
         if (!out?.geometry || !out.pixels) continue;
-        detections.push({ type: s.c.type!, filterResults: s.c.filters as FilterResult[], observation: observationFor(tile, scanId, s.b, datedBy.get(date)!, thr.get(`${s.b.id}|${date}`)!, row, round6(out.geometry), out.pixels) as never });
+        const ob = observationFor(tile, scanId, s.b, datedBy.get(date)!, thr.get(`${s.b.id}|${date}`)!, row, round6(out.geometry), out.pixels);
+        detections.push({ type: s.c.type!, filterResults: s.c.filters as FilterResult[], observation: ob as never });
+        evidence.push({ date, granules: ob.method.params.granules, areaM2: ob.areaM2, areaBound: ob.areaBound, status: ob.status, threshold: ob.threshold.value });
       }
+      // Area over time: every water date (counts at that date's Otsu threshold in the footprint);
+      // a date with more than 10 % of the footprint hidden is a lower bound (the method's partial rule).
+      const areaSeries = s.rows.filter((r) => r.state === 'water').map((r) => ({ date: r.date, areaM2: Math.round(r.areaM2), sigmaM2: Math.round(r.sigmaM2), lowerBound: r.total > 0 && r.obscured / r.total > 0.1 }));
       const outcomes: string[] = [];
       let candidateId: string | null = null;
       if (!o.dryRun) {
@@ -427,7 +442,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
           await CandidateModel.updateOne({ _id: new mongoose.Types.ObjectId(candidateId) }, { $set: { discovery } });
         }
       }
-      results.push({ bodyId: s.b.id, type: s.c.type, inventory, candidateId, outcomes: [...new Set(outcomes)], observations: detections.length, centroid: centroidOf(latest ?? s.b.largest.geometry), maxAreaM2: Math.round(s.facts.maxAreaM2), elevationM: discovery.elevationM, glo, summary: s.c.summary, facts: s.facts, evidenceDates: s.c.evidenceDates });
+      results.push({ bodyId: s.b.id, type: s.c.type, inventory, candidateId, outcomes: [...new Set(outcomes)], observations: detections.length, centroid: centroidOf(latest ?? s.b.largest.geometry), maxAreaM2: Math.round(s.facts.maxAreaM2), elevationM: discovery.elevationM, glo, summary: s.c.summary, facts: s.facts, evidenceDates: s.c.evidenceDates, evidence, areaSeries });
     }
 
     const byFilter: Record<string, number> = {};
@@ -435,15 +450,15 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const thrValues = [...thr.values()];
     const scenes = {
       inputs, dates: all.length, skippedCloudy: cloudy.length, used: usable.length, bodyDates: thrValues.length, bodyDatesNotSeparable: thrValues.filter((t) => t.threshold === null).length,
-      bodySetHash, storedEarlier: dateStep.cached, computed: dateStep.computed, histogramsFromDisk: dateStep.histogramsFromDisk,
-      // Dates with no result (Earth Engine failed after retries): gaps, recorded per date in discovery_dates.
+      pairsStoredEarlier: dateStep.pairsStoredEarlier, pairsComputed: dateStep.pairsComputed, pairsHistogramsFromDisk: dateStep.pairsHistogramsFromDisk, datesComputed: dateStep.datesComputed,
+      // (date, bodies) with no result (Earth Engine failed after retries): gaps, recorded per date in discovery_dates.
       gaps: dateStep.gaps,
     };
     const bodySummary = { locatedOutlines: locatedAll.length, steepOutlinesDropped: steepOutlines, tooSmallPiecesAtLocating: tooSmallPieces, merged: bodies.length, removedByFilter: byFilter, candidates: survivors.length };
     const ee1 = eeUsage();
     const earthEngine = { requests: ee1.calls - ee0.calls, failures: ee1.failures - ee0.failures, seconds: Math.round((ee1.totalMs - ee0.totalMs) / 1000) };
     await DiscoveryScanModel.updateOne({ _id: scan!._id }, {
-      $set: { finishedAt: new Date(), scenes, bodies: { ...bodySummary, removed, locating, locatingCheck }, candidates: results, earthEngine },
+      $set: { finishedAt: new Date(), scenes, bodies: { ...bodySummary, removed, locating, locatingCheck, followed: kept.map((b) => ({ id: b.id, bodyKey: keyOf.get(b.id)!.bodyKey })) }, candidates: results, earthEngine },
     });
     return { scanId, tile, dryRun: !!o.dryRun, locating, scenes, bodies: bodySummary, locatingCheck, removed, candidates: results, earthEngine };
   } catch (err) {

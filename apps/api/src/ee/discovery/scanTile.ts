@@ -231,19 +231,19 @@ export async function locateBodies(evaluate: Evaluator, tile: Tile, dates: { dat
 }
 
 /**
- * Stage 3: per date and body, the MNDWI histogram over the body's lake zone (clear pixels only,
- * 10 m), the same histogram the measurement method uses for Otsu. Missing/empty -> [] per body.
+ * Stage 3: per date and listed body, the MNDWI histogram over the body's lake zone (clear pixels
+ * only, 10 m), the same histogram the measurement method uses for Otsu. Each date lists its own
+ * bodies (a resumed scan asks only for the bodies it is missing). Missing/empty -> [] per body.
  */
-export async function zoneHistograms(evaluate: Evaluator, tile: Tile, dates: { date: string; sceneIds: string[] }[], zones: { id: string; zone: LakeGeometry }[]) {
+export async function zoneHistograms(evaluate: Evaluator, tile: Tile, dates: { date: string; sceneIds: string[]; zones: { id: string; zone: LakeGeometry }[] }[]) {
   const h = PARAMS.histogram;
   return evaluate<{ date: string; bodyId: string; hist: unknown }[]>(() => {
-    const fc = ee.FeatureCollection(zones.map((z) => ee.Feature(ee.Geometry(z.zone), { bodyId: z.id })));
-    const per = ee.List(dates.map((d) => [d.date, d.sceneIds])).map((pair: unknown) => {
-      const p = ee.List(pair);
-      const im = dateImage(tile, ee.List(p.get(1)) as never);
+    const per = dates.map((d) => {
+      const fc = ee.FeatureCollection(d.zones.map((z) => ee.Feature(ee.Geometry(z.zone), { bodyId: z.id })));
+      const im = dateImage(tile, d.sceneIds);
       const mndwi = im.select('mndwi').updateMask(im.select('clear'));
       return mndwi.reduceRegions({ collection: fc, reducer: ee.Reducer.fixedHistogram(h.min, h.max, h.bins).unweighted(), crs: tileCrs(tile), scale: PARAMS.resolutionM, tileScale: 4 })
-        .map((f: any) => ee.Feature(null, { date: p.get(0), bodyId: f.get('bodyId'), hist: ee.Algorithms.If(f.get('histogram'), f.get('histogram'), ee.List([])) }));
+        .map((f: any) => ee.Feature(null, { date: d.date, bodyId: f.get('bodyId'), hist: ee.Algorithms.If(f.get('histogram'), f.get('histogram'), ee.List([])) }));
     });
     return ee.FeatureCollection(per).flatten().toList(100000).map((f: unknown) => ee.Feature(f).toDictionary());
   }, LONG);
@@ -313,22 +313,26 @@ export async function bodyGlacierContext(evaluate: Evaluator, tile: Tile, summer
   }, LONG);
 }
 
-/** Water outlines at 10 m for (date, body) pairs: the water polygons inside the body's footprint. */
+/**
+ * Water outlines at 10 m for (date, body) pairs: the water polygons inside the body's footprint.
+ * Each request is built client-side: a footprint passed through a server-side ee.List arrives as a
+ * Dictionary, not a Geometry, and reduceRegion rejects it (29 Sep: the first full scan to reach
+ * this step failed on it).
+ */
 export async function evidenceOutlines(evaluate: Evaluator, tile: Tile, requests: { key: string; sceneIds: string[]; threshold: number; footprint: LakeGeometry }[]) {
   return evaluate<{ key: string; geometry: LakeGeometry | null; pixels: number }[]>(() =>
-    ee.List(requests.map((r) => [r.key, r.sceneIds, r.threshold, r.footprint])).map((q: unknown) => {
-      const p = ee.List(q);
-      const region = ee.Geometry(p.get(3));
-      const im = dateImage(tile, ee.List(p.get(1)) as never);
-      const water = im.select('mndwi').gt(ee.Number(p.get(2))).and(im.select('clear')).selfMask().rename('water');
+    ee.List(requests.map((r) => {
+      const region = ee.Geometry(r.footprint);
+      const im = dateImage(tile, r.sceneIds);
+      const water = im.select('mndwi').gt(r.threshold).and(im.select('clear')).selfMask().rename('water');
       const vec = water.toInt().reduceToVectors({ geometry: region, crs: tileCrs(tile), scale: PARAMS.resolutionM, geometryType: 'polygon', eightConnected: true, maxPixels: 1e9, tileScale: 2 });
       const px = water.reduceRegion({ reducer: ee.Reducer.count(), geometry: region, crs: tileCrs(tile), scale: PARAMS.resolutionM, maxPixels: 1e9 }).get('water');
       return ee.Dictionary({
-        key: p.get(0),
+        key: r.key,
         geometry: ee.Algorithms.If(vec.size().gt(0), vec.geometry(1).transform('EPSG:4326', 1), null),
         pixels: px,
       });
-    }),
+    })),
     LONG,
   );
 }
