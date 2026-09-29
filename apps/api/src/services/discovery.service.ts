@@ -164,11 +164,32 @@ export const DISCOVERY_PARAMS_HASH = contentHash({
 });
 
 /** Lake zone as in the method: footprint + max(min buffer, factor × equivalent radius). */
-function zoneOf(footprint: LakeGeometry): LakeGeometry {
+export function zoneOf(footprint: LakeGeometry): LakeGeometry {
   const r = Math.sqrt(areaM2(footprint) / Math.PI);
   const m = Math.max(PARAMS.lakeZoneMinBufferM, PARAMS.lakeZoneRadiusFactor * r);
   const z = buffer({ type: 'Feature', properties: {}, geometry: footprint } as Parameters<typeof buffer>[0], m, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
   return round6(z!.geometry as LakeGeometry);
+}
+
+/** Footprint rule (largest located outline, or a core) + 30 m, rounded as every stored geometry. */
+export function footprintOf(outline: LakeGeometry): LakeGeometry {
+  const fp = buffer({ type: 'Feature', properties: {}, geometry: outline } as Parameters<typeof buffer>[0], 30, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
+  return round6(fp!.geometry as LakeGeometry);
+}
+
+/** Smallest core that defines a zone (else the body keeps its largest-outline zone). */
+export const MIN_CORE_AREA_M2 = 10_000;
+
+/**
+ * PILOT (Phase 4.6b, not the discovery default): the Otsu zone seeded from a body's "typical
+ * water" core (the area located in at least half of the half-year periods in which the body was
+ * located) instead of its largest located outline: (core + 30 m) + max(150 m, 1 × equivalent
+ * radius). The footprint for water counts is unchanged. Null when the core is too small (the
+ * caller keeps the current zone).
+ */
+export function zoneFromCore(core: LakeGeometry | null): LakeGeometry | null {
+  if (!core || areaM2(core) < MIN_CORE_AREA_M2) return null;
+  return zoneOf(footprintOf(core));
 }
 
 export const LOCATING = (o: Partial<typeof C.locating.value> = {}) => ({ ...C.locating.value, ...o, minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value });
@@ -234,8 +255,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       const bb = boxOf(b.geometry);
       const hit = bodies.find((x) => boxesMeet(x.box, bb) && booleanIntersects(x.largest.geometry as never, b.geometry as never));
       if (hit) { hit.parts.push(b); continue; }
-      const fp = buffer({ type: 'Feature', properties: {}, geometry: b.geometry } as Parameters<typeof buffer>[0], 30, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
-      const footprint = round6(fp!.geometry as LakeGeometry);
+      const footprint = footprintOf(b.geometry);
       bodies.push({ id: `B${bodies.length + 1}`, parts: [b], largest: b, footprint, zone: zoneOf(footprint), box: bb }); // box = largest outline's
     }
     log(`bodies after merging: ${bodies.length}`);
@@ -328,6 +348,8 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         outlines: bodies.map((b) => ({
           bodyId: b.id, fate: removed.find((r) => r.bodyId === b.id)?.removedBy ?? 'follow',
           geometry: { type: 'MultiPolygon', coordinates: b.parts.flatMap((q) => polys(q.geometry)) },
+          // the body's footprint (largest outline + 30 m) and zone, exactly as a scan would use them
+          footprint: b.footprint, zone: b.zone,
         })),
         earthEngine: { requests: ee1.calls - ee0.calls, failures: ee1.failures - ee0.failures }, minutes: +mins(),
       };

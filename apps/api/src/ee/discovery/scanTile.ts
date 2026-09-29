@@ -284,6 +284,35 @@ export async function bodyDateStats(
   return rows.map((r) => ({ bodyId: String(r['bodyId']), date: String(r['date']), water: Number(r['water'] ?? 0), clear: Number(r['clear'] ?? 0), snow: Number(r['snow'] ?? 0), obscured: Number(r['obscured'] ?? 0), total: Number(r['total'] ?? 0) }));
 }
 
+/**
+ * PILOT (Phase 4.6b): each body's "typical water" core from its located outlines (vectors only,
+ * no imagery). Outlines from one half-year locating chunk are disjoint, so the number of outlines
+ * covering a pixel is the number of half-year periods in which water was located there. Core =
+ * pixels covered at least ceil(max coverage in the body / 2) times, vectorised at 10 m in the
+ * tile's UTM zone. `parts` is the body's located outlines as one MultiPolygon.
+ */
+export async function frequentWaterCores(evaluate: Evaluator, tile: Tile, bodies: { id: string; parts: LakeGeometry }[]) {
+  const rows = await evaluate<{ id: string; maxCoverage: number | null; core: LakeGeometry | null; pixels: number | null }[]>(() =>
+    ee.List(bodies.map((b) => {
+      const polygons = (b.parts.type === 'Polygon' ? [b.parts.coordinates] : b.parts.coordinates) as unknown as number[][][][];
+      const fc = ee.FeatureCollection(polygons.map((p) => ee.Feature(ee.Geometry.Polygon(p, null, false), { one: 1 })));
+      const region = fc.geometry(1).bounds(1);
+      const cov = fc.reduceToImage(['one'], ee.Reducer.sum()).unmask(0).rename('cov');
+      const opts = { geometry: region, crs: tileCrs(tile), scale: PARAMS.resolutionM, maxPixels: 1e9 };
+      const maxCov = ee.Number(cov.reduceRegion({ reducer: ee.Reducer.max(), ...opts }).get('cov'));
+      const core = cov.gte(maxCov.divide(2).ceil()).and(cov.gt(0)).selfMask().rename('core');
+      const vec = core.toInt().reduceToVectors({ ...opts, geometryType: 'polygon', eightConnected: true });
+      return ee.Dictionary({
+        id: b.id, maxCoverage: maxCov,
+        core: ee.Algorithms.If(vec.size().gt(0), vec.geometry(1).transform('EPSG:4326', 1), null),
+        pixels: core.reduceRegion({ reducer: ee.Reducer.count(), ...opts }).get('core'),
+      });
+    })),
+    LONG,
+  );
+  return rows.map((r) => ({ ...r, core: r.core ? canonicalRings(r.core) : null }));
+}
+
 /** Copernicus DEM elevation at points (m), e.g. to know which GLO lakes lie above the elevation floor. */
 export async function elevationsAt(evaluate: Evaluator, points: { id: string; lon: number; lat: number }[]) {
   if (!points.length) return [] as { id: string; elev: number | null }[];

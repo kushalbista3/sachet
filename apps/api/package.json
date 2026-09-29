@@ -22,7 +22,8 @@
     "growth-all": "tsx --env-file-if-exists=.env src/scripts/runGrowthAll.ts",
     "compare-glo": "tsx --env-file-if-exists=.env src/scripts/compareGlo.ts",
     "storage-stats": "tsx --env-file-if-exists=.env src/scripts/storageStats.ts",
-    "migrate-discovery-dates": "tsx --env-file-if-exists=.env src/scripts/migrateDiscoveryDates.ts"
+    "migrate-discovery-dates": "tsx --env-file-if-exists=.env src/scripts/migrateDiscoveryDates.ts",
+    "pilot-zone": "tsx --env-file-if-exists=.env src/scripts/pilotZone.ts"
   },
   "dependencies": {
     "@google/earthengine": "^1.7.45",

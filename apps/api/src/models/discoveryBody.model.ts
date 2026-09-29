@@ -18,6 +18,17 @@ const DiscoveryBodySchema = new Schema(
     /** Footprint + max(150 m, 1 × equivalent radius): the histogram / Otsu region. */
     zone: { type: Schema.Types.Mixed, required: true },
     firstSeenAt: { type: Date, required: true },
+    /**
+     * How the zone was built: 'largest_outline' (discovery default: largest located outline +
+     * 30 m + buffer) or 'frequent_water_core' (Phase 4.6b pilot: typical-water core + 30 m +
+     * buffer). Null on bodies stored before the pilot (largest_outline).
+     */
+    zoneSource: { type: String, enum: ['largest_outline', 'frequent_water_core', null], default: null },
+    /** Pilot: the typical-water core, its area, the max number of periods covering it, and the body key of the same body under the default zone. */
+    core: { type: Schema.Types.Mixed, default: null },
+    coreAreaM2: { type: Number, default: null },
+    coreMaxCoverage: { type: Number, default: null },
+    derivedFrom: { type: String, default: null },
   },
   { collection: 'discovery_bodies', strict: 'throw', versionKey: false, autoCreate: false, autoIndex: false },
 );
