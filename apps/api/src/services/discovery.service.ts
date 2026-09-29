@@ -192,6 +192,17 @@ export function zoneFromCore(core: LakeGeometry | null): LakeGeometry | null {
   return zoneOf(footprintOf(core));
 }
 
+/**
+ * PILOT (Phase 4.6b, not the discovery default): the Otsu zone as the footprint plus a FIXED ring
+ * (default 75 m), without the 1 × equivalent-radius term that makes the default zone about 4× the
+ * footprint. 75 m beyond a footprint that is already 30 m past the located outline leaves about
+ * 5 SWIR (20 m) pixels of land around the water: enough land for Otsu even for the smallest bodies.
+ */
+export function zoneFixedBuffer(footprint: LakeGeometry, bufferM = 75): LakeGeometry {
+  const z = buffer({ type: 'Feature', properties: {}, geometry: footprint } as Parameters<typeof buffer>[0], bufferM, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
+  return round6(z!.geometry as LakeGeometry);
+}
+
 export const LOCATING = (o: Partial<typeof C.locating.value> = {}) => ({ ...C.locating.value, ...o, minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value });
 
 export async function scanTile(tile: Tile, o: ScanOptions) {

@@ -21,9 +21,10 @@ const DiscoveryBodySchema = new Schema(
     /**
      * How the zone was built: 'largest_outline' (discovery default: largest located outline +
      * 30 m + buffer) or 'frequent_water_core' (Phase 4.6b pilot: typical-water core + 30 m +
-     * buffer). Null on bodies stored before the pilot (largest_outline).
+     * buffer), or 'fixed_buffer_75m' (pilot: footprint + a fixed 75 m ring). Null on bodies
+     * stored before the pilots (largest_outline).
      */
-    zoneSource: { type: String, enum: ['largest_outline', 'frequent_water_core', null], default: null },
+    zoneSource: { type: String, enum: ['largest_outline', 'frequent_water_core', 'fixed_buffer_75m', null], default: null },
     /** Pilot: the typical-water core, its area, the max number of periods covering it, and the body key of the same body under the default zone. */
     core: { type: Schema.Types.Mixed, default: null },
     coreAreaM2: { type: Number, default: null },
