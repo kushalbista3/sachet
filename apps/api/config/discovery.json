@@ -1,7 +1,7 @@
 {
-  "version": "discovery-scan@0.3.0",
+  "version": "discovery-scan@0.4.0",
   "status": "provisional",
-  "note": "Discovery scan of high-altitude tiles for water not in the registry. All values are PROVISIONAL and recorded with every scan and candidate. Two steps: a fixed, permissive LOCATING rule decides only where to look; every water decision and area then comes from a per-date Otsu threshold over each body's lake zone, with the current method's masking (Level-2A + Cloud Score+, NIR+NDSI snow/ice, terrain shadow) and its separability floor.",
+  "note": "Discovery scan of high-altitude tiles for water not in the registry. All values are PROVISIONAL and recorded with every scan and candidate. Two steps: a fixed, permissive LOCATING rule decides only where to look; every water decision and area then comes from a per-date Otsu threshold over each body's lake zone, with the current method's masking (Level-2A + Cloud Score+, NIR+NDSI snow/ice, terrain shadow) and its separability floor. 0.4.0 (Phase 4.6b, recall): the Otsu zone is the footprint plus a fixed ring (zoneBufferM), a date whose Otsu threshold is below minWaterThreshold is not a water date, bodies above maxElevationM are not followed, and a body is dropped as a registry lake only if one of its located outlines touches a registry lake's outline (registryOverlap). The separability floor stays that of the measurement method (0.8). None of this changes the measurement method (s2-mndwi-otsu) used for registry lakes.",
   "tileSizeDeg": {
     "value": 0.25,
     "status": "provisional",
@@ -88,5 +88,25 @@
     "value": 200,
     "status": "provisional",
     "basis": "A GLO lake 'maps the same place' when its representative centre lies inside the candidate outline or within this distance (as in the GLO reference matching)."
+  },
+  "zoneBufferM": {
+    "value": 75,
+    "status": "provisional",
+    "basis": "0.4.0: the Otsu zone is the footprint (largest located outline + 30 m) plus a fixed 75 m ring, replacing max(150 m, 1 x equivalent radius), which made every zone about 4x its footprint so that small lakes were 2-14 % of their zone and failed the separability floor. 75 m beyond a footprint already 30 m past the outline leaves ~5 SWIR (20 m) pixels of land for Otsu. Pilot (29 Sep, Imja tile, June-October, 30 bodies): lost-to-separability bodies 12 -> 221 separable dates, 4 of 11 lost GLO lakes recovered on their own bodies, no passing lake lost. Discovery only."
+  },
+  "minWaterThreshold": {
+    "value": 0,
+    "status": "provisional",
+    "basis": "0.4.0: a date whose lake-zone Otsu threshold (MNDWI) is below 0 is not a water date (treated like a not-separable date; the threshold and counts stay stored). Open water is well above 0; a negative split separates two kinds of land. On the 29 Sep Imja scan, 20 of 33 unmapped candidates had negative median thresholds; floors -0.05 and 0 gave identical results there."
+  },
+  "maxElevationM": {
+    "value": 5850,
+    "status": "provisional",
+    "basis": "0.4.0: bodies whose pixel-weighted mean DEM elevation is above this are not followed (removed as above_ceiling). Highest GLO lake > 0.028 km2 in the Imja tile: 5,534 m (DEM at its centre) + ~300 m margin. From one tile; check regional lake elevations before tiling. Removes B519 (7,922 m) on the 29 Sep scan."
+  },
+  "registryOverlap": {
+    "value": "outline",
+    "status": "provisional",
+    "basis": "0.4.0: a body is dropped as a registry lake only if one of its located outlines touches a registry lake's reference outline, not its monitored region (outline + >= 1 km, built for measuring that lake), which dropped 11 separate GLO lakes 0.3-2 km from registry lakes on the 29 Sep scan."
   }
 }

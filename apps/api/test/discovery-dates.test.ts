@@ -244,6 +244,15 @@ describe('runner', () => {
     expect(ee2.dates('counts')).toEqual([DATES[2], DATES[3]]);
   });
 
+  test('maxDatesPerRequest 1: every Earth Engine request holds one date', async () => {
+    const sizes: number[] = [];
+    const ee = fakeEe();
+    const fetch: DateFetchers = { histograms: async (ds) => { sizes.push(ds.length); return ee.fetch.histograms(ds); }, counts: async (ds) => { sizes.push(ds.length); return ee.fetch.counts(ds); } };
+    await runDates(opts(fetch, { pairsPerRequest: 400, maxDatesPerRequest: 1 }));
+    expect(sizes.length).toBe(10);
+    expect(sizes.every((n) => n === 1)).toBe(true);
+  });
+
   test('too little free disk: no histogram file, the record says why, the pairs are still stored', async () => {
     const r = await runDates(opts(fakeEe().fetch, { minFreeBytes: Number.MAX_SAFE_INTEGER }));
     expect(r.pairsComputed).toBe(15);

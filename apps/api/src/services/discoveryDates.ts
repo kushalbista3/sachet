@@ -117,8 +117,10 @@ export interface RunDatesOptions {
   histogramRoot: string;
   minFreeBytes?: number;
   concurrency?: number;
-  /** At most this many (date, body) pairs per Earth Engine request, and at most 10 dates (default 400). */
+  /** At most this many (date, body) pairs per Earth Engine request (default 400). */
   pairsPerRequest?: number;
+  /** At most this many dates per Earth Engine request (default 10). */
+  maxDatesPerRequest?: number;
   retryWaitMs?: number;
   signal?: AbortSignal;
   log?: (s: string) => void;
@@ -200,7 +202,7 @@ export async function runDates(o: RunDatesOptions): Promise<RunDatesResult> {
   const batches: (typeof todo)[] = [];
   for (const t of todo) {
     const last = batches.at(-1);
-    if (last && last.length < 10 && last.reduce((a, x) => a + x.missing.length, 0) + t.missing.length <= maxPairs) last.push(t);
+    if (last && last.length < (o.maxDatesPerRequest ?? 10) && last.reduce((a, x) => a + x.missing.length, 0) + t.missing.length <= maxPairs) last.push(t);
     else batches.push([t]);
   }
 

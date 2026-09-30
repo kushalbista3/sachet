@@ -463,3 +463,40 @@ branch **`pilot/zone-core`** (commit 8450164), not on main.
     body next to Imja covering 3 small lakes.
   - Registering a body is necessary but not sufficient: separability still limits most of these
     lakes.
+
+## Phase 4.6b: discovery-scan 0.4.0 (adopted discovery settings)
+Adopted by the maintainer after two pilots (30 Sep). **Discovery only**: the measurement method
+(s2-mndwi-otsu@1.2.0) for registry lakes is unchanged. All values are in `config/discovery.json`,
+provisional, each with its basis.
+- **Zone:** the Otsu zone is the footprint (largest located outline + 30 m) plus a **fixed 75 m ring**
+  (`zoneBufferM`). It replaces footprint + max(150 m, 1 × equivalent radius), which made every
+  zone about 4× its footprint.
+  - Second pilot (branch `pilot/zone-buffer`, 4588a5f; 30 bodies, June–October, 56 Earth Engine
+    requests): lost-to-separability bodies went from 12 to 221 separable dates.
+  - It recovered 4 of the 11 lost GLO lakes on their own bodies: GLO_86.86939 (0.555 km²),
+    GLO_86.80435 (0.308), GLO_86.88821 (0.072) and GLO_86.77455 (0.038).
+  - No passing lake was lost, and 2 of 4 negative-threshold candidates dropped out.
+  - The core-zone pilot (`pilot/zone-core`) was not adopted.
+  - Lowering only the 150 m minimum would have changed 5 of 30 bodies: the radius term dominated.
+- **Separability floor:** stays 0.8. The relaxed "water-like upper class" rule is not adopted; it
+  can be re-tested offline on the new zones' histograms.
+- **Threshold floor:** `minWaterThreshold` = 0. A date whose Otsu threshold is below 0 is not a
+  water date; it counts like a not-separable date, and its threshold and counts stay stored. The
+  scan record counts these as `bodyDatesBelowThresholdFloor`.
+- **Elevation ceiling:** `maxElevationM` = 5,850 m (highest GLO lake in the tile, 5,534 m, +
+  ~300 m). Bodies above it are not followed (`removedBy: 'above_ceiling'`). From one tile; check
+  regional elevations before tiling.
+- **Registry filter:** a body is dropped as a registry lake only if one of its located outlines
+  touches a registry lake's **outline** (`findRegistryLakesTouchingOutline`), no longer its
+  monitored region. Expected: +2–3 GLO lakes (see above), and up to 48 more bodies followed.
+- **One date per Earth Engine request** (`maxDatesPerRequest: 1`): multi-date requests timed out
+  in the pilots.
+- **Expected effect:** about 28–30 of 46 GLO lakes credibly re-found (from 23), and about 12
+  unmapped candidates before any additions from the new zones and registry bodies. Estimates from
+  pilots and offline tests; the run will measure it.
+- **Combined run cost:** every body gets a new zone, so nothing stored is reused. About 530
+  bodies × 633 dates ≈ 335,000 pairs: about 1,300 Earth Engine requests and 7–10 h, plus
+  retries, about +40 MB in Atlas and about +31 MB of histogram files.
+- **Run:** `npm run scan-tile -- --lake GL086925E27898N --dry-run --end 2026-09-29 --out
+  ../../runs/discovery/scan-v040.json`, detached with `nohup caffeinate`, log
+  `runs/discovery/scan-v040.log`.

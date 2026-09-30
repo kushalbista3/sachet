@@ -27,7 +27,7 @@ import { histogramRoot } from '../storage/histogramFiles.js';
 import { contentHash } from '../storage/measurementStorage.js';
 import { ingestDetection, type Detection } from './candidate.service.js';
 import { bodyKeyOf, pool, runDates, withRetry } from './discoveryDates.js';
-import { findRegistryLakesAt } from './registry.service.js';
+import { findRegistryLakesTouchingOutline } from './registry.service.js';
 
 // ---- configuration ----
 const V = <T extends z.ZodTypeAny>(t: T) => z.object({ value: t, status: z.literal('provisional'), basis: z.string() });
@@ -42,6 +42,7 @@ const ConfigSchema = z.object({
   emerging: V(z.object({ minConsecutive: z.number(), perimeterShapeFactor: z.number() })),
   stable: V(z.object({ minYears: z.number() })),
   gloMatchBufferM: V(z.number()),
+  zoneBufferM: V(z.number()), minWaterThreshold: V(z.number()), maxElevationM: V(z.number()), registryOverlap: V(z.literal('outline')),
 });
 export const DISCOVERY_CONFIG = ConfigSchema.parse(JSON.parse(readFileSync(new URL('../../config/discovery.json', import.meta.url), 'utf8')));
 const C = DISCOVERY_CONFIG;
@@ -164,12 +165,25 @@ export const DISCOVERY_PARAMS_HASH = contentHash({
 });
 
 /** Lake zone as in the method: footprint + max(min buffer, factor × equivalent radius). */
-function zoneOf(footprint: LakeGeometry): LakeGeometry {
-  const r = Math.sqrt(areaM2(footprint) / Math.PI);
-  const m = Math.max(PARAMS.lakeZoneMinBufferM, PARAMS.lakeZoneRadiusFactor * r);
-  const z = buffer({ type: 'Feature', properties: {}, geometry: footprint } as Parameters<typeof buffer>[0], m, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
+/**
+ * Discovery lake zone (Otsu histogram region), 0.4.0: the footprint plus a fixed ring
+ * (zoneBufferM, 75 m). Until 0.3.0 it was footprint + max(150 m, 1 × equivalent radius), about
+ * 4× the footprint, so small lakes failed the separability floor. Discovery only: the
+ * measurement method's lake zone (registry lakes) is unchanged.
+ */
+export function zoneOf(footprint: LakeGeometry): LakeGeometry {
+  const z = buffer({ type: 'Feature', properties: {}, geometry: footprint } as Parameters<typeof buffer>[0], C.zoneBufferM.value, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
   return round6(z!.geometry as LakeGeometry);
 }
+
+/** Footprint (water-count region): an outline + 30 m, rounded like every stored geometry. */
+export function footprintOf(outline: LakeGeometry): LakeGeometry {
+  const fp = buffer({ type: 'Feature', properties: {}, geometry: outline } as Parameters<typeof buffer>[0], 30, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
+  return round6(fp!.geometry as LakeGeometry);
+}
+
+/** 0.4.0: a date is a water/no-water decision only if its Otsu split is separable AND at least minWaterThreshold. */
+export const waterDecision = (threshold: number | null | undefined) => threshold != null && threshold >= C.minWaterThreshold.value;
 
 export const LOCATING = (o: Partial<typeof C.locating.value> = {}) => ({ ...C.locating.value, ...o, minElevationM: C.minElevationM.value, scaleM: C.detectionScaleM.value });
 
@@ -234,8 +248,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       const bb = boxOf(b.geometry);
       const hit = bodies.find((x) => boxesMeet(x.box, bb) && booleanIntersects(x.largest.geometry as never, b.geometry as never));
       if (hit) { hit.parts.push(b); continue; }
-      const fp = buffer({ type: 'Feature', properties: {}, geometry: b.geometry } as Parameters<typeof buffer>[0], 30, { units: 'meters', steps: 8 }) as { geometry: unknown } | undefined;
-      const footprint = round6(fp!.geometry as LakeGeometry);
+      const footprint = footprintOf(b.geometry);
       bodies.push({ id: `B${bodies.length + 1}`, parts: [b], largest: b, footprint, zone: zoneOf(footprint), box: bb }); // box = largest outline's
     }
     log(`bodies after merging: ${bodies.length}`);
@@ -287,18 +300,21 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       return { maxAreaM2, medianSlopeDeg: wmedianSlope(b), upstreamAreaKm2: wmean(b, 'upa'), compactness: per > 0 ? (4 * Math.PI * a) / (per * per) : 0, perennialIceShareNearby: ice };
     };
 
-    // 5. static filters (no Earth Engine): steep, river; then the registry
+    // 5. static filters (no Earth Engine): steep, river, elevation ceiling; then the registry
+    // (0.4.0: only a body with a located outline touching a registry lake's OUTLINE is that lake)
     const kept: Body[] = [];
     for (const b of bodies) {
       const f = factsOf(b, areaM2(b.largest.geometry), null);
       const c = classifyBody(f, [], p);
       const fail = c.filters.find((x) => (x.name === 'max_median_slope_deg' || x.name === 'not_river') && !x.passed);
       if (fail) { removed.push({ bodyId: b.id, centroid: centroidOf(b.largest.geometry), areaM2: Math.round(f.maxAreaM2), removedBy: fail.name === 'not_river' ? 'river' : 'steep', detail: fail }); continue; }
-      const reg = await findRegistryLakesAt(b.footprint);
+      const elev = wmean(b, 'elev');
+      if (elev !== null && elev > C.maxElevationM.value) { removed.push({ bodyId: b.id, centroid: centroidOf(b.largest.geometry), areaM2: Math.round(f.maxAreaM2), removedBy: 'above_ceiling', detail: { elevationM: Math.round(elev), maxElevationM: C.maxElevationM.value } }); continue; }
+      const reg = await findRegistryLakesTouchingOutline({ type: 'MultiPolygon', coordinates: b.parts.flatMap((q) => polys(q.geometry)) } as unknown as LakeGeometry);
       if (reg.length) { removed.push({ bodyId: b.id, centroid: centroidOf(b.largest.geometry), areaM2: Math.round(f.maxAreaM2), removedBy: 'in_registry', detail: reg.map((r) => r.lakeId) }); continue; }
       kept.push(b);
     }
-    log(`after steep/river/registry: ${kept.length} bodies to follow through time [${mins()} min]`);
+    log(`after steep/river/ceiling/registry: ${kept.length} bodies to follow through time [${mins()} min]`);
     // Did the registry and GLO lakes found by locating survive the static filters? (A registry
     // lake survives if its body is removed only because it is in the registry.)
     const lostBy = new Map(removed.filter((r) => r.removedBy !== 'in_registry').map((r) => [r.bodyId, r.removedBy]));
@@ -328,6 +344,8 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         outlines: bodies.map((b) => ({
           bodyId: b.id, fate: removed.find((r) => r.bodyId === b.id)?.removedBy ?? 'follow',
           geometry: { type: 'MultiPolygon', coordinates: b.parts.flatMap((q) => polys(q.geometry)) },
+          // the body's footprint (largest outline + 30 m) and zone, exactly as a scan uses them
+          footprint: b.footprint, zone: b.zone,
         })),
         earthEngine: { requests: ee1.calls - ee0.calls, failures: ee1.failures - ee0.failures }, minutes: +mins(),
       };
@@ -363,6 +381,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         },
         histogram: PARAMS.histogram, otsuCriteria: PARAMS.otsu, histogramRoot: histogramRoot(),
         signal: o.signal, log, progressEvery: 10,
+        maxDatesPerRequest: 1, // one date per Earth Engine request: multi-date requests timed out (Phase 4.6b pilots)
       });
       const add = (bodyId: string, row: SceneRow) => { const xs = stats.get(bodyId); if (xs) xs.push(row); else stats.set(bodyId, [row]); };
       for (const [date, rows] of r.results) {
@@ -370,7 +389,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
           const { bodyKey, threshold, separability, ...counts } = row;
           for (const id of idsOf.get(bodyKey) ?? []) {
             thr.set(`${id}|${date}`, { threshold, separability });
-            add(id, sceneState({ date, ...counts, separable: threshold != null }, p));
+            add(id, sceneState({ date, ...counts, separable: waterDecision(threshold) }, p)); // below the threshold floor = no water decision
           }
         }
       }
@@ -449,7 +468,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     for (const r of removed) byFilter[r.removedBy] = (byFilter[r.removedBy] ?? 0) + 1;
     const thrValues = [...thr.values()];
     const scenes = {
-      inputs, dates: all.length, skippedCloudy: cloudy.length, used: usable.length, bodyDates: thrValues.length, bodyDatesNotSeparable: thrValues.filter((t) => t.threshold === null).length,
+      inputs, dates: all.length, skippedCloudy: cloudy.length, used: usable.length, bodyDates: thrValues.length, bodyDatesNotSeparable: thrValues.filter((t) => t.threshold === null).length, bodyDatesBelowThresholdFloor: thrValues.filter((t) => t.threshold !== null && !waterDecision(t.threshold)).length,
       pairsStoredEarlier: dateStep.pairsStoredEarlier, pairsComputed: dateStep.pairsComputed, pairsHistogramsFromDisk: dateStep.pairsHistogramsFromDisk, datesComputed: dateStep.datesComputed,
       // (date, bodies) with no result (Earth Engine failed after retries): gaps, recorded per date in discovery_dates.
       gaps: dateStep.gaps,
@@ -480,7 +499,7 @@ function observationFor(tile: Tile, scanId: string, b: Body, d: { date: string; 
     sceneId: d.sceneIds[0]!,
     areaM2: area,
     uncertainty: { pixelCount: pixels, resolutionM: PARAMS.resolutionM, edgeResolutionM: PARAMS.edgeResolutionM, areaUncertaintyM2: sigma, nearResolutionLimit: pixels < PARAMS.nearLimitPixels || sigma / area > PARAMS.nearLimitRelativeUncertainty },
-    threshold: { index: 'MNDWI', value: t.threshold!, method: 'otsu', bufferM: Math.round(Math.max(PARAMS.lakeZoneMinBufferM, PARAMS.lakeZoneRadiusFactor * Math.sqrt(areaM2(b.footprint) / Math.PI))) },
+    threshold: { index: 'MNDWI', value: t.threshold!, method: 'otsu', bufferM: C.zoneBufferM.value },
     method: {
       name: METHOD.name, version: METHOD.version,
       params: {
