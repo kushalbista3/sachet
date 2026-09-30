@@ -13,14 +13,14 @@
 import { parseArgs } from 'node:util';
 import { connectMongo, disconnectMongo } from '../db/mongo.js';
 import { METHOD_VERSION as S2_METHOD_VERSION, PARAMS } from '../ee/s2/params.js';
-import { DISCOVERY_CONFIG, DISCOVERY_PARAMS_HASH } from '../services/discovery.service.js';
+import { DISCOVERY_PARAMS_HASH, DISCOVERY_ROWS_VERSION } from '../services/discovery.service.js';
 import { compareBodySet, deleteMigrated, migrateBodySet } from '../services/discoveryMigration.js';
 import { histogramRoot } from '../storage/histogramFiles.js';
 
 const { values } = parseArgs({ options: { 'body-set': { type: 'string' }, 'dry-run': { type: 'boolean', default: false }, 'delete-old': { type: 'boolean', default: false }, compare: { type: 'string' } } });
 if (!values['body-set'] && !values.compare) { console.error('Usage: npm run migrate-discovery-dates -- --body-set <hash> [--dry-run] [--compare <hash>]'); process.exit(2); }
 const log = (s: string) => console.log(new Date().toISOString().slice(11, 19), s);
-const current = { discoveryVersion: DISCOVERY_CONFIG.version, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu };
+const current = { discoveryVersion: DISCOVERY_ROWS_VERSION, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu };
 await connectMongo();
 try {
   if (values['body-set'] && values['delete-old']) {

@@ -74,12 +74,22 @@ export interface CandidateDiscovery {
     notSeparableScenes: number;
     /** Dates with no result because Earth Engine failed after retries (a gap, not an observation). Absent on scans before this field existed. */
     noResultScenes?: number;
+    /** 0.5.0+: May–November water dates (exact or lower bound); waterScenes then counts the exact ones only. */
+    seasonWaterScenes?: number;
+    exactSeasonWaterScenes?: number;
+    /** 0.5.0+: December–April water-state dates (ice-covered extent, never a decision). */
+    iceCoveredScenes?: number;
     yearsWithWater: number[];
     firstWater: string | null;
     lastWater: string | null;
     nearGlacier: boolean;
     run: { length: number; from: string | null; to: string | null; firstAreaM2: number | null; lastAreaM2: number | null; growthM2: number | null; combinedSigmaM2: number | null; growing: boolean };
   };
+  /**
+   * 0.5.0+: December–April water-state areas, labelled as ice-covered extent (clear lake ice can
+   * pass as water): not open water, not used in any decision. Absent on earlier scans.
+   */
+  iceCoveredExtent?: { label: string; series: { date: string; areaM2: number; sigmaM2: number; lowerBound: boolean }[] };
   maxAreaM2: number;
   elevationM: number | null;
   /** Listed first in review when not in GLO or Sachet's registry; derived from `glo`. */

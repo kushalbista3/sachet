@@ -94,6 +94,31 @@ export interface Classification {
   };
   /** Dates (water state) to use as evidence observations. */
   evidenceDates: string[];
+  /**
+   * 0.5.0: water-state dates outside the decision season (December–April): ice-covered extent
+   * (clear lake ice dark in NIR passes as water), not open water, not used in any decision.
+   * Empty without decision rules.
+   */
+  iceCoveredExtent: { date: string; areaM2: number; sigmaM2: number; lowerBound: boolean }[];
+}
+
+/**
+ * 0.5.0 decision rules (discovery). Without them, classification is exactly 0.4.0: every
+ * water/no-water date counts. With them, persistence and EMERGING use only exact (at most
+ * `exactMaxObscuredShare` of the footprint hidden) observations in `seasonMonths`, like the
+ * registry measurement method; the size check and "open water observed" use season water
+ * observations (a lower bound can only understate the area).
+ */
+export interface DecisionRules {
+  seasonMonths: number[];
+  exactMaxObscuredShare: number;
+}
+const inSeason = (date: string, rules?: DecisionRules) => !rules || rules.seasonMonths.includes(Number(date.slice(5, 7)));
+const isExact = (r: SceneRow, rules?: DecisionRules) => !rules || (r.total > 0 ? r.obscured / r.total : 1) <= rules.exactMaxObscuredShare;
+
+/** Largest water area for the size check: season water dates (exact or lower bound) under 0.5.0 rules, every water date otherwise. */
+export function maxWaterAreaM2(rows: SceneRow[], rules?: DecisionRules): number {
+  return Math.max(0, ...rows.filter((r) => r.state === 'water' && inSeason(r.date, rules)).map((r) => r.areaM2));
 }
 
 /**
@@ -111,11 +136,15 @@ export function latestRun(rows: SceneRow[]): SceneRow[] {
   return run;
 }
 
-export function classifyBody(facts: BodyFacts, rowsIn: SceneRow[], p: DiscoveryParams): Classification {
+export function classifyBody(facts: BodyFacts, rowsIn: SceneRow[], p: DiscoveryParams, rules?: DecisionRules): Classification {
   const rows = [...rowsIn].sort((a, b) => a.date.localeCompare(b.date));
-  const water = rows.filter((r) => r.state === 'water');
+  // season water (exact or lower bound): size and "open water observed"; decision observations
+  // (exact, in season, water or no water): persistence and EMERGING. Without rules: every date.
+  const seasonWater = rows.filter((r) => r.state === 'water' && inSeason(r.date, rules));
+  const decision = rows.filter((r) => (r.state === 'water' || r.state === 'no_water') && inSeason(r.date, rules) && isExact(r, rules));
+  const water = decision.filter((r) => r.state === 'water');
   const years = [...new Set(water.map((r) => Number(r.date.slice(0, 4))))].sort();
-  const run = latestRun(rows);
+  const run = latestRun(decision);
   const first = run[0], last = run.at(-1);
   const growthM2 = first && last ? last.areaM2 - first.areaM2 : null;
   const combinedSigmaM2 = first && last ? Math.hypot(first.sigmaM2, last.sigmaM2) : null;
@@ -131,14 +160,15 @@ export function classifyBody(facts: BodyFacts, rowsIn: SceneRow[], p: DiscoveryP
       value: `upstream ${facts.upstreamAreaKm2 === null ? 'n/a' : facts.upstreamAreaKm2.toFixed(1)} km², compactness ${facts.compactness.toFixed(3)}`,
       threshold: `river if upstream ≥ ${p.river.minUpstreamAreaKm2} km² and compactness < ${p.river.maxCompactness}`,
     },
-    { name: 'open_water_observed', passed: water.length > 0, value: water.length, threshold: 1 },
+    { name: 'open_water_observed', passed: seasonWater.length > 0, value: seasonWater.length, threshold: 1 },
     { name: 'stable_years_with_water', passed: years.length >= p.stable.minYears, value: years.length, threshold: p.stable.minYears },
     { name: 'near_glacier_perennial_ice_share', passed: nearGlacier, value: facts.perennialIceShareNearby, threshold: p.glacier.minAdjacentShare },
     { name: 'emerging_consecutive_water', passed: run.length >= p.emerging.minConsecutive, value: run.length, threshold: p.emerging.minConsecutive },
     { name: 'emerging_growth_m2_over_uncertainty', passed: growing, value: growthM2 === null ? null : Math.round(growthM2), threshold: combinedSigmaM2 === null ? null : Math.round(combinedSigmaM2) },
   ];
   const summary = {
-    waterScenes: water.length,
+    waterScenes: rules ? water.length : rows.filter((r) => r.state === 'water').length,
+    ...(rules ? { seasonWaterScenes: seasonWater.length, exactSeasonWaterScenes: water.length, iceCoveredScenes: rows.filter((r) => r.state === 'water' && !inSeason(r.date, rules)).length } : {}),
     frozenScenes: rows.filter((r) => r.state === 'frozen').length,
     partlyFrozenScenes: rows.filter((r) => r.state === 'partly_frozen').length,
     obscuredScenes: rows.filter((r) => r.state === 'obscured').length,
@@ -151,8 +181,11 @@ export function classifyBody(facts: BodyFacts, rowsIn: SceneRow[], p: DiscoveryP
     run: { length: run.length, from: first?.date ?? null, to: last?.date ?? null, firstAreaM2: first?.areaM2 ?? null, lastAreaM2: last?.areaM2 ?? null, growthM2, combinedSigmaM2, growing },
   };
 
+  // 0.5.0: water only in December–April (ice-covered extent) is only_frozen, although its season size is 0
+  const onlyIceCovered = !!rules && seasonWater.length === 0 && rows.some((r) => r.state === 'water');
   let removedBy: Classification['removedBy'] = null;
-  if (!filters[0]!.passed) removedBy = 'too_small';
+  if (onlyIceCovered) removedBy = 'only_frozen';
+  else if (!filters[0]!.passed) removedBy = 'too_small';
   else if (!filters[1]!.passed) removedBy = 'steep';
   else if (!filters[2]!.passed) removedBy = 'river';
   else if (!filters[3]!.passed) removedBy = 'only_frozen';
@@ -168,7 +201,10 @@ export function classifyBody(facts: BodyFacts, rowsIn: SceneRow[], p: DiscoveryP
   let evidenceDates: string[] = [];
   if (type === 'EMERGING') evidenceDates = thin(run.map((r) => r.date), 10);
   else if (type === 'STABLE_NEW') evidenceDates = thin(years.map((y) => water.filter((r) => r.date.startsWith(String(y))).at(-1)!.date), 10);
-  return { removedBy, type, filters, summary, evidenceDates };
+  const iceCoveredExtent = rules
+    ? rows.filter((r) => r.state === 'water' && !inSeason(r.date, rules)).map((r) => ({ date: r.date, areaM2: Math.round(r.areaM2), sigmaM2: Math.round(r.sigmaM2), lowerBound: !isExact(r, rules) }))
+    : [];
+  return { removedBy, type, filters, summary, evidenceDates, iceCoveredExtent };
 }
 
 /** At most n items, always keeping the first and the last. */

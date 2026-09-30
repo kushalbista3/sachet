@@ -6,8 +6,8 @@ import { areaM2 } from '../src/registry/geometry.js';
 import { clearDb, createInventoryLake, square, startDb, stopDb } from './helpers/db.js';
 
 describe('discovery-scan 0.4.0 settings', () => {
-  test('config: version and the four new settings', () => {
-    expect(DISCOVERY_CONFIG.version).toBe('discovery-scan@0.4.0');
+  test('config: the four 0.4.0 settings (unchanged in 0.5.0)', () => {
+    expect(DISCOVERY_CONFIG.version).toBe('discovery-scan@0.5.0'); // 0.5.0 changed classification only; the 0.4.0 settings stay
     expect(DISCOVERY_CONFIG.zoneBufferM.value).toBe(75);
     expect(DISCOVERY_CONFIG.minWaterThreshold.value).toBe(0);
     expect(DISCOVERY_CONFIG.maxElevationM.value).toBe(5850);

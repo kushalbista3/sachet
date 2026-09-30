@@ -11,7 +11,7 @@ import booleanIntersects from '@turf/boolean-intersects';
 import mongoose from 'mongoose';
 import type { CandidateInventory, FilterResult, LakeGeometry } from '@sachet/shared';
 import { z } from 'zod';
-import { classifyBody, noResultRow, sceneState, type BodyFacts, type DiscoveryParams, type SceneRow } from '../analysis/discovery.js';
+import { classifyBody, maxWaterAreaM2, noResultRow, sceneState, type BodyFacts, type DecisionRules, type DiscoveryParams, type SceneRow } from '../analysis/discovery.js';
 import { eeUsage, ensureEarthEngine, evaluate } from '../ee/earthEngine.service.js';
 import {
   bodyDateStats, bodyGlacierContext, canonicalRings, elevationsAt, evidenceOutlines, inputVersions, listTileDates, locateBodies, zoneHistograms, type Tile, type WaterBodyRaw,
@@ -43,6 +43,7 @@ const ConfigSchema = z.object({
   stable: V(z.object({ minYears: z.number() })),
   gloMatchBufferM: V(z.number()),
   zoneBufferM: V(z.number()), minWaterThreshold: V(z.number()), maxElevationM: V(z.number()), registryOverlap: V(z.literal('outline')),
+  decisionSeasonMonths: V(z.array(z.number().int().min(1).max(12)).nonempty()), exactMaxObscuredShare: V(z.number().min(0).max(1)), rowsVersion: V(z.string()),
 });
 export const DISCOVERY_CONFIG = ConfigSchema.parse(JSON.parse(readFileSync(new URL('../../config/discovery.json', import.meta.url), 'utf8')));
 const C = DISCOVERY_CONFIG;
@@ -52,6 +53,11 @@ export const DISCOVERY_PARAMS: DiscoveryParams = {
   pixelAreaM2: PARAMS.resolutionM ** 2, edgeResolutionM: PARAMS.edgeResolutionM,
 };
 const METHOD = { name: 'discovery-scan', version: C.version.split('@')[1] ?? C.version };
+/** 0.5.0 decision rules: exact May–November observations decide; December–April water is ice-covered extent. */
+export const ICE_COVERED_LABEL = 'ice-covered extent (winter; not open water; not used in any decision)';
+export const DISCOVERY_RULES: DecisionRules = { seasonMonths: C.decisionSeasonMonths.value, exactMaxObscuredShare: C.exactMaxObscuredShare.value };
+/** Version keying the stored per-(date, body) rows; unchanged when only classification changes. */
+export const DISCOVERY_ROWS_VERSION = C.rowsVersion.value;
 
 // ---- GLO lake centres (reference file built by scripts/reference/build-glo-reference.cjs) ----
 type GloLake = { id: string; lon: number; lat: number; years: number[]; maxAreaKm2: number };
@@ -370,7 +376,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         updateOne: { filter: { _id: keyOf.get(b.id)!.bodyKey }, update: { $setOnInsert: { tileId: tile.id, fullHash: keyOf.get(b.id)!.fullHash, footprint: b.footprint, zone: b.zone, firstSeenAt: new Date() } }, upsert: true },
       })));
       const r = await runDates({
-        ctx: { tileId: tile.id, discoveryVersion: C.version, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu },
+        ctx: { tileId: tile.id, discoveryVersion: DISCOVERY_ROWS_VERSION, s2MethodVersion: S2_METHOD_VERSION, paramsHash: DISCOVERY_PARAMS_HASH, otsuParams: PARAMS.otsu },
         dates: usable.map((d) => ({ date: d.date, sceneIds: d.sceneIds, inputs: d.sceneIds.map((id) => ({ sceneId: id, ...(byScene.get(id) ?? { s2ProductId: null, csPlusGenerated: null, csPlusModelVersion: null }) })) })),
         bodyKeys: [...idsOf.keys()],
         fetch: {
@@ -409,9 +415,9 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
     const survivors: { b: Body; c: ReturnType<typeof classifyBody>; facts: BodyFacts; rows: SceneRow[] }[] = [];
     for (const b of kept) {
       const rows = (stats.get(b.id) ?? []).sort((x, y) => x.date.localeCompare(y.date));
-      const maxAreaM2 = Math.max(0, ...rows.filter((r) => r.state === 'water').map((r) => r.areaM2));
+      const maxAreaM2 = maxWaterAreaM2(rows, DISCOVERY_RULES);
       const facts = factsOf(b, maxAreaM2, ice.get(b.id) ?? null);
-      const c = classifyBody(facts, rows, p);
+      const c = classifyBody(facts, rows, p, DISCOVERY_RULES);
       if (c.removedBy) removed.push({ bodyId: b.id, centroid: centroidOf(b.largest.geometry), areaM2: Math.round(maxAreaM2), removedBy: c.removedBy, detail: { filters: c.filters.filter((x) => !x.passed), summary: c.summary } });
       else survivors.push({ b, c, facts, rows });
     }
@@ -434,6 +440,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
       const elev = wmean(s.b, 'elev');
       const discovery = {
         scanId, tileId: tile.id, scannedAt: new Date().toISOString(), configVersion: C.version, summary: s.c.summary,
+        iceCoveredExtent: { label: ICE_COVERED_LABEL, series: s.c.iceCoveredExtent },
         maxAreaM2: Math.round(s.facts.maxAreaM2), elevationM: elev === null ? null : Math.round(elev), inventory, glo, locating,
       };
       const detections: Detection[] = [];
@@ -446,9 +453,11 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
         detections.push({ type: s.c.type!, filterResults: s.c.filters as FilterResult[], observation: ob as never });
         evidence.push({ date, granules: ob.method.params.granules, areaM2: ob.areaM2, areaBound: ob.areaBound, status: ob.status, threshold: ob.threshold.value });
       }
-      // Area over time: every water date (counts at that date's Otsu threshold in the footprint);
-      // a date with more than 10 % of the footprint hidden is a lower bound (the method's partial rule).
-      const areaSeries = s.rows.filter((r) => r.state === 'water').map((r) => ({ date: r.date, areaM2: Math.round(r.areaM2), sigmaM2: Math.round(r.sigmaM2), lowerBound: r.total > 0 && r.obscured / r.total > 0.1 }));
+      // Area over time: every May–November water date (counts at that date's Otsu threshold in the
+      // footprint); a date with more than exactMaxObscuredShare of the footprint hidden is a lower bound.
+      // December–April water dates are the separate ice-covered extent series (not open water).
+      const areaSeries = s.rows.filter((r) => r.state === 'water' && DISCOVERY_RULES.seasonMonths.includes(Number(r.date.slice(5, 7))))
+        .map((r) => ({ date: r.date, areaM2: Math.round(r.areaM2), sigmaM2: Math.round(r.sigmaM2), lowerBound: r.total > 0 && r.obscured / r.total > DISCOVERY_RULES.exactMaxObscuredShare }));
       const outcomes: string[] = [];
       let candidateId: string | null = null;
       if (!o.dryRun) {
@@ -461,7 +470,7 @@ export async function scanTile(tile: Tile, o: ScanOptions) {
           await CandidateModel.updateOne({ _id: new mongoose.Types.ObjectId(candidateId) }, { $set: { discovery } });
         }
       }
-      results.push({ bodyId: s.b.id, type: s.c.type, inventory, candidateId, outcomes: [...new Set(outcomes)], observations: detections.length, centroid: centroidOf(latest ?? s.b.largest.geometry), maxAreaM2: Math.round(s.facts.maxAreaM2), elevationM: discovery.elevationM, glo, summary: s.c.summary, facts: s.facts, evidenceDates: s.c.evidenceDates, evidence, areaSeries });
+      results.push({ bodyId: s.b.id, type: s.c.type, inventory, candidateId, outcomes: [...new Set(outcomes)], observations: detections.length, centroid: centroidOf(latest ?? s.b.largest.geometry), maxAreaM2: Math.round(s.facts.maxAreaM2), elevationM: discovery.elevationM, glo, summary: s.c.summary, facts: s.facts, evidenceDates: s.c.evidenceDates, evidence, areaSeries, iceCoveredExtent: discovery.iceCoveredExtent });
     }
 
     const byFilter: Record<string, number> = {};

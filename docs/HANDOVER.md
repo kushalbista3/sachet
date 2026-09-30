@@ -1,6 +1,6 @@
 # Sachet (सचेत) — handover
 
-State as of **29 Sep 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
+State as of **30 Sep 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
 provenance on every number, gaps are data, language rules, one phase at a time, UI design
 rules). This file says what exists, why, and what comes next.
 
@@ -38,6 +38,7 @@ docs/           this file, experiments/
 | UI Step 3 | Lake page: area history chart, flag evidence, flag records, measurements table, limits box |
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
 | Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence; resumable per-(date, body) cache; full Imja scan (dry run). See "Phase 4.5" sections |
+| Phase 4.6b (in progress) | Discovery recall: discovery-scan 0.4.0 settings and Imja dry run; 0.5.0 season rule (classification only) with offline reclassification (`reclassify-discovery`). See "Phase 4.6b" sections |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -76,6 +77,7 @@ docs/           this file, experiments/
 | `discovery_body_sets` | Legacy (format 2): two body sets from 28–29 Sep, kept as provenance; no longer written |
 
 Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 under 1.0.0 (kept, excluded); 5,471 polygons; **157.8 MB of the 512 MB free tier** (`dataSize + indexSize`; 75.8 MB compressed on disk). Every current-method record is reconstructable (`GET /api/measurements/:id` resolves params and polygons).
+With the discovery collections, Atlas holds **218.8 MB** (30 Sep, after the discovery cleanup; `npm run storage-stats`).
 
 ## Results today
 - **Flagged for review (sustained growth, 2021–2025):** Lower Barun +0.077 km²/yr, Imja Tsho +0.062, GL086530E28135N +0.030, GL086225E28346N +0.013. No jumps, losses or new water.
@@ -102,7 +104,11 @@ Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 und
 - **No scheduled monitoring** yet (Agenda not built); the top bar says so. Runs are started by hand.
 - **No authentication**; reviewer is free text. No review workflow in the UI yet (flags show "Not reviewed yet").
 - **Coverage page** is an honest empty state; not built.
-- Discovery: one full scan of the Imja tile completed as a **dry run** (62 flagged, many with a likely-false-positive signature: see "Finding" under the full-scan section). **End to end it re-finds only 24 of the 46 GLO lakes > 0.028 km²** (23 credible; the "46/46" in the locating check measures locating only): 11 are lost to the registry filter's monitored region, 11 to classification (10 separability, 1 frozen) (Phase 4.6b). No candidates stored or sent to review yet. No tiling of the whole area of interest yet.
+- Discovery (dry runs only; nothing stored as a candidate or sent to review): the 0.4.0 Imja scan,
+  reclassified offline under **discovery-scan 0.5.0**, re-finds **33 of the 46 GLO lakes > 0.028 km²**
+  and flags 40 bodies for review (5 unmapped, no EMERGING). 13 GLO lakes are still missed:
+  separability (5), the merged body next to Imja (3), frozen dates (1), matches that were
+  land-inflated before 0.4.0 (3), and one lake (B108) whose only water dates are in winter. See "Phase 4.6b: discovery-scan 0.5.0". No tiling of the whole area of interest yet.
 - Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
@@ -116,7 +122,7 @@ npm run build -w @sachet/shared
 cp apps/api/.env.example apps/api/.env      # then fill in (see below)
 cd apps/api && PORT=3099 npm run dev        # API
 cd apps/web && API_PORT=3099 npx ng serve --port 4200   # viewer
-cd apps/api && npm test                     # 23 suites, in-memory MongoDB; uses /opt/homebrew/bin/mongod or MONGOMS_SYSTEM_BINARY
+cd apps/api && npm test                     # 25 suites, in-memory MongoDB; uses /opt/homebrew/bin/mongod or MONGOMS_SYSTEM_BINARY
 ```
 `.env` needs `PORT`, `MONGODB_URI` (Atlas SRV string), `EE_PROJECT_ID` (`sachet-509601`) and
 `EE_SERVICE_ACCOUNT_KEY_PATH` (**absolute path** to the service-account JSON key; update it on a
@@ -124,7 +130,7 @@ new machine). The key file must never be committed (`.gitignore` covers it).
 
 Useful commands (in `apps/api`): `timeseries`, `timeseries-all`, `growth`, `growth-all`,
 `compare-glo`, `scan-tile`, `repeat-locate`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`,
-`storage-stats`, `migrate-discovery-dates`.
+`storage-stats`, `migrate-discovery-dates`, `reclassify-discovery`.
 Screenshots: `node scripts/dev/screenshot.mjs <outDir> "<path>|1440|900|name.png|120000"`.
 
 ## Phase 4.5 status: discovery of new lakes (in progress)
@@ -555,7 +561,7 @@ provisional, each with its basis.
   and NDSI ≥ 0.4), so it can count as water. December–April dates make up all of B108's water
   dates and half of B195's, B188's and B222's. Areas on those dates show ice-covered extent, not
   open water.
-- **Proposed next steps (not done):**
+- **Proposed next steps** (30 Sep: the EMERGING rule and the removal are done; see below):
   - EMERGING should use exact (not lower-bound), open-water-season (May–November) observations
     only.
   - Review the 9 unmapped candidates by eye.
@@ -575,10 +581,10 @@ Decided **before the Purepu backtest**, so the backtest cannot influence it.
   - B108's EMERGING label rests entirely on December–April dates.
   - B36's rests on lower-bound (partial) points.
   - Several unmapped candidates have a third to three-quarters of their water dates in winter.
-- **Status:** the exact rule change (below, "Proposed discovery-scan 0.5.0") awaits the
-  maintainer's approval. Then the 0.4.0 Imja scan is reclassified offline (no Earth Engine).
+- **Status:** approved by the maintainer on 30 Sep as proposed below, implemented, and applied
+  offline to the 0.4.0 Imja scan (see "Phase 4.6b: discovery-scan 0.5.0").
 
-### Proposed discovery-scan 0.5.0 (classification only; awaiting approval)
+### discovery-scan 0.5.0 (classification only; approved 30 Sep, implemented)
 - **Decision observation:** a date whose UTC month is May–November, whose state is water or no
   water (clear, not frozen or partly frozen, not obscured, separable, threshold ≥ 0), and which
   is **exact** (≤ 10 % of the footprint obscured; otherwise a lower bound).
@@ -607,4 +613,102 @@ Decided **before the Purepu backtest**, so the backtest cannot influence it.
 - `discovery_bodies.ejson.gz`: 1,056 documents, 2.1 MB, sha256 `4853ae75…`
 - `discovery_body_sets.ejson.gz`: 2 documents, 1.6 MB, sha256 `3294a8b5…`
 
-The removal of superseded 0.3.0 and pilot records awaits the maintainer's go-ahead.
+The removal was approved on 30 Sep, keeping the 2 legacy `discovery_body_sets` documents. It was
+done in this order (one-off scripts; the counts were asserted before anything was deleted):
+1. **Histogram references copied:** 258 files that the 0.4.0 rows reused from the buffer pilot were
+   recorded only in 0.3.0 records. Their references (path, SHA-256, bytes, body keys) were copied
+   into the matching 0.4.0 records (same tile, date and `histKey`), after the SHA-256 of each file
+   on disk was verified.
+2. **Baseline:** the 0.4.0 scan was reclassified offline under its own rules
+   (`runs/discovery/reclass-v040-baseline.json`). It reproduces the scan record exactly: 48
+   candidates with the same types, inventory status, summaries, evidence dates and sizes, and
+   recall 34/46 with the same 34 lakes.
+3. **Deleted:** 634 0.3.0 records and 38 format-2 records from `discovery_dates` (672), 542
+   `discovery_bodies` no 0.4.0 row uses (481 from the 29 Sep body set, 61 pilot-only zones), and
+   1,305 histogram files (34.9 MB) referenced only by the deleted records.
+   - Kept: the 633 0.4.0 records, their 514 bodies, the 2 body sets, and all `discovery_scans`.
+   - Verified afterwards: all 891 file references in the remaining records exist, with matching
+     SHA-256. Every body key in the rows has its body.
+   - One older file, `T86.75E27.75N/2023-11-18_cfd80922cd25.json.gz` (72 KB, written 29 Sep 05:49
+     UTC, format-1 naming), was not referenced by any record before or after. It was not on the
+     approved list and is left in place.
+4. **Check:** reclassifying under 0.4.0 rules again gives a byte-identical result (SHA-256
+   `ca665b4b…`).
+
+Atlas: 282.1 MB → **218.8 MB** of 512 MB (42.7 %). Histogram files: 62 MB → 25 MB.
+
+## Phase 4.6b: discovery-scan 0.5.0 (30 Sep): offline reclassification of the 0.4.0 Imja dry run
+**Classification only**, as approved (see the decision above). Stored rows, zones, footprints, the
+locating rule and the measurement method (s2-mndwi-otsu@1.2.0) are unchanged. No Earth Engine
+requests; still a dry run, nothing sent to review.
+- **Config** (`config/discovery.json`, each with its basis):
+  - `decisionSeasonMonths` [5–11];
+  - `exactMaxObscuredShare` 0.1;
+  - `rowsVersion` "discovery-scan@0.4.0", which keys the stored rows (`discovery_dates.dateKey`), so
+    a 0.5.0 scan of the Imja tile reuses the 325,362 stored rows.
+- **Code:**
+  - `classifyBody(facts, rows, params, rules?)` in `src/analysis/discovery.ts`. Without `rules` it is
+    exactly 0.4.0.
+  - `maxWaterAreaM2(rows, rules)` gives the size (May–November water, lower bounds included).
+  - The scan passes `DISCOVERY_RULES`. The per-candidate `areaSeries` holds May–November only.
+  - A separate `iceCoveredExtent` series (date, area, σ, lower-bound flag) is labelled "ice-covered
+    extent (winter; not open water; not used in any decision)". It appears in the scan output and
+    in the candidate's `discovery` record.
+  - Summary gains `seasonWaterScenes`, `exactSeasonWaterScenes` and `iceCoveredScenes`;
+    `waterScenes` counts exact May–November water.
+- **One implementation detail:** a body whose only water dates are in December–April has a
+  May–November size of 0. As approved, it is removed as `only_frozen`, not `too_small`; a body with
+  no water at all is still `too_small`. A unit test covers both.
+- **Tool:** `npm run reclassify-discovery -- --scan <id> --rules scan|current --locate
+  ../../runs/discovery/locate-pilot.json --out <file> [--with-removed]`
+  (`src/services/discoveryReclassify.ts`). It works from the scan record (static facts), the
+  stored rows and the located outlines (GLO recall). It is read-only.
+- **Tests:** 25 suites, 259 tests (13 new in `test/discovery-v050.test.ts`: month boundaries, winter
+  only → only_frozen, winter years and lower bounds not counting for persistence, the run neither
+  extended nor broken by lower-bound or winter dates, evidence dates, size).
+
+**Result on the 0.4.0 Imja scan** (`runs/discovery/reclass-v050.json`; 0.4.0 baseline
+`reclass-v040-baseline.json`):
+
+| | 0.4.0 | 0.5.0 |
+|---|---|---|
+| Followed | 514 | 514 |
+| Removed before classification (registry, ceiling, river) | 7 + 15 + 17 | same |
+| Too small | 392 | 392 |
+| Not persistent | 74 | 66 |
+| Only frozen (water only in December–April) | 0 | 16 |
+| Flagged for review | 48 (46 STABLE_NEW, 2 EMERGING) | **40 (all STABLE_NEW)** |
+| Unmapped (not in GLO or registry) | 9 | **5** |
+| GLO lakes > 0.028 km² re-found | 34 / 46 | **33 / 46** |
+
+- **24 bodies changed; 490 unchanged.**
+  - EMERGING → STABLE_NEW (1): B36.
+  - EMERGING → only frozen (1): B108.
+  - STABLE_NEW → not persistent (7): B120, B188, B222 and B232 (unmapped), and B158, B164 and B199.
+    The last three match GLO lakes of 0.017–0.022 km², below the 0.028 km² recall set.
+  - Not persistent → only frozen (15): B53, B58, B150, B166, B177, B187, B274, B295, B330, B369,
+    B377, B443, B472, B482, B526.
+- **Recall lost (1): GLO_86.79328_27.89079** (0.037 km², GLO years 2017–2024), through B108.
+  - B108's 14 water dates are all December–April.
+  - Its 619 other dates: 334 obscured, 105 frozen, 75 partly frozen, 105 not separable, and no
+    water/no-water decision at all.
+  - So Sachet has no open-water observation of this lake; it is missed, not re-found. No
+    May–November date is clear, unfrozen and separable there.
+  - No lake was gained.
+- **EMERGING: none.**
+  - B36 (GLO_86.97449_27.80553, 0.166 km²): 19 of its 24 May–November water dates are lower
+    bounds. The exact run is 5 observations, 2021-08-10 → 2026-08-19, 0.167 → 0.181 km²: growth
+    0.014 km², below the combined σ of 0.031 km². It is now STABLE_NEW (exact water in 2021, 2024
+    and 2026).
+  - B108: see above.
+- **Unmapped candidates (5)**, all STABLE_NEW (exact May–November water; years; ice-covered dates):
+  - B115: 5,330 m, 8 dates; 2019, 2020, 2022–2024; 1 ice-covered date.
+  - B195: 5,211 m, 8 dates; 2019, 2021, 2023–2025; 9 ice-covered dates.
+  - B206: 5,424 m, 6 dates; 2023–2025.
+  - B401: 5,299 m, 3 dates; 2017, 2020, 2022. It lies next to B115 (see above: possibly one water
+    body).
+  - B416: 5,455 m, 4 dates; 2019, 2023, 2025.
+  - Dropped from the unmapped list: B120 (exact water in 1 year), B188 (2), B222 (1), B232 (2).
+- **Storage:** Atlas 218.8 MB of 512 MB. The reclassification writes only local files.
+- **Next (not done):** review the 5 unmapped candidates by eye; the Purepu backtest under 0.5.0
+  (the season rule was decided before it); decide whether B108-type lakes need a separate check.

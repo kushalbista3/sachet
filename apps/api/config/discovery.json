@@ -1,7 +1,7 @@
 {
-  "version": "discovery-scan@0.4.0",
+  "version": "discovery-scan@0.5.0",
   "status": "provisional",
-  "note": "Discovery scan of high-altitude tiles for water not in the registry. All values are PROVISIONAL and recorded with every scan and candidate. Two steps: a fixed, permissive LOCATING rule decides only where to look; every water decision and area then comes from a per-date Otsu threshold over each body's lake zone, with the current method's masking (Level-2A + Cloud Score+, NIR+NDSI snow/ice, terrain shadow) and its separability floor. 0.4.0 (Phase 4.6b, recall): the Otsu zone is the footprint plus a fixed ring (zoneBufferM), a date whose Otsu threshold is below minWaterThreshold is not a water date, bodies above maxElevationM are not followed, and a body is dropped as a registry lake only if one of its located outlines touches a registry lake's outline (registryOverlap). The separability floor stays that of the measurement method (0.8). None of this changes the measurement method (s2-mndwi-otsu) used for registry lakes.",
+  "note": "Discovery scan of high-altitude tiles for water not in the registry. All values are PROVISIONAL and recorded with every scan and candidate. Two steps: a fixed, permissive LOCATING rule decides only where to look; every water decision and area then comes from a per-date Otsu threshold over each body's lake zone, with the current method's masking (Level-2A + Cloud Score+, NIR+NDSI snow/ice, terrain shadow) and its separability floor. 0.4.0 (Phase 4.6b, recall): the Otsu zone is the footprint plus a fixed ring (zoneBufferM), a date whose Otsu threshold is below minWaterThreshold is not a water date, bodies above maxElevationM are not followed, and a body is dropped as a registry lake only if one of its located outlines touches a registry lake's outline (registryOverlap). The separability floor stays that of the measurement method (0.8). 0.5.0 (30 Sep, classification only): persistence (years with water) and EMERGING use only exact May-November observations (decisionSeasonMonths, exactMaxObscuredShare), like the registry measurement method; December-April water-state dates are reported as ice-covered extent and never decide anything. Stored per-date rows do not depend on classification and keep their 0.4.0 key (rowsVersion). None of this changes the measurement method (s2-mndwi-otsu) used for registry lakes.",
   "tileSizeDeg": {
     "value": 0.25,
     "status": "provisional",
@@ -108,5 +108,20 @@
     "value": "outline",
     "status": "provisional",
     "basis": "0.4.0: a body is dropped as a registry lake only if one of its located outlines touches a registry lake's reference outline, not its monitored region (outline + >= 1 km, built for measuring that lake), which dropped 11 separate GLO lakes 0.3-2 km from registry lakes on the 29 Sep scan."
+  },
+  "decisionSeasonMonths": {
+    "value": [5, 6, 7, 8, 9, 10, 11],
+    "status": "provisional",
+    "basis": "0.5.0, maintainer decision 30 Sep (made before the Purepu backtest): water decisions (years with water, the EMERGING run) and the size check use only dates whose UTC month is May-November, the registry measurement method's season (config/timeseries.json seasonMonths). December-April water-state areas are ice-covered extent, not open water: clear lake ice that is dark in NIR fails the snow/ice test and counts as water. On the 0.4.0 Imja scan, B108's EMERGING label rested entirely on December-April dates. Those dates are kept as a separate, labelled ice-covered extent series and are not used in any decision; a body with water only in December-April is removed as only_frozen."
+  },
+  "exactMaxObscuredShare": {
+    "value": 0.1,
+    "status": "provisional",
+    "basis": "0.5.0: a water or no-water date counts for persistence and EMERGING only if at most 10 % of the footprint is obscured (exact); above that it is a lower bound (the measurement method's partial rule) and neither extends nor breaks the EMERGING run. On the 0.4.0 Imja scan, B36's EMERGING label rested on lower-bound points. A lower bound still counts for the size check and 'open water observed', since it can only understate the area."
+  },
+  "rowsVersion": {
+    "value": "discovery-scan@0.4.0",
+    "status": "provisional",
+    "basis": "Version that keys the stored per-(date, body) rows (discovery_dates). 0.5.0 changes classification only; the rows (counts at each date's lake-zone Otsu threshold, footprint and zone of 0.4.0) are the same, so 0.5.0 reuses the 325,362 rows of the 0.4.0 Imja scan instead of recomputing them. Bump it whenever anything that the rows depend on changes."
   }
 }
