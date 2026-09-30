@@ -109,6 +109,7 @@ With the discovery collections, Atlas holds **218.8 MB** (30 Sep, after the disc
   and flags 40 bodies for review (5 unmapped, no EMERGING). 13 GLO lakes are still missed:
   separability (5), the merged body next to Imja (3), frozen dates (1), matches that were
   land-inflated before 0.4.0 (3), and one lake (B108) whose only water dates are in winter. See "Phase 4.6b: discovery-scan 0.5.0". No tiling of the whole area of interest yet.
+  On their review dates, the 5 unmapped candidates are spectrally snow/ice-like, not open water (see "Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates"; no rule changed).
 - Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
@@ -712,3 +713,258 @@ requests; still a dry run, nothing sent to review.
 - **Storage:** Atlas 218.8 MB of 512 MB. The reclassification writes only local files.
 - **Next (not done):** review the 5 unmapped candidates by eye; the Purepu backtest under 0.5.0
   (the season rule was decided before it); decide whether B108-type lakes need a separate check.
+
+## Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates vs GLO lakes (no rule changed)
+### 1. Purpose and scope
+- The question: are the five 0.5.0 unmapped Imja candidates (B195, B416, B206, B115, B401) open water?
+  And is there a physically justified spectral property that separates them from confirmed open-water
+  GLO lakes?
+- **Diagnostic only.** It changed no discovery configuration, threshold, filter, zone construction,
+  measurement method, classification logic or 0.5.0 code.
+- Nothing was written to Atlas, and no discovery scan was run (the only scan involved is the
+  existing 0.4.0 dry run, `6abc542de245e126a9869e00`). Discovery rules are not frozen for the Purepu
+  backtest, and nothing here is a production rule.
+
+### 2. Data used
+- **Review pack** (`runs/discovery/review-pack/`, git-ignored):
+  - 16 chips, 1 km across, natural colour (B4/B3/B2) and false colour (B12/B8/B4), made with
+    `npm run review-pack`. That tool is still **uncommitted** in the working tree
+    (`src/scripts/reviewPack.ts`, `src/ee/discovery/reviewChips.ts`, a `thumbnailPng` wrapper in
+    `earthEngine.service.ts`) and was not changed by this diagnostic.
+  - Dates: B195 2019-05-08 and 2025-09-05; B416 2019-10-05 and 2025-09-28; B206 2023-07-16 and
+    2025-06-25; B115 and B401 2020-10-09 and 2022-08-25.
+  - Each is the earliest and the latest exact May–November water date with none of the footprint
+    obscured.
+- **Candidate outlines:** the review pack's outlines were reused exactly (not redrawn). Each is the
+  scan's evidence-outline method: water pixels in the footprint at that date's stored lake-zone Otsu
+  threshold. Pixel counts inside them in this extraction equal the review pack's counts for 10 of 10.
+- **GLO references:**
+  - Selection: GLO lakes > 0.028 km² that the 0.5.0 result re-finds through their own single-lake
+    body; the 10 smallest. They are closest in size to the candidates, so edge-pixel mixing is
+    comparable. Excluded: B18 (it covers two GLO lakes) and GLO_86.87462_27.75871 (found only by
+    proximity).
+  - The 10: B107 GLO_86.93728_27.81737, B111 GLO_86.83815_27.9287, B105 GLO_86.77795_27.95158,
+    B109 GLO_86.87584_27.83782, B104 GLO_86.78197_27.9505, B118 GLO_86.77455_27.96214,
+    B96 GLO_86.9271_27.8595, B88 GLO_86.95986_27.82058, B62 GLO_86.91506_27.82769,
+    B74 GLO_86.84434_27.81076 (0.030–0.060 km²).
+  - Also B123 = GLO_86.9105_27.82084 (0.022 km²), the lake next to B206, for the spatial check.
+  - Outlines: the same procedure (the scan's `evidenceOutlines`), same granules, stored thresholds.
+- **Dates for the references:** the earliest and the latest review-pack date on which the lake is exact
+  May–November water. Where fewer than two qualified, the exact water date nearest to a review date
+  was used (marked † in the table):
+  - B111: no usable review date; 2025-09-23 (5 days from 2025-09-28) and 2023-10-09 (85 days
+    from 2023-07-16).
+  - B104: 2023-06-01 (45 days from 2023-07-16).
+  - B118: 2019-05-18 (10 days from 2019-05-08).
+  - B96: 2019-10-10 (5 days from 2019-10-05).
+  - B123: 2025-07-07. On B206's date 2025-06-25, B123 was not separable.
+- **Procedure:**
+  - Unweighted mean over the 10 m pixels whose centre lies inside the outline, in the tile's UTM
+    zone (EPSG:32645).
+  - Imagery: a mosaic of exactly the scan's granules for that date (`COPERNICUS/S2_SR_HARMONIZED`,
+    DN / 10,000 = surface reflectance). B11 and B12 are 20 m bands sampled on the 10 m grid.
+  - MNDWI = (B3 − B11)/(B3 + B11) and NDWI = (B3 − B8)/(B3 + B8) are per-pixel means.
+  - The harmonized collection has no negative values, so 0.000 means at or below zero. NDWI is 1.000
+    where B8 is 0.
+- **Outputs** (git-ignored): `runs/discovery/spectral-diagnostic/spectral.json` (every value,
+  granule and product ID, outline, percentiles, sun angles) and `b206-geometry.json`; the scripts are
+  in `runs/discovery/spectral-diagnostic/scripts/`.
+
+### 3. Earth Engine requests
+- Review pack (earlier today): **17** (1 outline request + 16 chips).
+- This diagnostic: **3** (1 outline request for the 22 reference (body, date) pairs + 2 band-mean
+  requests), no retries. It was estimated at 3 before running.
+- Total: **20**. The B206 geometry check, the offline tests and the counts below used no Earth Engine.
+
+### 4. Spectral table (every observation; reflectance, 0–1)
+| ID | Type | Date | B2 | B3 | B4 | B8 | B11 | B12 | MNDWI | NDWI | Pixels |
+| -- | ---- | ---- | -: | -: | -: | -: | --: | --: | ----: | ---: | -----: |
+| B195 | Unmapped candidate | 2019-05-08 | 0.123 | 0.157 | 0.171 | 0.155 | 0.057 | 0.063 | 0.476 | -0.004 | 237 |
+| B195 | Unmapped candidate | 2025-09-05 | 0.200 | 0.198 | 0.183 | 0.130 | 0.006 | 0.007 | 0.921 | 0.201 | 309 |
+| B416 | Unmapped candidate | 2019-10-05 | 0.195 | 0.173 | 0.154 | 0.121 | 0.009 | 0.012 | 0.901 | 0.180 | 248 |
+| B416 | Unmapped candidate | 2025-09-28 | 0.285 | 0.262 | 0.246 | 0.209 | 0.017 | 0.018 | 0.869 | 0.111 | 241 |
+| B206 | Unmapped candidate | 2023-07-16 | 0.213 | 0.226 | 0.230 | 0.200 | 0.078 | 0.070 | 0.492 | 0.058 | 213 |
+| B206 | Unmapped candidate | 2025-06-25 | 0.217 | 0.226 | 0.232 | 0.197 | 0.069 | 0.059 | 0.541 | 0.067 | 162 |
+| B115 | Unmapped candidate | 2020-10-09 | 0.160 | 0.178 | 0.180 | 0.154 | 0.035 | 0.033 | 0.649 | 0.062 | 306 |
+| B115 | Unmapped candidate | 2022-08-25 | 0.158 | 0.173 | 0.174 | 0.148 | 0.047 | 0.040 | 0.562 | 0.069 | 237 |
+| B401 | Unmapped candidate | 2020-10-09 | 0.157 | 0.174 | 0.173 | 0.144 | 0.038 | 0.036 | 0.638 | 0.090 | 128 |
+| B401 | Unmapped candidate | 2022-08-25 | 0.136 | 0.151 | 0.150 | 0.127 | 0.055 | 0.050 | 0.477 | 0.087 | 114 |
+| B107 | GLO lake 0.030 km² | 2025-09-05 | 0.225 | 0.260 | 0.256 | 0.189 | 0.099 | 0.078 | 0.468 | 0.154 | 447 |
+| B107 | GLO lake 0.030 km² | 2025-09-28 | 0.244 | 0.277 | 0.261 | 0.149 | 0.088 | 0.079 | 0.548 | 0.299 | 374 |
+| B111 | GLO lake 0.031 km² | 2025-09-23 † | 0.111 | 0.094 | 0.029 | 0.006 | 0.033 | 0.029 | 0.495 | 0.912 | 253 |
+| B111 | GLO lake 0.031 km² | 2023-10-09 † | 0.051 | 0.042 | 0.000 | 0.000 | 0.012 | 0.014 | 0.593 | 1.000 | 244 |
+| B105 | GLO lake 0.036 km² | 2019-05-08 | 0.270 | 0.249 | 0.184 | 0.106 | 0.033 | 0.035 | 0.735 | 0.426 | 322 |
+| B105 | GLO lake 0.036 km² | 2023-07-16 | 0.110 | 0.123 | 0.055 | 0.019 | 0.032 | 0.028 | 0.614 | 0.769 | 344 |
+| B109 | GLO lake 0.036 km² | 2020-10-09 | 0.352 | 0.383 | 0.279 | 0.075 | 0.042 | 0.037 | 0.814 | 0.677 | 348 |
+| B109 | GLO lake 0.036 km² | 2023-07-16 | 0.325 | 0.355 | 0.246 | 0.057 | 0.035 | 0.029 | 0.831 | 0.730 | 338 |
+| B104 | GLO lake 0.037 km² | 2023-07-16 | 0.105 | 0.122 | 0.060 | 0.015 | 0.027 | 0.024 | 0.654 | 0.792 | 323 |
+| B104 | GLO lake 0.037 km² | 2023-06-01 † | 0.097 | 0.116 | 0.060 | 0.023 | 0.034 | 0.033 | 0.586 | 0.732 | 310 |
+| B118 | GLO lake 0.038 km² | 2023-07-16 | 0.108 | 0.121 | 0.036 | 0.017 | 0.039 | 0.034 | 0.554 | 0.820 | 265 |
+| B118 | GLO lake 0.038 km² | 2019-05-18 † | 0.234 | 0.234 | 0.180 | 0.117 | 0.056 | 0.052 | 0.609 | 0.341 | 257 |
+| B96 | GLO lake 0.038 km² | 2025-09-05 | 0.109 | 0.112 | 0.042 | 0.014 | 0.029 | 0.027 | 0.597 | 0.810 | 326 |
+| B96 | GLO lake 0.038 km² | 2019-10-10 † | 0.079 | 0.082 | 0.031 | 0.009 | 0.024 | 0.026 | 0.568 | 0.876 | 258 |
+| B88 | GLO lake 0.047 km² | 2020-10-09 | 0.161 | 0.204 | 0.148 | 0.036 | 0.039 | 0.037 | 0.693 | 0.708 | 381 |
+| B88 | GLO lake 0.047 km² | 2025-06-25 | 0.268 | 0.302 | 0.242 | 0.113 | 0.104 | 0.090 | 0.494 | 0.476 | 431 |
+| B62 | GLO lake 0.056 km² | 2019-10-05 | 0.173 | 0.216 | 0.192 | 0.092 | 0.036 | 0.033 | 0.732 | 0.404 | 511 |
+| B62 | GLO lake 0.056 km² | 2025-06-25 | 0.277 | 0.312 | 0.297 | 0.216 | 0.141 | 0.117 | 0.369 | 0.175 | 823 |
+| B74 | GLO lake 0.060 km² | 2020-10-09 | 0.093 | 0.066 | 0.022 | 0.010 | 0.023 | 0.025 | 0.532 | 0.889 | 495 |
+| B74 | GLO lake 0.060 km² | 2025-09-05 | 0.078 | 0.079 | 0.025 | 0.022 | 0.032 | 0.032 | 0.527 | 0.884 | 498 |
+| B123 | GLO lake next to B206 (0.022 km², below the recall set) | 2023-07-16 | 0.163 | 0.202 | 0.152 | 0.070 | 0.071 | 0.061 | 0.489 | 0.494 | 232 |
+| B123 | GLO lake next to B206 (0.022 km², below the recall set) | 2025-07-07 † | 0.179 | 0.219 | 0.154 | 0.060 | 0.070 | 0.060 | 0.540 | 0.594 | 239 |
+
+† Not a review-pack date; see the date notes above. NDWI and Pixels (the pixel count of the mean) are
+added columns.
+
+### 5. Physical interpretation
+- **Why these pass as water:**
+  - The method's snow/ice test is NIR ≥ 0.25 AND NDSI ≥ 0.4, where NDSI = (B3 − B11)/(B3 + B11).
+    That is the same formula as MNDWI.
+  - A snow or ice surface whose NIR falls below 0.25 therefore stays "clear" with a high MNDWI and
+    can pass the Otsu split as water. Its NIR can fall that low in shade, or when dirty or wet.
+  - All 10 candidate observations have mean MNDWI 0.48–0.92 and NIR at the 90th percentile of
+    ≤ 0.234.
+  - So MNDWI cannot separate them from water: the candidate range is 0.476–0.921, the GLO range
+    0.369–0.831.
+- **Visible/NIR contrast is the expected discriminator:**
+  - Liquid water absorbs NIR strongly, so an open-water pixel is much darker in B8 than in B3 even
+    when turbid.
+  - Snow and ice stay nearly as bright in NIR as in green.
+  - Shading scales all bands roughly together, so a ratio (NDWI) is largely illumination-invariant,
+    while an absolute NIR ceiling is not.
+- **Candidates, by spectral class** (no candidate observation contains clean sunlit snow; the snow test
+  removes it):
+  - *Shaded snow/ice* (B416 both dates, B195 2025-09-05):
+    - SWIR very low (B11 ≤ 0.018) and MNDWI 0.87–0.92, i.e. a snow-like NDSI.
+    - Blue ≥ green ≥ red, as under diffuse skylight.
+    - Red nearly equal to green (B4/B3 0.89–0.94) and NIR 0.66–0.80 of green.
+    - Visible brightness only 0.15–0.29, far below sunlit snow.
+  - *Dirty or wet snow, firn, or ice with debris* (B206 both, B115 both, B401 both, B195 2019-05-08):
+    - Spectrally flat grey visible (B2 ≈ B3 ≈ B4, 0.12–0.23).
+    - NIR 0.83–0.99 of green.
+    - SWIR 0.035–0.078, above snow and below bare rock, as with debris or rock mixed in.
+    - MNDWI 0.48–0.65.
+  - *Open water:* none of the 10 observations. Per-pixel NDWI never reaches water-like values (90th
+    percentile ≤ 0.243 in all 10; ≤ 0.135 in 8).
+  - *Mixed pixels / lake–ice mixtures:*
+    - Within-outline spread is narrow (NDWI 10th–90th percentile span ≤ 0.15), so no candidate
+      outline is a mixture containing open-water pixels at 10 m.
+    - Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra.
+    - In the review-pack chips, B115/B401 lie along the edge of a larger unmapped blue-green
+      feature.
+- **GLO references (22 observations):**
+  - *Clear open water:* 13 observations with NDWI 0.68–1.00, NIR ≤ 0.075 and red below green
+    (B4/B3 ≤ 0.73): B111, B105 2023, B109, B104, B118 2023, B96, B88 2020, B74.
+  - *Turbid or partly mixed water:* 6 observations with NDWI 0.34–0.59: B105 2019-05-08, B118
+    2019-05-18, B88 2025-06-25, B62 2019-10-05, and B123 on both dates.
+  - *Mixtures of the lake with non-water margins:* 3 observations with NDWI < 0.30: B107 2025-09-05
+    (0.154), B62 2025-06-25 (0.175), B107 2025-09-28 (0.299).
+    - These three, and only these three, have a Sachet outline 25–49 % larger than GLO's largest
+      mapped extent (all other references: ≤ 7 % larger). They also have raised SWIR (B11
+      0.088–0.141).
+    - Stored rows show this is not 2025 growth.
+      - B62: in 2023–2026, 22 of its 26 exact June–August water dates have outlines of 61,400–89,100 m²,
+        all at Otsu thresholds of 0.095–0.24, in every one of those years. All 18 September–November
+        dates are 46,900–60,600 m², at thresholds of 0.22–0.40. GLO's largest yearly extent is
+        55,630 m².
+      - B107: on each of its 7 exact May–November water dates from 2023 on, the threshold is
+        0.005–0.070 and the outline is 37,400–44,651 m², against GLO's 29,970 m².
+    - So on some dates Sachet's MNDWI–Otsu outline of a real lake includes non-water surfaces too.
+
+### 6. B206 spatial check (existing outline, not redrawn; offline)
+- **Method:**
+  - GLO polygons come from the maintainer-supplied `S2_20172024_NTB_GLOID_v1.02.gpkg` (ESRI:102025,
+    Asia North Albers equal-area). Sachet outlines were projected forward into it (ellipsoidal
+    Albers, Snyder 1987).
+  - Checks: projected GLO areas equal the file's AREA exactly for all 8 years; the GLO centre lies
+    inside every year's polygon; the projected B206 outline area is within 0.2 % of its geodesic area.
+- **Result: spatially separate** (category 3 of 4):
+  - The B206 outline is **345–414 m** (2023-07-16) and **356–427 m** (2025-06-25) from the GLO
+    polygon of GLO_86.9105_27.82084, in every GLO year 2017–2024. It does not overlap any of them.
+  - It is 341–352 m from Sachet's own B123 outlines of that lake (2023-07-16, 2025-07-07).
+  - B206's footprint, the whole area in which it counts water, is 288 m from the lake.
+  - The next GLO lakes are ≥ 929 m away.
+  - None of this depends on how "adjacent" is defined: the gap is 17× one 20 m SWIR pixel.
+- **What B206's statistics represent: snow/ice, not open water, not a mixture with that lake.**
+  - On the same date as B123 (2023-07-16, sun zenith 18.9°), B206 has NDWI 0.058, NIR 0.200, red
+    0.230 ≥ green 0.226.
+  - B123, the mapped open water 341 m away, has NDWI 0.494, NIR 0.070, red 0.152 < green 0.202.
+  - B206's pixel spread contains no water-like pixel (NDWI 90th percentile 0.110 and 0.106).
+  - In the chips it is a grey patch in a snowfield, next to a larger unmapped teal feature to the
+    east, which is also not near-black in false colour.
+
+### 7. Proposed rule: none
+No threshold separates the two groups with a margin, so no rule is proposed. The best physically
+justified feature is the visible/NIR contrast (NDWI green–NIR), recorded as a **hypothesis**:
+
+| Feature | Candidates (10 obs) | GLO (22 obs) | Overlap | Margin | Exceptions |
+|---|---|---|---|---|---|
+| NDWI (B3, B8), mean | −0.004 to 0.201 | 0.154 to 1.000 | 0.154–0.201 | none | GLO: B107 2025-09-05, B62 2025-06-25; candidates: B416 2019-10-05 (0.180), B195 2025-09-05 (0.201) |
+| NDWI 90th percentile | 0.053 to 0.243 | 0.212 to 1.000 | 0.212–0.243 | none | GLO: B107 2025-09-05; candidate: B195 2025-09-05 |
+| B8/B3 (of means) | 0.655 to 0.989 | 0.000 to 0.728 | 0.655–0.728 | none | GLO: B107 2025-09-05, B62 2025-06-25 |
+| B4/B3 (of means) | 0.888 to 1.090 | 0.002 to 0.986 | 0.888–0.986 | none | GLO: B107 both dates, B62 2025-06-25 |
+| B8 (NIR) mean, "NIR ceiling" | 0.121 to 0.209 | 0.000 to 0.216 | 0.121–0.209 | none | GLO: B107 both dates; B62 2025-06-25 (0.216) is above every candidate |
+| Visible mean (B2+B3+B4)/3 | 0.146 to 0.264 | 0.031 to 0.338 | 0.146–0.264 | none | 8 GLO observations |
+| MNDWI mean | 0.476 to 0.921 | 0.369 to 0.831 | 0.476–0.831 | none | 20 GLO observations |
+
+Observations with mean NDWI below a cut T (shown only to expose the trade-off; not a tuned value):
+
+| T | 0.10 | 0.15 | 0.20 | 0.25 | 0.30 | 0.35 |
+|---|---|---|---|---|---|---|
+| Candidate observations below T (of 10) | 7 | 8 | 9 | 10 | 10 | 10 |
+| GLO observations below T (of 22) | 0 | 0 | 2 | 2 | 3 | 4 |
+
+The GLO observations that fall below T are the non-water-margin mixtures of section 5 (and B118
+2019-05-18 from 0.35). A cut would therefore also reject real lakes on dates when their outline
+spills onto margins. Applied per pixel instead of per observation, it would change outlines and
+areas; that is untested.
+
+### 8–11. Offline 0.5.0 test, GLO lakes, unmapped candidates, what needs Earth Engine
+- **Stored data are insufficient.** Stored rows hold pixel counts (water, clear, snow, obscured), the
+  Otsu threshold and separability. Zone histograms hold MNDWI only. No stored value gives NIR or green
+  reflectance, so no visible/NIR rule can be applied to the full 0.5.0 result offline.
+- **Recall of the 46 GLO lakes: Requires Earth Engine.**
+  - A per-observation rule can only remove water observations, so recall can only stay at 33/46
+    or fall.
+  - The 6 registry lakes are unaffected. The 27 found through candidate bodies need their season
+    water observations measured.
+- **Exactly which GLO lakes would be lost: Requires Earth Engine.**
+  - At observation level, 2 of 22 reference observations fall below any cut above 0.175: B107
+    (GLO_86.93728_27.81737) and B62 (GLO_86.91506_27.82769). Those lakes have 18 and 94 exact
+    May–November water dates, so whether they would be lost is not determinable here.
+- **Unmapped candidates affected:** the 0.5.0 run has exactly these 5 unmapped candidates.
+  - For a cut that rejects every candidate observation measured here (mean NDWI above 0.201):
+    - **B401 would be removed.** Its 2020-10-09 and 2022-08-25 are 2 of its 3 exact dates, leaving
+      water in 1 year.
+    - **B416 would be removed.** Its 2019-10-05 is its only 2019 date, so at most 2 years remain.
+    - **B195, B206 and B115: Requires Earth Engine.** Their unmeasured exact dates still span 3 or
+      more years.
+- **Other false positives:** none among the unmapped: all other 35 candidates match GLO lakes.
+  Whether any GLO-matched candidate observations are snow/ice: **Requires Earth Engine**.
+- **Other false negatives:** **Requires Earth Engine** (the full observation set). The evidence here is
+  that 2–3 of 22 reference observations would be rejected.
+- **Estimate for the full offline test:**
+  - All 106 followed bodies with May–November water: 2,363 water observations on **271 dates**.
+    That is about 271 requests (one date per request), or up to 542 if outlines and statistics are
+    separate requests. At the 0.4.0 scan's rate (1,320 requests in 5 h 53 min), roughly 1.2–2.4 h.
+  - The 40 candidates alone: 2,238 observations on 261 dates. That is enough for STABLE_NEW
+    removals and recall; the full set also covers the EMERGING edge case.
+  - Not run.
+
+### 12. What this means for the Purepu backtest
+- **Strong enough to inform a hypothesis:**
+  - On their review dates, all five Imja unmapped candidates are snow/ice surfaces (shaded snow, or
+    dirty/wet snow or ice), not open water.
+  - They pass because NIR < 0.25 keeps them out of the snow test while MNDWI (= NDSI) stays high.
+  - Visible/NIR contrast (NDWI green–NIR) is the physically expected discriminator.
+  - Pre-register this before Purepu, and record the NDWI statistics of each candidate observation
+    there as a diagnostic.
+- **Insufficient to freeze or change a rule:**
+  - The sample is small: 5 candidates, 10 observations, 22 reference observations, one tile.
+  - The groups overlap with no margin.
+  - Real-lake observations whose outlines spill onto margins would also be rejected.
+  - The full-tile effect on recall and false positives is unmeasured (Requires Earth Engine), and
+    per-pixel application is untested.
+  - Any value tuned here would be fitted to these five. Following the research rules (matched
+    comparisons, whole-region hold-out), a rule, if any, should be chosen before Purepu and judged
+    there.
+- **Not changed by this diagnostic:** discovery rules, configuration, code, and the 0.5.0 result.
