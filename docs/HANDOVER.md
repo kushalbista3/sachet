@@ -500,3 +500,66 @@ provisional, each with its basis.
 - **Run:** `npm run scan-tile -- --lake GL086925E27898N --dry-run --end 2026-09-29 --out
   ../../runs/discovery/scan-v040.json`, detached with `nohup caffeinate`, log
   `runs/discovery/scan-v040.log`.
+
+## Phase 4.6b: 0.4.0 Imja dry-run result (30 Sep)
+**Run:** 00:13–06:06 UTC (5 h 53 min).
+- 1,320 Earth Engine requests (15 failed and succeeded on retry), **0 gaps**.
+- 553 bodies located, identical to 29 Sep. 514 followed; 633 dates × 514 = 325,362 pairs, of
+  which 7,482 histograms were read from the pilot's files.
+- Log: `runs/discovery/scan-v040.log`, output `scan-v040.json`, analysis `report-v040.json`.
+  Nothing sent to review.
+
+**Recall: 34 of 46 GLO lakes > 0.028 km²** by the scan's own matching rule (was 24; 23 credible).
+- 6 are registry lakes; 27 are candidates' own bodies. 1 (GLO_86.87462_27.75871) counts only
+  through a neighbouring candidate (B11, 125 m), so **33 are found through their own body**.
+- **Newly found (13):**
+  - 7 through the registry-outline fix: GLO_86.938_27.85715 (0.217 km², B33),
+    GLO_86.96631_27.79891 (0.213, B28), GLO_86.91386_27.89399 (0.113, B44), GLO_86.92714_27.82431
+    (0.090, B46), GLO_86.91866_27.85672 (0.083, B32), GLO_86.91506_27.82769 (0.056, B62) and
+    GLO_86.9271_27.8595 (0.038, B96). The pilot predicted 2–3; the 75 m zone helps these too.
+  - 6 through the 75 m zone: GLO_86.86939_27.77145 (0.555, B11), GLO_86.80435_27.97524 (0.308,
+    B18), GLO_86.82007_27.97943 (0.030, B18), GLO_86.88821_27.7573 (0.072, B39),
+    GLO_86.77455_27.96214 (0.038, B118), and GLO_86.87462_27.75871 (0.050, by proximity to B11).
+- **Lost since 29 Sep (3), as intended:** GLO_86.81678_27.94078 and GLO_86.82226_27.95 (both
+  through B23) and GLO_86.84394_27.88666 (B79). Those matches were land-inflated; under the
+  75 m zone and threshold floor, B23 and B79 have no water dates (B79 had 66 dates below the
+  floor).
+- **Still lost (12):**
+  - Separability: GLO_86.94233_27.79598 (B45: 2 water dates in 2 years), GLO_86.86355_27.75997
+    (B53: 3 dates in 2 years), GLO_86.89786_27.88618 (B50: none), GLO_86.93415_27.82376 (B71:
+    none), GLO_86.86723_27.91465 (B95: none).
+  - Next to Imja: GLO_86.90105_27.91115, GLO_86.89353_27.90669 and GLO_86.90625_27.90963 are
+    all in B6, a 10 km² merged body with 0 water dates (291 not separable).
+  - Frozen: GLO_86.95857_27.83629 (B22/B65: 415/408 frozen dates).
+  - Land-inflated before: the 3 above.
+- **Elevation ceiling:** 15 bodies at 5,904–7,922 m, none within 200 m of any GLO lake (any size)
+  or registry outline. On 29 Sep: B519 was a candidate, 1 not persistent, 13 too small.
+- **Filter counts vs 29 Sep:** followed 481 → 514 = 481 + 48 released by the outline rule − 15
+  above the ceiling (all 15 had been followed). Transitions:
+  - too small (334) → 293 too small, 24 not persistent, 4 candidates, 13 ceiling
+  - not persistent (85) → 43 too small, 33 not persistent, 8 candidates, 1 ceiling
+  - candidates (62) → 27 candidates, 22 too small, 12 not persistent, 1 ceiling. The 34 lost are
+    mostly the negative-threshold ones: the floor removes their water dates.
+  - the 48 released → 34 too small, 5 not persistent, 9 candidates.
+  - Totals: too small 392, not persistent 74, candidates 48.
+- **Candidates:** 48 (9 unmapped, 39 GLO-matched).
+  - Unmapped: 7 of the 13 positive-threshold candidates from 29 Sep (B115, B120, B195, B206, B232,
+    B401, B416), plus 2 that were not persistent then (B188, B222). B519 is above the ceiling;
+    B308, B142, B412, B60 and B282 dropped out.
+  - B115 and B401 lie 19 m apart (possibly one water body).
+- **EMERGING (2), both weak:**
+  - B36 (GLO_86.97449_27.80553): run 0.135 → 0.181 km², but 22 of its 25 points are lower
+    bounds, including the first. Exact points: 0.157–0.181 km², within the uncertainty.
+  - B108 (GLO_86.79328_27.89079): all 14 water dates are December–April.
+- **Winter "water":** clear lake ice with low NIR is not caught by the snow/ice test (NIR ≥ 0.25
+  and NDSI ≥ 0.4), so it can count as water. December–April dates make up all of B108's water
+  dates and half of B195's, B188's and B222's. Areas on those dates show ice-covered extent, not
+  open water.
+- **Proposed next steps (not done):**
+  - EMERGING should use exact (not lower-bound), open-water-season (May–November) observations
+    only.
+  - Review the 9 unmapped candidates by eye.
+  - Decide whether to remove the superseded 0.3.0 `discovery_dates` records (~57 MB) after a
+    backup.
+- **Storage:** Atlas 282.1 MB of 512 MB (55.1 %; `discovery_dates` 110 MB incl. the 0.3.0 records,
+  `discovery_bodies` 10.8 MB). Histogram files 62 MB. Free disk 5.5 GiB.
