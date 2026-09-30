@@ -563,3 +563,48 @@ provisional, each with its basis.
     backup.
 - **Storage:** Atlas 282.1 MB of 512 MB (55.1 %; `discovery_dates` 110 MB incl. the 0.3.0 records,
   `discovery_bodies` 10.8 MB). Histogram files 62 MB. Free disk 5.5 GiB.
+
+## Decision (30 Sep, maintainer): discovery water decisions use exact May–November observations only
+Decided **before the Purepu backtest**, so the backtest cannot influence it.
+- **Rule:** discovery water decisions for EMERGING and for persistence (years with water) use
+  only **exact May–November** observations, like the registry measurement method
+  (`config/timeseries.json` `seasonMonths`). Winter dates stay in the evidence as a separate,
+  clearly labelled **"ice-covered extent"** series.
+- **Reason:** the 0.4.0 report found that winter areas are ice-covered extent, not open water.
+  Clear lake ice that is dark in NIR fails the snow/ice test and counts as water.
+  - B108's EMERGING label rests entirely on December–April dates.
+  - B36's rests on lower-bound (partial) points.
+  - Several unmapped candidates have a third to three-quarters of their water dates in winter.
+- **Status:** the exact rule change (below, "Proposed discovery-scan 0.5.0") awaits the
+  maintainer's approval. Then the 0.4.0 Imja scan is reclassified offline (no Earth Engine).
+
+### Proposed discovery-scan 0.5.0 (classification only; awaiting approval)
+- **Decision observation:** a date whose UTC month is May–November, whose state is water or no
+  water (clear, not frozen or partly frozen, not obscured, separable, threshold ≥ 0), and which
+  is **exact** (≤ 10 % of the footprint obscured; otherwise a lower bound).
+- **Persistence (STABLE_NEW):** water in ≥ 3 different years, counting exact May–November water
+  observations only.
+- **EMERGING:**
+  - The run uses exact May–November decision observations only.
+  - A lower-bound or out-of-season date neither extends nor breaks the run.
+  - Needs ≥ 3 consecutive exact water observations, the last area above the first by more than
+    their combined σ, and perennial ice nearby (unchanged).
+- **Size and "open water observed":** only May–November water observations count. A lower bound
+  is allowed, since it can only understate the area. A body with water only in December–April is
+  removed as `only_frozen`.
+- **Evidence:** STABLE_NEW uses the last exact May–November water date of each year; EMERGING
+  uses its run. Winter (December–April) water-state dates form a separate `iceCoveredExtent`
+  series (date, area, σ, lower-bound flag), labelled "ice-covered extent (winter; not open water;
+  not used in any decision)".
+- **Config:** `decisionSeasonMonths` [5–11] and `exactMaxObscuredShare` 0.1, each with its basis.
+- **Version:** the classification becomes 0.5.0. Stored rows do not depend on classification,
+  so a new `rowsVersion` ("discovery-scan@0.4.0") keeps the row keys, and a later 0.5.0 run
+  reuses all 325,362 stored 0.4.0 rows.
+
+### Backup before cleanup (30 Sep)
+`backups/pre-cleanup-2026-09-30/`, each verified document by document:
+- `discovery_dates.ejson.gz`: 1,305 documents, 26.9 MB, sha256 `f90ee6df…`
+- `discovery_bodies.ejson.gz`: 1,056 documents, 2.1 MB, sha256 `4853ae75…`
+- `discovery_body_sets.ejson.gz`: 2 documents, 1.6 MB, sha256 `3294a8b5…`
+
+The removal of superseded 0.3.0 and pilot records awaits the maintainer's go-ahead.
