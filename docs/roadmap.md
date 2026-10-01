@@ -16,7 +16,7 @@ Five phase prompts and one extras prompt replace the 18 prompts left in the 30 S
 
 ## Where things stand
 
-The measurement engine, registry histories, Imja validation, discovery 0.5.0 on the Imja tile, the Purepu backtest with its look-ahead check, and `docs/pitch-numbers.md` are done. The latest commit is 96883f8. The setup check on the Windows laptop is done; five fixes remain before Phase 1.
+The measurement engine, registry histories, Imja validation, discovery 0.5.0 on the Imja tile, the Purepu backtest with its look-ahead check, and `docs/pitch-numbers.md` are done. Phase 1 is committed: Working rules, fact check, pitch-number corrections and the Windows test fix. The setup check on the Windows laptop is done; five fixes remain before Phase 1.
 
 - **Done:** 7a Purepu backtest (860244e, 17d92ca), 7b cleanup (339b74b), 7c pitch numbers, and the setup check (1 October).
 - **Setup check result:** git clean at 96883f8; typecheck passes; Earth Engine connects; Atlas at 347.6 MB of 512 MB with 47 lakes; `runs/` 2,760 files, `data/` 11, `backups/` 11, with backup checksums matching HANDOVER.md.
@@ -44,7 +44,7 @@ These two lists are the reference for every page, the README and the pitch. Exac
 - Searches two test tiles (Imja, Purepu) for candidate water bodies. In the Imja tile it re-finds 33 of the 46 GLO lakes over 0.028 km².
 - Classifies candidates with fixed, documented rules (STABLE\_NEW for persistence, EMERGING for growth), frozen as `discovery-scan@0.5.0`.
 - Checks its own false positives: all 5 unmapped Imja candidates were reviewed as snow or ice, not open water.
-- In a historical look-ahead using only imagery available by 1 June 2023, it identified the Purepu water body (source of the July 2025 Bhotekoshi flood) as STABLE\_NEW on 2 May 2022. Its growth label (EMERGING) did not fire: the glacier is debris-covered, and in the look-ahead the lake had not yet grown enough by June 2023.
+- A scan limited to imagery available by 1 June 2023 marks the Purepu water body (source of the July 2025 Bhotekoshi flood) STABLE\_NEW from 2 May 2022. Its growth label (EMERGING) did not fire: the glacier is debris-covered, and by June 2023 the lake had not yet grown enough.
 - Treats every flag as a candidate change requiring human review. It uses no AI or machine learning.
 
 **Doesn't yet**

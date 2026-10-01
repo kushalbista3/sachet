@@ -83,7 +83,7 @@ npm run growth -- --lake <lakeId> --out <file>                 # growth rules (f
 npm run migrate-storage -- [--dry-run]                          # bring stored records to the current stored form
 npm run export-backup -- --collection <name> --out <file.ejson.gz> [--drop]
 ```
-- Only May–November dates are measured (`config/timeseries.json` `seasonMonths`); other dates are stored as gaps with status `not_attempted`. Exception: 261 December–April records (257 at Imja Tsho) were attempted on 24 Sep 2026 before the season rule; 90 carry an area. They stay stored and are not used for growth.
+- Only May–November dates are measured (`config/timeseries.json` `seasonMonths`); other dates are stored as gaps with status `not_attempted`. Exception: 261 December–April records (257 at Imja Tsho) were attempted on 24 Sep 2026 before the season rule; 90 carry an area. They stay stored; no growth flag uses them (the sustained-growth rule covers May–November only; the jump, loss and new-water checks do not filter by month).
 - Method configuration and per-lake analysis regions are stored once (`method_configs`, `analysis_regions`) and referenced by content hash; water polygons are stored in `measurement_geometries` under the measurement's `_id`. `GET /api/measurements/:id` returns the fully reconstructed record.
 - Earth Engine usage: the scripts count requests, not compute units. Compute (EECU) usage is in Google Cloud Console → Monitoring → Metrics Explorer ("Earth Engine Cloud Project" metrics) and quotas under IAM & Admin → Quotas & System Limits (filter "Earth Engine").
 - Local backups go to `backups/` (gitignored): gzip-compressed canonical Extended JSON, verified document by document against the database when written.
