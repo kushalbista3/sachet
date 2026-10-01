@@ -133,7 +133,7 @@ new machine). The key file must never be committed (`.gitignore` covers it).
 
 Useful commands (in `apps/api`): `timeseries`, `timeseries-all`, `growth`, `growth-all`,
 `compare-glo`, `scan-tile`, `repeat-locate`, `mark-invalid`, `migrate-storage`, `export-backup`, `load:inventory`,
-`storage-stats`, `migrate-discovery-dates`, `reclassify-discovery`.
+`storage-stats`, `migrate-discovery-dates`, `reclassify-discovery`, `review-pack`.
 Screenshots: `node scripts/dev/screenshot.mjs <outDir> "<path>|1440|900|name.png|120000"`.
 
 ## Phase 4.5 status: discovery of new lakes (in progress)
@@ -730,9 +730,7 @@ requests; still a dry run, nothing sent to review.
 ### 2. Data used
 - **Review pack** (`runs/discovery/review-pack/`, git-ignored):
   - 16 chips, 1 km across, natural colour (B4/B3/B2) and false colour (B12/B8/B4), made with
-    `npm run review-pack`. That tool is still **uncommitted** in the working tree
-    (`src/scripts/reviewPack.ts`, `src/ee/discovery/reviewChips.ts`, a `thumbnailPng` wrapper in
-    `earthEngine.service.ts`) and was not changed by this diagnostic.
+    `npm run review-pack` (committed 1 Oct; see "Review pack tool").
   - Dates: B195 2019-05-08 and 2025-09-05; B416 2019-10-05 and 2025-09-28; B206 2023-07-16 and
     2025-06-25; B115 and B401 2020-10-09 and 2022-08-25.
   - Each is the earliest and the latest exact May–November water date with none of the footprint
@@ -1008,7 +1006,9 @@ or code was changed.** The NDWI hypothesis recorded in `77573b7` was logged as a
   - T85.25E28.25N (Rasuwagadhi and the lower flood path) is not needed for the lake.
   - No registry lake lies in either tile. No tile definition or code was changed: `scan-tile --lon/--lat`.
 - **Frozen code:** run from a clean git worktree at `aa4d1a4` (`.worktrees/aa4d1a4`, excluded locally via
-  `.git/info/exclude`, not committed).
+  `.git/info/exclude`, not committed). The worktree was removed on 1 Oct, after confirming it held nothing
+  beyond `aa4d1a4`'s tracked files. The analysis scripts import from it: to rerun them, recreate it with
+  `git worktree add --detach .worktrees/aa4d1a4 aa4d1a4`.
   - The discovery config SHA-256 is `249e40d4…`, identical to `aa4d1a4`'s.
   - Histograms were written to the main tree's `runs/discovery/histograms` (`DISCOVERY_HISTOGRAM_DIR`).
   - The run record with all file hashes is `runs/discovery/purepu-v050.run.txt`.
@@ -1264,3 +1264,17 @@ perennial clean ice within 150 m of this debris-covered tongue. No other rule bl
   - the frozen classifier on the stored rows reproduces all 624 body labels;
   - the rebuilt evidence outlines reproduce all 402 evidence areas;
   - scripts are in `runs/discovery/purepu-analysis/scripts/`.
+
+## Review pack tool (committed 1 Oct)
+`npm run review-pack -- --groups "B195;B115+B401" [--scan <id>] [--out <dir>] [--estimate] [--reuse-images]`
+(`src/scripts/reviewPack.ts`; the Earth Engine part is in `src/ee/discovery/reviewChips.ts` and a `thumbnailPng`
+wrapper in `earthEngine.service.ts`).
+- **What it makes:** a by-eye review pack for discovery candidates. Bodies joined with `+` share a chip. For each
+  group it picks:
+  - the earliest and latest exact May–November water date (nothing obscured preferred);
+  - PNG chips, about 1 km across, in natural (B4/B3/B2) and false colour (B12/B8/B4), from exactly the scan's
+    granules, with the date's water outline (the scan's evidence-outline method);
+  - Google Maps and Copernicus Browser links, a README and `pack.json` (provenance).
+- **Cost:** Earth Engine requests = 1 (outlines) + 1 per chip. `--estimate` prints the count without Earth
+  Engine; `--reuse-images` rebuilds the README from an earlier run.
+- **Safety:** read-only in Atlas; outputs go to the git-ignored `runs/`; no discovery rule is involved.

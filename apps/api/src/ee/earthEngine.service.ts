@@ -195,6 +195,24 @@ async function getMapTiles(build: () => unknown, visParams: Record<string, unkno
   return withTimeout(call, timeoutMs, 'EE getMapId');
 }
 
+/**
+ * Promise wrapper for ee.Image.getThumbURL() plus the PNG download (the download is where Earth
+ * Engine computes the image). The builder returns the image and the thumbnail parameters, both
+ * built after initialization. Returns the PNG bytes; the URL is temporary and not returned.
+ */
+export async function thumbnailPng(build: () => { image: unknown; params: Record<string, unknown> }, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Buffer> {
+  await ensureInitialized();
+  const { image, params } = build() as { image: { getThumbURL: (p: object, cb: (url: string | undefined, err?: string) => void) => void }; params: Record<string, unknown> };
+  const call = new Promise<string>((resolve, reject) => {
+    image.getThumbURL(params, (url, error) => (error || !url ? reject(new Error(error ?? 'getThumbURL returned no URL')) : resolve(url)));
+  });
+  const url = await withTimeout(call, timeoutMs, 'EE getThumbURL');
+  const token = ee.data.getAuthToken() as string | null;
+  const res = await withTimeout(fetch(url, token ? { headers: { Authorization: token } } : {}), timeoutMs, 'EE thumbnail download');
+  if (!res.ok) throw new Error(`EE thumbnail download failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 // ---- Sentinel-2 lake area measurement --------------------------------------------------
 
 export type { MeasurementInput, S2SceneMeta, S2SceneSearch };
