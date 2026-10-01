@@ -1,6 +1,6 @@
 # Sachet (सचेत) — handover
 
-State as of **1 Oct 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
+State as of **2 Oct 2026** (newest section: the last one). Read `CLAUDE.md` first: it holds the project rules (no forecasts,
 provenance on every number, gaps are data, language rules, one phase at a time, UI design
 rules). This file says what exists, why, and what comes next.
 
@@ -21,7 +21,7 @@ apps/api        Express + TypeScript API, Earth Engine processing, scripts (npm 
 apps/web        Angular viewer (standalone components); public/reference = GLO reference data
 packages/shared Types shared by API and viewer (build before the web app: npm run build -w @sachet/shared)
 scripts/        reference/build-glo-reference.cjs (GLO data), dev/screenshot.mjs (viewer screenshots)
-docs/           this file, experiments/
+docs/           this file, roadmap.md, pitch-numbers.md, experiments/
 ```
 
 ## What is built (commits on `main`)
@@ -77,7 +77,7 @@ docs/           this file, experiments/
 | `discovery_bodies` | Each followed body's footprint and lake zone, once per geometry key |
 | `discovery_body_sets` | Legacy (format 2): two body sets from 28–29 Sep, kept as provenance; no longer written |
 
-Contents today: **37,005** measurements under 1.2.0 (one marked invalid) + 2 under 1.0.0 (kept, excluded); 5,471 polygons; **157.8 MB of the 512 MB free tier** (`dataSize + indexSize`; 75.8 MB compressed on disk). Every current-method record is reconstructable (`GET /api/measurements/:id` resolves params and polygons).
+Contents today: **37,005** records under 1.2.0, 5,471 of them with a measured area and a polygon (one record marked invalid) + 2 under 1.0.0 (kept, excluded); **157.8 MB of the 512 MB free tier** (`dataSize + indexSize`; 75.8 MB compressed on disk). Every current-method record is reconstructable (`GET /api/measurements/:id` resolves params and polygons).
 With the discovery collections, Atlas holds **218.8 MB** (30 Sep, after the discovery cleanup; `npm run storage-stats`).
 
 ## Results today
@@ -115,17 +115,17 @@ With the discovery collections, Atlas holds **218.8 MB** (30 Sep, after the disc
 - Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
-- `apps/api/.env` holds `PORT=3000`, but PostgreSQL on this machine uses 3000, so the API was run with `PORT=3099` and the viewer with `API_PORT=3099`.
+- On the Mac, `apps/api/.env` held `PORT=3000`, but PostgreSQL there uses 3000, so the API was run with `PORT=3099` and the viewer with `API_PORT=3099`. Port 3000 has not been checked on the Windows laptop.
 
 ## Running it
-Node 24 (the `node:sqlite` GLO script needs ≥ 22.5). From the repo root:
+Node 24 (the `node:sqlite` GLO script needs ≥ 22.5; Angular CLI 22 needs ≥ 22.22.3 or ≥ 24.15.0). From the repo root:
 ```
 npm install
 npm run build -w @sachet/shared
 cp apps/api/.env.example apps/api/.env      # then fill in (see below)
 cd apps/api && PORT=3099 npm run dev        # API
 cd apps/web && API_PORT=3099 npx ng serve --port 4200   # viewer
-cd apps/api && npm test                     # 25 suites, in-memory MongoDB; uses /opt/homebrew/bin/mongod or MONGOMS_SYSTEM_BINARY
+cd apps/api && npm test                     # 25 suites, in-memory MongoDB: MONGOMS_SYSTEM_BINARY if set, else the Homebrew mongod, else the downloaded binary
 ```
 `.env` needs `PORT`, `MONGODB_URI` (Atlas SRV string), `EE_PROJECT_ID` (`sachet-509601`) and
 `EE_SERVICE_ACCOUNT_KEY_PATH` (**absolute path** to the service-account JSON key; update it on a
@@ -1373,3 +1373,24 @@ rule, setting or code changed.
     and 2022 are two of those.
   - So the 2022 flag is not resting only on an ice-like observation in this geometry.
 - **As in Phase 6, the flag signals persistence, not growth.** Sachet is screening and makes no timing forecast.
+
+## 2 Oct 2026: Windows laptop, working rules, fact check, test fix
+Newest section. It is at the end so the line numbers `docs/pitch-numbers.md` cites stay valid.
+- **Working rules:** `CLAUDE.md` now has "Working rules for the remaining phases" (14 rules).
+- **Windows laptop:** work moved from the Mac to a Windows laptop on 1 Oct. `runs/`, `data/` and `backups/` are at the repo root; the five backups with a SHA-256 recorded above match.
+- **Setup check (1 Oct):** typecheck passes; Earth Engine connects; Atlas holds 347.6 MB of 512 MB but connects from this laptop only when the router's DNS is bypassed (it does not answer the TXT lookup a `mongodb+srv://` string needs); the viewer cannot be served or built until Node 22.13.0 is upgraded (Angular CLI 22 needs 22.22.3 or 24.15.0).
+- **Fact check (2 Oct; Atlas, read-only: find, aggregate and count through the driver, no models, no validator or index changes):**
+  - Lakes by the inventory's `country` field: 21 Nepal, 25 China, 1 India (GL080387E30445N). By basin: Koshi 42, Gandaki 3, Karnali 2. 10 have a common name (`config/lake-names.json`).
+  - Records under s2-mndwi-otsu@1.2.0: 37,005 (one record per scene/date, gaps included). 5,471 carry an area (3,614 exact, 1,857 lower bounds), each with exactly one polygon in `measurement_geometries`. Without an area: 15,447 outside May–November (not attempted); 14,269 no clear observation (cloud 11,162; tile at least 95 % cloudy 1,650; lake ice 1,402; terrain shadow 50; no data 5); 1,818 failed (not separable 1,687; not covered 131). The record marked invalid has no area.
+  - First area 2015-10-02 (GL082673E29802N, `20151002T050646_20151002T051841_T44RPT`); last area 2026-09-21 (GL085494E28508N, `20260921T045701_20260921T050555_T45RUM`); last record of any kind 2026-09-24. Areas per year: 2015 2, 2016 119, 2017 159, 2018 277 (557 before 2019), 2019 590, 2020 632, 2021 586, 2022 709, 2023 769, 2024 722, 2025 671, 2026 235.
+  - Discovery scan windows start on 2016-01-01, and images from before 2017 exist in both tiles: 8 of the 633 dates used in the Imja tile (T86.75E27.75N) and 14 of the 980 in the Purepu tile (T85.50E28.25N), the earliest on 2016-01-14. Dates per year, Imja tile: 2016 8, 2017 18, 2018 25, then 71 to 87 a year (2026: 64). Purepu tile: 2016 14, 2017 23, 2018 41, then 134 to 139 a year (2025: 78).
+  - 261 December–April records were attempted on 24 Sep before the season rule (257 at Imja Tsho); 90 carry an area. They stay stored.
+  - Imagery: `COPERNICUS/S2_SR_HARMONIZED` (`S2_COLLECTION`, `apps/api/src/ee/s2/params.ts`).
+- **`docs/pitch-numbers.md` corrected (2 Oct):**
+  - 1.1 gives the country split and drops "named"; 1.2 leads with the 5,471 measured areas; 1.3 says how many pre-2017 dates the scan windows hold; new 1.4 gives the span of the stored areas; 2.1 and 2.2 carry their 95 % intervals.
+  - 5.1 now reads "a scan limited to imagery available by June 2023 marks the lake STABLE_NEW from 2 May 2022"; hindsight is "reduced", not "removed". 5.4 states per body why EMERGING did not fire (B15: glacier adjacency only; B75: adjacency and growth).
+  - New 5.2b, the conservative lead time: from the look-ahead's last scene (2023-06-01 04:47 UTC, line 1339) to the first reported impact (2025-07-07 21:30 UTC, line 986) is 767.7 days (2.10 years).
+  - 6.1 says 33 days, not six weeks; 6.3 is retitled as a lower bound below the published range; every quoted area carries its ±.
+  - Section 8 adds ± in pitches and says spoken figures use whole pitches; section 9 adds "AI", "dangerous lakes", "at risk", "will flood", "Nepal's 47 lakes" and the 37,005 wording; the section 10 Purepu sentence matches 5.1.
+- **Windows test fix (test plumbing only):** `npm test` runs from cmd.exe and from sh. The script calls `node --experimental-vm-modules` on jest directly, which relies on jest being in the root `node_modules`. `test/helpers/db.ts` uses `MONGOMS_SYSTEM_BINARY` if set, else the Homebrew `mongod` if it exists, else the binary mongodb-memory-server downloads at install. 25 suites, 259 tests pass on Windows; not re-run on the Mac.
+- **Roadmap:** `docs/roadmap.md` replaces `docs/Sachet remaining phases and Claude Code prompts.md`, which was removed.

@@ -1,17 +1,21 @@
 import mongoose from 'mongoose';
+import { existsSync } from 'node:fs';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import type { LakeGeometry } from '@sachet/shared';
 import { ensureCollections } from '../../src/db/mongo.js';
 
+const HOMEBREW_MONGOD = '/opt/homebrew/bin/mongod';
+
 /**
- * Single-node replica set (transactions need one), using the locally installed mongod
- * when available so tests never download binaries. Override with MONGOMS_SYSTEM_BINARY.
+ * Single-node replica set (transactions need one). Uses MONGOMS_SYSTEM_BINARY when it is set,
+ * else the Homebrew mongod when it exists (the Mac), else the binary mongodb-memory-server
+ * downloads at install (Windows).
  */
 export async function startDb(): Promise<MongoMemoryReplSet> {
-  const systemBinary = process.env['MONGOMS_SYSTEM_BINARY'] ?? '/opt/homebrew/bin/mongod';
+  const systemBinary = process.env['MONGOMS_SYSTEM_BINARY'] ?? (existsSync(HOMEBREW_MONGOD) ? HOMEBREW_MONGOD : undefined);
   const rs = await MongoMemoryReplSet.create({
     replSet: { count: 1, storageEngine: 'wiredTiger' },
-    binary: { systemBinary },
+    binary: systemBinary ? { systemBinary } : {},
   });
   await mongoose.connect(rs.getUri(), { dbName: 'sachet_test' });
   await ensureCollections();

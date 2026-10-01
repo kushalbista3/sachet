@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "load:inventory": "tsx --env-file-if-exists=.env src/scripts/loadInventory.ts",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
     "timeseries": "tsx --env-file-if-exists=.env src/scripts/buildTimeSeries.ts",
     "growth": "tsx --env-file-if-exists=.env src/scripts/runGrowth.ts",
     "scan-tile": "tsx --env-file-if-exists=.env src/scripts/scanTile.ts",

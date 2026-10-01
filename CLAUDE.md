@@ -84,6 +84,47 @@ before using them. Ask me before adding any source I have not named.
   what I should check, commit as "Phase X: <name>", and STOP.
 - No mock data, no placeholder
 
+## Working rules for the remaining phases
+1. Read CLAUDE.md and docs/HANDOVER.md before any work.
+2. Inspect the existing repository before proposing an implementation.
+3. discovery-scan@0.5.0 and the measurement method s2-mndwi-otsu@1.2.0
+   stay frozen. Experiments live in separate code paths and are labelled
+   "experiment" everywhere they appear.
+4. Before any Earth Engine, external API or long-running work: estimate
+   requests, runtime, storage and dependencies, and say in advance how
+   the result will be read; then stop and wait for approval.
+5. Every number shown or written must come from Atlas, a run report or a
+   cited source; never invent or round beyond what the source supports.
+   Numbers written into page text, the README or the pitch must also be
+   in docs/pitch-numbers.md; charts and tables drawn live from Atlas
+   are exempt.
+6. Wording: never "AI", "predict", "forecast", "early warning",
+   "continuous monitoring", "dangerous lakes", "at risk" or "will flood",
+   and nothing on the "Never claim" list in docs/pitch-numbers.md. Use
+   "identified glacial lakes", "every available clear Sentinel-2
+   observation", "historical look-ahead", "candidate change requiring
+   review", "features near the estimated flow path".
+7. Run typecheck and tests after code changes.
+8. Update docs/HANDOVER.md at every STOP and at the end of each phase,
+   so a new session can resume from it.
+9. Do not commit or push unless the prompt says so or I approve.
+10. Never open, print or commit .env or the Earth Engine key. If a task
+    needs a new secret, tell me the variable name and I will set it.
+11. Any work that adds data to Atlas must keep the projected total under
+    about 450 MB of the 512 MB limit. Back up before deleting anything,
+    and delete only with my go-ahead.
+12. Long runs: start them detached, so they keep running if the terminal
+    or Claude Code closes, with output to a log file; propose the exact
+    Windows command in the estimate. Before starting, remind me to plug
+    in the charger, set sleep to Never when plugged in, set the
+    lid-close action to Do nothing, and pause Windows Update for the run.
+13. When a prompt has STOP points, stop at each one and wait for my reply.
+14. At the end of every STOP and every finished task, copy your full
+    reply to my clipboard: write it to a temp file outside the repo,
+    then copy it with PowerShell's Set-Clipboard, reading the file as
+    UTF-8 so characters like ±, ² and – survive. End the reply with
+    "Copied to clipboard."
+
 ## What the research says (Kahn et al. 2026, arXiv 2608.12422) — follow it
 - Lake growth does NOT predict which lake bursts. Growth is a change signal that
   tells a human where to look. Never rank lakes by growth alone and never present
