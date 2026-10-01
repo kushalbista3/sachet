@@ -1,6 +1,6 @@
 # Sachet (सचेत) — handover
 
-State as of **30 Sep 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
+State as of **1 Oct 2026**. Read `CLAUDE.md` first: it holds the project rules (no forecasts,
 provenance on every number, gaps are data, language rules, one phase at a time, UI design
 rules). This file says what exists, why, and what comes next.
 
@@ -39,6 +39,7 @@ docs/           this file, experiments/
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
 | Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence; resumable per-(date, body) cache; full Imja scan (dry run). See "Phase 4.5" sections |
 | Phase 4.6b (in progress) | Discovery recall: discovery-scan 0.4.0 settings and Imja dry run; 0.5.0 season rule (classification only) with offline reclassification (`reclassify-discovery`). See "Phase 4.6b" sections |
+| Phase 6 | Purepu backtest (dry run, frozen discovery-scan@0.5.0 at `aa4d1a4`, tile T85.50E28.25N): the July 2025 Purepu supraglacial lake is flagged for review as STABLE_NEW from 2022-05-05, never EMERGING. See "Phase 6" |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -110,6 +111,7 @@ With the discovery collections, Atlas holds **218.8 MB** (30 Sep, after the disc
   separability (5), the merged body next to Imja (3), frozen dates (1), matches that were
   land-inflated before 0.4.0 (3), and one lake (B108) whose only water dates are in winter. See "Phase 4.6b: discovery-scan 0.5.0". No tiling of the whole area of interest yet.
   On their review dates, the 5 unmapped candidates are spectrally snow/ice-like, not open water (see "Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates"; no rule changed).
+  Purepu backtest (Phase 6): the July 2025 GLOF lake is flagged for review as STABLE_NEW from 2022-05-05 but never as EMERGING, because the glacier-adjacency rule does not see debris-covered ice.
 - Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
@@ -968,3 +970,297 @@ areas; that is untested.
     comparisons, whole-region hold-out), a rule, if any, should be chosen before Purepu and judged
     there.
 - **Not changed by this diagnostic:** discovery rules, configuration, code, and the 0.5.0 result.
+
+## Phase 6: Purepu backtest (dry run, frozen discovery-scan@0.5.0)
+**Question:** would Sachet have flagged the supraglacial lake on Purepu Glacier (Tibet) before the 8 July 2025
+Bhote Koshi flood, and if so, how early? Run under the frozen discovery-scan@0.5.0 rules at `aa4d1a4`, decided
+before this backtest. **No discovery setting, threshold, filter, zone, measurement method, classification rule
+or code was changed.** The NDWI hypothesis recorded in `77573b7` was logged as a diagnostic only.
+
+### 1–2. Purepu lake, sources, and its relation to Rasuwagadhi
+- **Location:** 28.402561° N, 85.646705° E, 5,160 m asl; supraglacial lake on Purepu Glacier, Lendhe
+  catchment, Bhote Koshi; China, transboundary to Nepal. Source: HI-RISK *Rapid Hazard Assessment Report CN1*
+  (Qiao Liu, Amrit Thapa, Jakob Steiner; updated 9 July 2025),
+  https://hirisk.org/wp-content/uploads/2025/07/RHA_CN1_PurepuGLOF-2.pdf. The report says (Sentinel-2):
+  - no significant lake before March 2025; 525,000 m² by 10 June 2025, 638,000 m² on 7 July, 435,000 m² on
+    8 July while draining;
+  - the lake formed about midway along the glacier tongue at about 5,100 m, 35 km upstream of the border post;
+  - first reported impact at Rasuwagadhi 03:15 NPT on 8 July (= 21:30 UTC on 7 July).
+- Xu et al., *Brief communication: Repeated supraglacial lake drainage from the Purepu Glacier system,
+  central Himalaya*, EGUsphere preprint, 2026,
+  https://egusphere.copernicus.org/preprints/2026/egusphere-2026-4065/egusphere-2026-4065.pdf
+  (PlanetScope):
+  - on the debris-covered tongue, about 31 km from the Rasuwagadhi Friendship Bridge;
+  - a 2023 drainage between 12 and 15 July, and the 8 July 2025 GLOF;
+  - pre-drainage area 0.701 ± 0.146 km² (2023) and 0.717 ± 0.164 km² (2025);
+  - no large lake in 2021, 2022 or 2024.
+- Kathmandu Post, 11 July 2025, citing DHM and ICIMOD:
+  https://kathmandupost.com/province-no-3/2025/07/11/supraglacial-lake-outburst-in-tibet-caused-bhotekoshi-flooding
+  (5,150 m, about 36 km upstream, 0.75 km² before and 0.61 km² after).
+- The sources differ slightly (31–36 km; 5,100–5,160 m; 0.64–0.75 km²); each is quoted as published. GLO
+  (2017–2024) has no large lake there: the nearest entries are ponds of 0.004 km² (2022, 182 m) and 0.009 km²
+  (2021, 642 m).
+- **Rasuwagadhi** (28.27741° N, 85.37768° E) lies 29.8 km in a straight line south-west of the lake.
+
+### 3–5. Tile, frozen code, date range
+- **Tile T85.50E28.25N** (85.50–85.75° E, 28.25–28.50° N), from the existing 0.25° grid (`tileGrid`). The lake
+  is 10.1–17.0 km from every tile edge, so one tile suffices.
+  - T85.25E28.25N (Rasuwagadhi and the lower flood path) is not needed for the lake.
+  - No registry lake lies in either tile. No tile definition or code was changed: `scan-tile --lon/--lat`.
+- **Frozen code:** run from a clean git worktree at `aa4d1a4` (`.worktrees/aa4d1a4`, excluded locally via
+  `.git/info/exclude`, not committed).
+  - The discovery config SHA-256 is `249e40d4…`, identical to `aa4d1a4`'s.
+  - Histograms were written to the main tree's `runs/discovery/histograms` (`DISCOVERY_HISTOGRAM_DIR`).
+  - The run record with all file hashes is `runs/discovery/purepu-v050.run.txt`.
+- **Date range:** `--start 2016-01-01 --end 2025-07-08`. The end is exclusive (Earth Engine `filterDate`), so the
+  last scene is 2025-07-07 04:52 UTC, 16.6 h before the first reported impact. The maintainer chose this end
+  so that the 7 July scene is included.
+  - Dates: 1,030 listed (2016-01-14 → 2025-07-07); 50 skipped as ≥ 95 % cloudy; **980 used**.
+  - One granule (T45RUM) per date, from two orbits (about 137 dates a year from 2019).
+
+### 6–8. Workload actually run, requests, runtime
+- **Locate step:** 30,899 outlines located; 26,634 dropped as steep; 681 bodies merged.
+  - Removed before following: 44 above the elevation ceiling, 13 river.
+  - **624 bodies followed** (under the 800-body guard); 980 × 624 = **611,520 date–body pairs**.
+  - Locating check: GLO > 0.028 km² 22/23 survive the static filters.
+- **Passes:**
+  - Pass 1 (`6abd1b69cdd46ee9078cc386`, 14:23–05:23 UTC): 2,053 Earth Engine requests (86 failed attempts
+    retried), 900 min. 18 dates (2019-08-29 to 2019-10-18) were left as gaps.
+    - The cause was the Mac sleeping on battery from 16:22 UTC: requests timed out. Before that the run took
+      0.66 min per date (160 dates in 106 min).
+  - Pass 2, refill with the same command (`6abdeea0faa07d8993da700b`): 83 requests, 71 min. It filled 17 of
+    the 18 gaps; 2019-09-05 failed again with an Earth Engine internal error.
+  - Pass 3 (`6abdff958131eaeaa9da9dc4`): 38 requests, 11 min. It filled 2019-09-05: **0 gaps**.
+- **Requests:** 1 (date listing for the estimate) + 2,053 + 83 + 38 + 28 (NDWI diagnostic) = **2,203**, against
+  an estimate of about 2,000 plus 20–40.
+- **Storage:** Atlas 218.8 → **325.7 MB of 512 MB** (+107 MB; estimate +45 to +141). Histogram files 42 MB
+  locally. Candidates stored: 0 (dry run).
+- **Result:** 66 candidates flagged for review (3 EMERGING, 63 STABLE_NEW; 24 unmapped).
+  - Removed by classification: too_small 435, only_frozen 47, not_persistent 76.
+  - Filling the gaps changed only B59 and B107 (too_small → not_persistent); the candidates are identical
+    across passes.
+- **Outputs** (local, git-ignored): `runs/discovery/purepu-v050.{json,log}` (final), `purepu-v050-pass1.*`,
+  `purepu-v050-pass2.*`, `purepu-v050.guard.*`, and `runs/discovery/purepu-analysis/` (reports and scripts).
+
+### 9–15. Purepu result: observed
+- **Detected: yes, flagged for review as STABLE_NEW.**
+  - Body **B15** is the only followed body whose footprint contains the published point. Its centre is
+    85.64479° E, 28.40539° N, at 5,130 m.
+  - Inventory label "Known lake (in GLO)": a 0.004 km² GLO pond from 2022 (GLO_85.64606_28.40409) lies inside
+    it.
+  - **It is never EMERGING.**
+- **First flag date: 2022-05-05.** That is the first date on which the frozen rules, applied to the stored rows
+  up to that date, label B15 STABLE_NEW: exact May–November water in a third year (2019, 2020, 2022).
+  - **Lead time to the first reported impact (2025-07-07 21:30 UTC): 1,159.7 days (3.18 years).** This is the
+    time from a screening flag for review; it is not a warning, nor a forecast of when the lake would burst.
+  - Assumption: the bodies, footprints and static facts are those of this scan, which ends 2025-07-08. A scan
+    that ended in May 2022 would have located bodies with less data and might differ. Confirming that needs
+    re-scans ending at earlier dates (**Requires Earth Engine**: each re-scan re-locates and recomputes the
+    rows of any body whose footprint changes, up to the size of this scan; not run).
+- **Why STABLE_NEW and not EMERGING:** the rule that kept B15 from EMERGING is **glacier adjacency**
+  (`near_glacier_perennial_ice_share`):
+  - perennial ice within 150 m (snow/ice in ≥ 80 % of clear July–October 2024 observations) is 0.0000056 of
+    the ring, below 0.01;
+  - this is the documented blind spot: debris-covered glacier ice is not detected as perennial ice;
+  - every other EMERGING condition passed at every snapshot below (exact May–November run ≥ 3, growth beyond the
+    combined σ).
+  - Counterfactual, **diagnosis only, not applied**: with only that fact changed to "near glacier", the same
+    rows give EMERGING from 2022-05-05 onwards, except 2023-06-01 to 06-08.
+  - The run compares the first exact observation (2019-05-23) with the latest. No exact May–November no-water
+    date ever broke it, because the dates between seasons are not separable, frozen or obscured.
+
+Label of B15 from the stored rows up to each date:
+
+| Rows up to | Label | Years with exact May–Nov water | Run (exact obs.) | First → last area (m²) | Growth vs σ (m²) | Failed rule(s) |
+|---|---|---|---|---|---|---|
+| 2022-05-05 | STABLE_NEW | 2019, 2020, 2022 | 4 (2019-05-23 → 2022-05-05) | 75,659 → 155,649 | 79,990 vs 25,574 | near_glacier_perennial_ice_share |
+| 2023-06-26 | STABLE_NEW | 2019, 2020, 2022, 2023 | 11 (2019-05-23 → 2023-06-26) | 75,659 → 297,973 | 222,314 vs 32,503 | near_glacier_perennial_ice_share |
+| 2023-07-16 | STABLE_NEW | 2019, 2020, 2022, 2023 | 12 (2019-05-23 → 2023-07-16) | 75,659 → 339,273 | 263,614 vs 34,252 | near_glacier_perennial_ice_share |
+| 2023-07-31 | STABLE_NEW | 2019, 2020, 2022, 2023 | 13 (2019-05-23 → 2023-07-31) | 75,659 → 171,100 | 95,441 vs 26,414 | near_glacier_perennial_ice_share |
+| 2023-11-30 | STABLE_NEW | 2019, 2020, 2022, 2023 | 13 (2019-05-23 → 2023-07-31) | 75,659 → 171,100 | 95,441 vs 26,414 | near_glacier_perennial_ice_share |
+| 2025-05-26 | STABLE_NEW | 2019, 2020, 2022, 2023, 2025 | 14 (2019-05-23 → 2025-05-26) | 75,659 → 111,300 | 35,641 vs 22,992 | near_glacier_perennial_ice_share |
+| 2025-06-10 | STABLE_NEW | 2019, 2020, 2022, 2023, 2025 | 15 (2019-05-23 → 2025-06-10) | 75,659 → 160,900 | 85,241 vs 25,862 | near_glacier_perennial_ice_share |
+| 2025-06-28 | STABLE_NEW | 2019, 2020, 2022, 2023, 2025 | 17 (2019-05-23 → 2025-06-28) | 75,659 → 461,095 | 385,436 vs 38,957 | near_glacier_perennial_ice_share |
+| 2025-07-07 | STABLE_NEW | 2019, 2020, 2022, 2023, 2025 | 19 (2019-05-23 → 2025-07-07) | 75,659 → 451,029 | 375,369 vs 38,590 | near_glacier_perennial_ice_share |
+
+**Full water series of B15** (all 31 water-state dates; area = water pixels in the footprint at that date's
+lake-zone Otsu threshold; ± = 0.5 × perimeter × 20 m; lower bound = more than 10 % of the footprint obscured;
+December–April = ice-covered extent, not open water, used in no decision):
+
+| Date | Season | Area (m²) | ± (m²) | Lower bound | Obscured | Scene (COPERNICUS/S2_SR_HARMONIZED) |
+|---|---|--:|--:|---|--:|---|
+| 2019-05-23 | May–Nov | 75,659 | 14,626 | no | 1.0 % | `20190523T044709_20190523T044950_T45RUM` |
+| 2019-05-28 | May–Nov | 78,000 | 14,851 | no | 0.0 % | `20190528T044701_20190528T045422_T45RUM` |
+| 2020-06-11 | May–Nov | 71,897 | 14,258 | no | 4.5 % | `20200611T044711_20200611T045538_T45RUM` |
+| 2022-04-07 | Dec–Apr (ice-covered) | 67,253 | 13,790 | no | 0.0 % | `20220407T044659_20220407T045210_T45RUM` |
+| 2022-04-12 | Dec–Apr (ice-covered) | 89,096 | 15,872 | no | 0.0 % | `20220412T044701_20220412T045545_T45RUM` |
+| 2022-04-25 | Dec–Apr (ice-covered) | 121,349 | 18,523 | no | 0.0 % | `20220425T045701_20220425T050410_T45RUM` |
+| 2022-05-02 | May–Nov | 109,312 | 17,580 | yes | 34.1 % | `20220502T044711_20220502T045548_T45RUM` |
+| 2022-05-05 | May–Nov | 155,649 | 20,978 | no | 0.0 % | `20220505T045701_20220505T050410_T45RUM` |
+| 2022-05-07 | May–Nov | 91,000 | 16,040 | yes | 40.4 % | `20220507T044659_20220507T045336_T45RUM` |
+| 2022-05-12 | May–Nov | 81,300 | 15,161 | yes | 46.3 % | `20220512T044701_20220512T044703_T45RUM` |
+| 2023-06-01 | May–Nov | 72,600 | 14,327 | no | 0.0 % | `20230601T044659_20230601T045722_T45RUM` |
+| 2023-06-09 | May–Nov | 145,400 | 20,276 | no | 0.0 % | `20230609T045701_20230609T050432_T45RUM` |
+| 2023-06-11 | May–Nov | 122,459 | 18,608 | no | 0.0 % | `20230611T044709_20230611T045105_T45RUM` |
+| 2023-06-14 | May–Nov | 122,402 | 18,603 | yes | 41.7 % | `20230614T045659_20230614T050219_T45RUM` |
+| 2023-06-16 | May–Nov | 167,700 | 21,775 | no | 0.0 % | `20230616T044701_20230616T044934_T45RUM` |
+| 2023-06-19 | May–Nov | 250,322 | 26,604 | no | 0.3 % | `20230619T045701_20230619T050750_T45RUM` |
+| 2023-06-21 | May–Nov | 228,057 | 25,393 | no | 0.0 % | `20230621T044659_20230621T045100_T45RUM` |
+| 2023-06-26 | May–Nov | 297,973 | 29,026 | no | 0.0 % | `20230626T044701_20230626T045632_T45RUM` |
+| 2023-07-09 | May–Nov | 320,416 | 30,099 | yes | 26.7 % | `20230709T045701_20230709T050759_T45RUM` |
+| 2023-07-16 | May–Nov | 339,273 | 30,972 | no | 0.0 % | `20230716T044701_20230716T045814_T45RUM` |
+| 2023-07-29 | May–Nov | 159,700 | 21,249 | yes | 22.2 % | `20230729T045701_20230729T050900_T45RUM` |
+| 2023-07-31 | May–Nov | 171,100 | 21,995 | no | 0.0 % | `20230731T044709_20230731T045105_T45RUM` |
+| 2025-05-16 | May–Nov | 82,000 | 15,227 | yes | 19.0 % | `20250516T044721_20250516T044845_T45RUM` |
+| 2025-05-26 | May–Nov | 111,300 | 17,740 | no | 0.1 % | `20250526T044721_20250526T045731_T45RUM` |
+| 2025-06-10 | May–Nov | 160,900 | 21,329 | no | 0.0 % | `20250610T044659_20250610T045938_T45RUM` |
+| 2025-06-15 | May–Nov | 220,956 | 24,995 | no | 2.5 % | `20250615T044721_20250615T044845_T45RUM` |
+| 2025-06-20 | May–Nov | 209,867 | 24,359 | yes | 34.0 % | `20250620T044659_20250620T045314_T45RUM, 20250620T050231_20250620T050840_T45RUM` |
+| 2025-06-25 | May–Nov | 224,607 | 25,200 | yes | 24.2 % | `20250625T044721_20250625T045912_T45RUM` |
+| 2025-06-28 | May–Nov | 461,095 | 36,107 | no | 0.0 % | `20250628T045721_20250628T050829_T45RUM` |
+| 2025-07-05 | May–Nov | 458,206 | 35,994 | no | 0.0 % | `20250705T044721_20250705T045941_T45RUM` |
+| 2025-07-07 | May–Nov | 451,029 | 35,711 | no | 3.1 % | `20250707T045241_20250707T045238_T45RUM` |
+
+- The other 949 dates: not separable 399, obscured 277, frozen 140, partly frozen 133. **Winter ice-covered
+  series:** 2022-04-07 67,253 ± 13,790; 2022-04-12 89,096 ± 15,872; 2022-04-25 121,349 ± 18,523 m² (all exact).
+- Sachet's B15 area on 7 July 2025 (0.451 km²) is below the published 0.64–0.75 km².
+  - Two bodies touching B15's footprint also held water that day: B230 30,942 m² and B476 19,681 m². Both
+    are not_persistent, as is B102, which held 23,182 m² on 5 July.
+  - So part of the lake system lies in other bodies. Footprint and threshold effects are not separated here.
+
+**Evidence of B15** (as the scan selected it: the last exact May–November water date of each year) and the NDWI
+diagnostic:
+
+| Evidence date | Scene | Evidence area (outline pixels × 100 m²) | NDWI mean | NDWI p90 |
+|---|---|--:|--:|--:|
+| 2019-05-28 | `20190528T044701_20190528T045422_T45RUM` | 78,000 | 0.399 | 0.483 |
+| 2020-06-11 | `20200611T044711_20200611T045538_T45RUM` | 72,000 | 0.395 | 0.531 |
+| 2022-05-05 | `20220505T045701_20220505T050410_T45RUM` | 155,700 | 0.162 | 0.218 |
+| 2023-07-31 | `20230731T044709_20230731T045105_T45RUM` | 171,100 | 0.278 | 0.310 |
+| 2025-07-07 | `20250707T045241_20250707T045238_T45RUM` | 452,000 | 0.291 | 0.347 |
+
+### 2023 (stored rows, no extra Earth Engine)
+- **Observed:** exact water from 2023-06-01 (72,600 m²), rising to **339,273 ± 30,972 m² on 2023-07-16**
+  (0 % obscured). Then 07-21 and 07-26 were obscured, 07-29 was 159,700 m² (lower bound) and 07-31 was
+  171,100 m². May 2023 was frozen, partly frozen, obscured or not separable.
+- B15 was already STABLE_NEW (since 2022-05-05) throughout 2023. No rule flagged growth: EMERGING was blocked
+  by glacier adjacency, as in 2025 (snapshots 2023-06-26, 07-16 and 07-31 above).
+- **Observed versus published:** Sachet sees the area fall between 16 and 29 July 2023. Xu et al. constrain
+  the 2023 drainage to 12–15 July (PlanetScope). This difference is not resolved here.
+
+### 15–16. NDWI diagnostic and all candidates in the tile
+- **NDWI diagnostic** (`runs/discovery/purepu-analysis/ndwi-evidence.json`, 28 requests):
+  - For each of the 402 evidence observations of the 66 candidates, the evidence outline was rebuilt with
+    the frozen `evidenceOutlines`. Its area equals the scan's evidence area for 402 of 402.
+  - NDWI = (B3 − B8)/(B3 + B8), unweighted mean and 90th percentile over the outline's 10 m pixels.
+  - It ran after the scan and influenced no decision.
+  - Overall: 130 of 402 observations have a mean below 0.30, and 101 have a 90th percentile below 0.25.
+- **Candidates** (all 66, EMERGING first; areas from exact May–November observations; first flag = first date
+  the rows up to it give a candidate label, with the same assumption as for B15):
+
+| ID | Label | Inventory | Elev. (m) | Years with exact May–Nov water | Exact / lower-bound / ice-covered obs. | Area range, exact obs. (km²) | First flag (rows) | Evidence dates | NDWI mean (evidence) | NDWI p90 (evidence) |
+|---|---|---|--:|---|---|---|---|---|---|---|
+| B35 | EMERGING | GLO_85.5839_28.4596 | 5,160 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 57 / 12 / 5 | 0.059 ± 0.013 to 0.152 ± 0.021 | 2018-09-18 | 2016-10-23, 2017-10-15, 2018-10-18, 2019-06-17, 2020-10-02, 2020-10-17, 2021-08-18, 2023-09-27, 2024-06-10, 2025-07-05 | 0.121 to 0.403 | 0.142 to 0.526 |
+| B49 | EMERGING | GLO_85.71611_28.2867 | 4,792 | 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 121 / 12 / 72 | 0.019 ± 0.007 to 0.066 ± 0.014 | 2019-05-28 | 2017-10-15, 2019-06-12, 2019-11-22, 2020-10-09, 2021-09-19, 2022-09-04, 2023-09-07, 2023-11-11, 2024-06-13, 2025-07-05 | 0.212 to 0.535 | 0.366 to 0.717 |
+| B72 | EMERGING | GLO_85.56938_28.37204 | 5,135 | 2020, 2021, 2022, 2023, 2024, 2025 | 24 / 1 / 4 | 0.049 ± 0.012 to 0.073 ± 0.014 | 2022-07-04 | 2020-08-18, 2020-10-04, 2020-10-09, 2020-10-24, 2020-10-29, 2021-10-12, 2022-07-04, 2023-09-02, 2024-07-30, 2025-07-05 | 0.318 to 0.739 | 0.409 to 0.850 |
+| B14 | STABLE_NEW | GLO_85.51941_28.46774 | 4,447 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 176 / 17 / 47 | 0.404 ± 0.034 to 0.464 ± 0.036 | 2018-09-18 | 2016-11-22, 2017-11-29, 2018-11-29, 2019-11-24, 2020-11-13, 2021-11-16, 2022-11-28, 2023-11-26, 2024-11-30, 2025-07-05 | 0.349 to 0.681 | 0.376 to 0.811 |
+| B15 (Purepu) | STABLE_NEW | GLO_85.64606_28.40409 | 5,130 | 2019, 2020, 2022, 2023, 2025 | 19 / 9 / 3 | 0.072 ± 0.014 to 0.461 ± 0.036 | 2022-05-05 | 2019-05-28, 2020-06-11, 2022-05-05, 2023-07-31, 2025-07-07 | 0.162 to 0.399 | 0.218 to 0.531 |
+| B17 | STABLE_NEW | unmapped | 5,367 | 2020, 2023, 2024 | 3 / 0 / 0 | 0.218 ± 0.025 to 0.274 ± 0.028 | 2024-07-30 | 2020-08-18, 2023-09-02, 2024-07-30 | 0.002 to 0.063 | 0.060 to 0.142 |
+| B18 | STABLE_NEW | GLO_85.56344_28.4263 | 4,859 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 166 / 16 / 64 | 0.159 ± 0.021 to 0.306 ± 0.029 | 2018-09-18 | 2016-11-22, 2017-11-29, 2018-11-29, 2019-11-24, 2020-11-01, 2021-11-28, 2022-11-28, 2023-11-26, 2024-11-30, 2025-07-05 | 0.118 to 0.591 | 0.137 to 0.736 |
+| B21 | STABLE_NEW | unmapped | 5,357 | 2020, 2022, 2023, 2024, 2025 | 20 / 8 / 1 | 0.075 ± 0.015 to 0.159 ± 0.021 | 2023-08-30 | 2020-08-30, 2022-08-25, 2023-09-14, 2024-07-30, 2025-07-07 | -0.005 to 0.065 | 0.033 to 0.095 |
+| B23 | STABLE_NEW | GLO_85.58797_28.40448 | 5,269 | 2020, 2022, 2023, 2024, 2025 | 8 / 19 / 4 | 0.161 ± 0.021 to 0.200 ± 0.024 | 2023-08-30 | 2020-08-30, 2022-08-25, 2023-09-02, 2024-07-30, 2025-07-05 | 0.485 to 0.683 | 0.607 to 0.832 |
+| B25 | STABLE_NEW | GLO_85.55148_28.43718 | 5,303 | 2020, 2022, 2023 | 5 / 2 / 0 | 0.262 ± 0.027 to 0.281 ± 0.028 | 2023-08-30 | 2020-10-27, 2022-09-04, 2023-09-02 | 0.076 to 0.111 | 0.107 to 0.157 |
+| B29 | STABLE_NEW | unmapped | 5,369 | 2022, 2023, 2025 | 3 / 5 / 0 | 0.202 ± 0.024 to 0.222 ± 0.025 | 2025-07-05 | 2022-09-04, 2023-08-30, 2025-07-05 | 0.059 to 0.088 | 0.093 to 0.138 |
+| B30 | STABLE_NEW | GLO_85.56237_28.47604 | 5,328 | 2020, 2022, 2023, 2024, 2025 | 9 / 3 / 0 | 0.186 ± 0.023 to 0.214 ± 0.025 | 2023-08-30 | 2020-08-18, 2022-09-04, 2023-09-02, 2024-07-30, 2025-07-07 | 0.040 to 0.119 | 0.076 to 0.153 |
+| B32 | STABLE_NEW | unmapped | 5,201 | 2020, 2022, 2023, 2024, 2025 | 5 / 4 / 0 | 0.222 ± 0.025 to 0.240 ± 0.026 | 2023-09-02 | 2020-08-30, 2022-09-04, 2023-09-02, 2024-07-30, 2025-07-05 | 0.068 to 0.144 | 0.103 to 0.187 |
+| B36 | STABLE_NEW | unmapped | 5,231 | 2022, 2023, 2024, 2025 | 6 / 1 / 0 | 0.136 ± 0.020 to 0.164 ± 0.022 | 2024-06-10 | 2022-09-04, 2023-09-02, 2024-06-15, 2025-07-07 | 0.045 to 0.095 | 0.088 to 0.150 |
+| B41 | STABLE_NEW | unmapped | 5,146 | 2020, 2022, 2023, 2024, 2025 | 9 / 6 / 0 | 0.072 ± 0.014 to 0.093 ± 0.016 | 2023-07-16 | 2020-08-30, 2022-08-25, 2023-09-02, 2024-08-17, 2025-07-05 | 0.068 to 0.151 | 0.138 to 0.208 |
+| B45 | STABLE_NEW | GLO_85.53906_28.35816 | 4,401 | 2018, 2019, 2022, 2023 | 8 / 28 / 5 | 0.091 ± 0.016 to 0.099 ± 0.017 | 2022-08-25 | 2018-09-18, 2019-10-13, 2022-08-25, 2023-10-09 | 0.849 to 0.967 | 0.908 to 1.000 |
+| B54 | STABLE_NEW | GLO_85.56899_28.39725 | 5,279 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 45 / 3 / 8 | 0.071 ± 0.014 to 0.094 ± 0.016 | 2018-09-18 | 2016-11-22, 2017-10-15, 2018-11-29, 2019-11-24, 2020-11-01, 2021-10-14, 2022-09-04, 2023-10-09, 2024-09-18, 2025-07-05 | 0.397 to 0.853 | 0.553 to 0.995 |
+| B56 | STABLE_NEW | GLO_85.52184_28.41662 | 5,201 | 2016, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 46 / 5 / 3 | 0.066 ± 0.014 to 0.088 ± 0.016 | 2019-10-05 | 2016-11-22, 2018-11-04, 2019-11-02, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-09, 2024-08-17, 2025-07-05 | 0.480 to 0.791 | 0.627 to 0.941 |
+| B64 | STABLE_NEW | GLO_85.75047_28.27947 | 5,331 | 2017, 2018, 2020, 2021, 2022, 2023, 2024, 2025 | 51 / 18 / 34 | 0.010 ± 0.005 to 0.030 ± 0.009 | 2020-08-08 | 2017-10-15, 2018-11-07, 2020-11-01, 2021-10-14, 2022-09-29, 2023-09-14, 2024-09-18, 2025-07-07 | 0.284 to 0.534 | 0.448 to 0.842 |
+| B65 | STABLE_NEW | unmapped | 5,004 | 2022, 2023, 2024, 2025 | 21 / 4 / 0 | 0.025 ± 0.008 to 0.051 ± 0.012 | 2024-06-08 | 2022-09-22, 2023-09-02, 2024-07-30, 2025-07-07 | 0.053 to 0.077 | 0.088 to 0.116 |
+| B66 | STABLE_NEW | GLO_85.70172_28.28234 | 5,045 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 73 / 12 / 21 | 0.054 ± 0.012 to 0.066 ± 0.014 | 2018-09-18 | 2016-11-22, 2017-10-15, 2018-11-12, 2019-11-24, 2020-11-28, 2021-10-14, 2022-08-25, 2023-09-14, 2024-09-18, 2025-07-07 | 0.493 to 0.845 | 0.529 to 0.931 |
+| B67 | STABLE_NEW | GLO_85.58127_28.35591 | 5,164 | 2021, 2023, 2024, 2025 | 6 / 0 / 23 | 0.042 ± 0.011 to 0.050 ± 0.012 | 2024-09-18 | 2021-09-19, 2023-10-09, 2024-09-18, 2025-07-05 | 0.712 to 0.971 | 0.831 to 1.000 |
+| B70 | STABLE_NEW | GLO_85.70249_28.31321 | 4,938 | 2022, 2023, 2024 | 11 / 3 / 0 | 0.012 ± 0.006 to 0.020 ± 0.008 | 2024-06-10 | 2022-09-29, 2023-06-16, 2024-06-10 | 0.211 to 0.332 | 0.229 to 0.404 |
+| B73 | STABLE_NEW | GLO_85.63156_28.31982 | 5,308 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 83 / 12 / 53 | 0.039 ± 0.011 to 0.065 ± 0.014 | 2018-09-18 | 2016-11-22, 2017-11-29, 2018-11-29, 2019-11-24, 2020-11-28, 2021-10-14, 2022-09-29, 2023-11-26, 2024-09-18, 2025-07-05 | 0.166 to 0.963 | 0.216 to 1.000 |
+| B75 | STABLE_NEW | GLO_85.63308_28.31031 | 5,199 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 114 / 3 / 79 | 0.036 ± 0.010 to 0.065 ± 0.014 | 2018-09-18 | 2016-11-22, 2017-11-29, 2018-11-29, 2019-11-24, 2020-11-28, 2021-10-14, 2022-09-29, 2023-11-26, 2024-09-18, 2025-07-05 | 0.134 to 0.977 | 0.178 to 1.000 |
+| B76 | STABLE_NEW | GLO_85.61827_28.35186 | 5,124 | 2020, 2022, 2023, 2024, 2025 | 12 / 3 / 0 | 0.065 ± 0.014 to 0.086 ± 0.016 | 2023-08-30 | 2020-08-30, 2022-08-25, 2023-09-14, 2024-07-30, 2025-07-05 | 0.148 to 0.320 | 0.177 to 0.459 |
+| B81 | STABLE_NEW | GLO_85.53193_28.43182 | 5,247 | 2016, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 63 / 9 / 6 | 0.035 ± 0.010 to 0.056 ± 0.013 | 2019-10-10 | 2016-11-22, 2018-11-04, 2019-11-02, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-14, 2024-09-18, 2025-07-05 | 0.299 to 0.975 | 0.339 to 1.000 |
+| B86 | STABLE_NEW | unmapped | 5,144 | 2021, 2022, 2023 | 6 / 3 / 0 | 0.018 ± 0.007 to 0.027 ± 0.009 | 2023-08-30 | 2021-10-07, 2022-08-25, 2023-09-02 | 0.001 to 0.082 | 0.060 to 0.130 |
+| B90 | STABLE_NEW | GLO_85.69214_28.32257 | 5,010 | 2016, 2017, 2019, 2020, 2022 | 28 / 2 / 9 | 0.015 ± 0.007 to 0.023 ± 0.008 | 2019-05-28 | 2016-11-22, 2017-10-15, 2019-10-28, 2020-09-12, 2022-09-29 | 0.382 to 0.522 | 0.504 to 0.793 |
+| B93 | STABLE_NEW | unmapped | 5,696 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 52 / 0 / 31 | 0.031 ± 0.009 to 0.054 ± 0.012 | 2018-09-18 | 2016-11-22, 2017-11-22, 2018-11-27, 2019-11-14, 2020-11-01, 2021-11-16, 2022-11-28, 2023-11-23, 2024-06-05, 2025-07-05 | 0.140 to 0.635 | 0.218 to 0.878 |
+| B94 | STABLE_NEW | GLO_85.51798_28.40198 | 5,000 | 2020, 2021, 2023, 2024, 2025 | 12 / 5 / 0 | 0.032 ± 0.010 to 0.052 ± 0.012 | 2023-08-30 | 2020-10-07, 2021-09-19, 2023-09-12, 2024-07-30, 2025-07-05 | 0.550 to 0.755 | 0.604 to 0.857 |
+| B97 | STABLE_NEW | GLO_85.63153_28.39712 | 5,399 | 2018, 2019, 2020, 2022, 2024 | 26 / 3 / 56 | 0.027 ± 0.009 to 0.041 ± 0.011 | 2020-09-04 | 2018-11-29, 2019-11-22, 2020-10-27, 2022-09-04, 2024-09-18 | 0.435 to 0.857 | 0.549 to 0.940 |
+| B98 | STABLE_NEW | GLO_85.70967_28.291 | 4,803 | 2021, 2022, 2023, 2024, 2025 | 56 / 5 / 21 | 0.018 ± 0.007 to 0.048 ± 0.012 | 2023-06-01 | 2021-09-12, 2022-09-04, 2023-11-26, 2024-09-18, 2025-07-05 | 0.184 to 0.374 | 0.267 to 0.545 |
+| B100 | STABLE_NEW | GLO_85.59072_28.3895 | 5,162 | 2023, 2024, 2025 | 5 / 0 / 0 | 0.019 ± 0.007 to 0.022 ± 0.008 | 2025-07-05 | 2023-09-02, 2024-07-30, 2025-07-05 | 0.433 to 0.492 | 0.495 to 0.569 |
+| B103 | STABLE_NEW | GLO_85.53193_28.42043 | 5,217 | 2018, 2020, 2021, 2022, 2023, 2024, 2025 | 29 / 5 / 3 | 0.022 ± 0.008 to 0.029 ± 0.009 | 2021-09-19 | 2018-09-18, 2020-11-01, 2021-10-14, 2022-09-29, 2023-09-02, 2024-09-18, 2025-07-05 | 0.524 to 0.716 | 0.629 to 0.799 |
+| B104 | STABLE_NEW | GLO_85.68533_28.32825 | 5,250 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 97 / 3 / 17 | 0.024 ± 0.008 to 0.034 ± 0.010 | 2018-09-18 | 2016-11-22, 2017-10-15, 2018-11-12, 2019-11-24, 2020-11-28, 2021-10-14, 2022-09-29, 2023-09-27, 2024-09-18, 2025-07-07 | 0.359 to 0.713 | 0.454 to 0.846 |
+| B110 | STABLE_NEW | GLO_85.68771_28.31487 | 5,081 | 2019, 2020, 2023, 2024 | 4 / 0 / 0 | 0.023 ± 0.008 to 0.032 ± 0.009 | 2023-07-16 | 2019-08-04, 2020-08-08, 2023-07-16, 2024-06-25 | 0.117 to 0.185 | 0.245 to 0.375 |
+| B123 | STABLE_NEW | unmapped | 5,281 | 2020, 2023, 2024 | 12 / 0 / 1 | 0.068 ± 0.014 to 0.076 ± 0.015 | 2024-06-08 | 2020-08-30, 2023-11-11, 2024-08-17 | 0.087 to 0.111 | 0.121 to 0.129 |
+| B125 | STABLE_NEW | unmapped | 5,654 | 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 40 / 12 / 16 | 0.014 ± 0.006 to 0.022 ± 0.008 | 2020-08-18 | 2018-11-09, 2019-09-08, 2020-10-29, 2021-10-09, 2022-09-04, 2023-09-24, 2024-09-18, 2025-07-07 | 0.331 to 0.933 | 0.509 to 1.000 |
+| B129 | STABLE_NEW | unmapped | 5,386 | 2020, 2023, 2024 | 5 / 0 / 0 | 0.012 ± 0.006 to 0.026 ± 0.008 | 2024-06-15 | 2020-10-17, 2023-09-02, 2024-06-25 | 0.023 to 0.047 | 0.051 to 0.090 |
+| B130 | STABLE_NEW | GLO_85.56257_28.44583 | 5,178 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 91 / 5 / 26 | 0.018 ± 0.007 to 0.028 ± 0.009 | 2018-09-18 | 2016-11-22, 2017-11-29, 2018-11-29, 2019-11-24, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-14, 2024-09-18, 2025-07-05 | 0.333 to 0.730 | 0.437 to 0.807 |
+| B131 | STABLE_NEW | GLO_85.60188_28.28725 | 5,027 | 2016, 2018, 2020, 2022, 2023 | 13 / 0 / 23 | 0.020 ± 0.008 to 0.025 ± 0.008 | 2020-10-07 | 2016-11-22, 2018-11-27, 2020-11-28, 2022-07-16, 2023-09-02 | 0.263 to 0.885 | 0.327 to 0.986 |
+| B140 | STABLE_NEW | GLO_85.71003_28.3089 | 4,902 | 2020, 2021, 2022, 2023, 2024 | 23 / 0 / 4 | 0.010 ± 0.005 to 0.022 ± 0.008 | 2022-06-06 | 2020-08-15, 2021-06-21, 2022-06-21, 2023-11-26, 2024-06-15 | 0.340 to 0.676 | 0.403 to 0.775 |
+| B150 | STABLE_NEW | GLO_85.55972_28.4455 | 5,200 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 76 / 7 / 21 | 0.013 ± 0.006 to 0.018 ± 0.007 | 2018-09-18 | 2016-11-22, 2017-11-29, 2018-11-12, 2019-11-24, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-14, 2024-09-18, 2025-07-05 | 0.375 to 0.675 | 0.468 to 0.759 |
+| B154 | STABLE_NEW | GLO_85.53469_28.43307 | 5,241 | 2016, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 57 / 2 / 10 | 0.013 ± 0.006 to 0.017 ± 0.007 | 2019-07-27 | 2016-11-22, 2018-11-04, 2019-11-24, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-14, 2024-09-18, 2025-07-05 | 0.336 to 0.787 | 0.411 to 0.865 |
+| B161 | STABLE_NEW | GLO_85.59349_28.37877 | 5,295 | 2019, 2021, 2023, 2024 | 9 / 0 / 12 | 0.010 ± 0.005 to 0.020 ± 0.007 | 2023-07-31 | 2019-08-21, 2021-10-12, 2023-09-29, 2024-05-26 | 0.572 to 0.928 | 0.670 to 1.000 |
+| B162 | STABLE_NEW | GLO_85.59298_28.37282 | 5,273 | 2019, 2021, 2022, 2023, 2024 | 11 / 0 / 10 | 0.011 ± 0.006 to 0.020 ± 0.008 | 2022-08-25 | 2019-11-12, 2021-09-19, 2022-09-04, 2023-09-02, 2024-09-18 | 0.363 to 0.846 | 0.642 to 0.995 |
+| B164 | STABLE_NEW | unmapped | 5,392 | 2022, 2023, 2024 | 5 / 0 / 1 | 0.045 ± 0.011 to 0.049 ± 0.012 | 2024-06-10 | 2022-09-04, 2023-08-30, 2024-08-17 | 0.047 to 0.106 | 0.083 to 0.141 |
+| B166 | STABLE_NEW | unmapped | 4,656 | 2019, 2020, 2021, 2023, 2024 | 9 / 0 / 0 | 0.030 ± 0.009 to 0.044 ± 0.011 | 2021-06-21 | 2019-05-28, 2020-06-01, 2021-06-21, 2023-06-21, 2024-05-26 | 0.294 to 0.475 | 0.349 to 0.545 |
+| B171 | STABLE_NEW | GLO_85.5568_28.44812 | 5,240 | 2016, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 46 / 2 / 19 | 0.013 ± 0.006 to 0.034 ± 0.010 | 2019-10-13 | 2016-11-22, 2018-11-12, 2019-11-24, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-29, 2024-06-15, 2025-07-05 | 0.027 to 0.770 | 0.056 to 0.876 |
+| B176 | STABLE_NEW | unmapped | 5,636 | 2019, 2020, 2022, 2023, 2024 | 29 / 4 / 5 | 0.012 ± 0.006 to 0.022 ± 0.008 | 2022-06-14 | 2019-08-21, 2020-08-30, 2022-07-16, 2023-09-02, 2024-08-17 | 0.704 to 0.911 | 0.872 to 1.000 |
+| B186 | STABLE_NEW | GLO_85.60571_28.40509 | 5,239 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 86 / 10 / 5 | 0.019 ± 0.007 to 0.031 ± 0.009 | 2018-09-18 | 2016-11-22, 2017-10-15, 2018-11-29, 2019-11-24, 2020-11-01, 2021-10-14, 2022-09-29, 2023-10-14, 2024-09-18, 2025-07-05 | 0.320 to 0.577 | 0.371 to 0.627 |
+| B189 | STABLE_NEW | GLO_85.5396_28.4257 | 5,158 | 2016, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 38 / 4 / 17 | 0.010 ± 0.005 to 0.016 ± 0.007 | 2019-10-10 | 2016-11-22, 2018-11-29, 2019-11-02, 2020-11-01, 2021-10-12, 2022-09-27, 2023-10-09, 2024-09-11, 2025-07-05 | 0.319 to 0.689 | 0.506 to 0.862 |
+| B201 | STABLE_NEW | GLO_85.55764_28.35976 | 5,353 | 2020, 2023, 2024 | 8 / 3 / 2 | 0.022 ± 0.008 to 0.027 ± 0.009 | 2024-07-30 | 2020-08-30, 2023-09-14, 2024-08-17 | 0.149 to 0.301 | 0.398 to 0.732 |
+| B205 | STABLE_NEW | GLO_85.54447_28.49683 | 4,812 | 2019, 2020, 2021, 2022, 2023, 2024 | 8 / 0 / 1 | 0.014 ± 0.006 to 0.018 ± 0.007 | 2021-09-09 | 2019-07-27, 2020-09-04, 2021-09-09, 2022-09-04, 2023-07-16, 2024-06-15 | 0.421 to 0.921 | 0.605 to 1.000 |
+| B228 | STABLE_NEW | unmapped | 4,970 | 2019, 2021, 2023, 2024, 2025 | 10 / 0 / 0 | 0.010 ± 0.005 to 0.028 ± 0.009 | 2023-06-01 | 2019-07-02, 2021-06-21, 2023-06-09, 2024-06-08, 2025-07-07 | -0.011 to 0.089 | 0.019 to 0.139 |
+| B247 | STABLE_NEW | GLO_85.60962_28.38935 | 5,169 | 2019, 2020, 2021, 2022, 2023, 2024 | 29 / 0 / 0 | 0.010 ± 0.005 to 0.021 ± 0.008 | 2021-09-12 | 2019-09-30, 2020-10-17, 2021-09-27, 2022-09-19, 2023-10-12, 2024-09-18 | 0.366 to 0.612 | 0.551 to 0.817 |
+| B258 | STABLE_NEW | unmapped | 5,415 | 2019, 2020, 2022, 2023, 2024 | 13 / 0 / 0 | 0.016 ± 0.007 to 0.026 ± 0.009 | 2022-07-16 | 2019-09-10, 2020-09-12, 2022-08-25, 2023-07-31, 2024-07-30 | 0.016 to 0.076 | 0.053 to 0.110 |
+| B292 | STABLE_NEW | unmapped | 5,490 | 2022, 2023, 2024 | 6 / 2 / 0 | 0.024 ± 0.008 to 0.029 ± 0.009 | 2024-07-30 | 2022-09-04, 2023-09-02, 2024-07-30 | -0.026 to 0.009 | 0.000 to 0.049 |
+| B331 | STABLE_NEW | unmapped | 5,716 | 2019, 2022, 2024 | 3 / 0 / 2 | 0.014 ± 0.006 to 0.034 ± 0.010 | 2024-11-05 | 2019-11-14, 2022-06-24, 2024-11-05 | 0.095 to 0.153 | 0.122 to 0.208 |
+| B345 | STABLE_NEW | unmapped | 5,295 | 2018, 2020, 2022, 2023, 2024 | 10 / 0 / 1 | 0.027 ± 0.009 to 0.029 ± 0.009 | 2022-07-04 | 2018-09-18, 2020-09-12, 2022-07-04, 2023-09-17, 2024-06-10 | 0.021 to 0.077 | 0.058 to 0.112 |
+| B364 | STABLE_NEW | unmapped | 5,318 | 2019, 2020, 2022, 2023, 2024, 2025 | 16 / 0 / 1 | 0.022 ± 0.008 to 0.025 ± 0.008 | 2022-07-04 | 2019-08-21, 2020-08-30, 2022-09-04, 2023-09-02, 2024-07-30, 2025-07-07 | 0.046 to 0.141 | 0.067 to 0.171 |
+| B452 | STABLE_NEW | unmapped | 5,569 | 2019, 2022, 2023, 2024 | 12 / 0 / 0 | 0.025 ± 0.008 to 0.026 ± 0.009 | 2023-08-30 | 2019-09-10, 2022-08-25, 2023-09-02, 2024-07-30 | 0.005 to 0.066 | 0.045 to 0.092 |
+| B495 | STABLE_NEW | GLO_85.60571_28.40509 | 5,240 | 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 | 125 / 3 / 41 | 0.012 ± 0.006 to 0.017 ± 0.007 | 2018-09-18 | 2016-11-22, 2017-10-15, 2018-11-29, 2019-11-24, 2020-11-01, 2021-11-28, 2022-11-28, 2023-11-03, 2024-11-30, 2025-07-05 | 0.340 to 0.556 | 0.398 to 0.597 |
+| B546 | STABLE_NEW | unmapped | 5,243 | 2019, 2020, 2023, 2024 | 13 / 2 / 0 | 0.022 ± 0.008 to 0.022 ± 0.008 | 2023-07-21 | 2019-09-10, 2020-08-30, 2023-08-30, 2024-08-17 | 0.082 to 0.143 | 0.119 to 0.174 |
+| B595 | STABLE_NEW | unmapped | 5,513 | 2020, 2023, 2024 | 10 / 0 / 0 | 0.011 ± 0.006 to 0.014 ± 0.006 | 2024-06-10 | 2020-09-14, 2023-09-02, 2024-07-30 | -0.039 to -0.003 | -0.012 to 0.026 |
+
+Evidence scenes (one granule per date; `COPERNICUS/S2_SR_HARMONIZED`), every evidence date of every candidate:
+`20161023T045842_20161023T045905_T45RUM`, `20161122T050122_20161122T050230_T45RUM`, `20171015T044751_20171015T045632_T45RUM`, `20171122T050109_20171122T050107_T45RUM`, `20171129T045129_20171129T045923_T45RUM`, `20180918T045649_20180918T050419_T45RUM`, `20181018T045809_20181018T045821_T45RUM`, `20181104T044939_20181104T045006_T45RUM`, `20181107T050009_20181107T050018_T45RUM`, `20181109T045011_20181109T045010_T45RUM`, `20181112T050031_20181112T050030_T45RUM`, `20181127T050129_20181127T050545_T45RUM`, `20181129T045131_20181129T045643_T45RUM`, `20190528T044701_20190528T045422_T45RUM`, `20190612T044709_20190612T045847_T45RUM`, `20190617T044701_20190617T045535_T45RUM`, `20190702T044709_20190702T050011_T45RUM`, `20190727T044701_20190727T045120_T45RUM`, `20190804T045709_20190804T050757_T45RUM`, `20190821T044709_20190821T050004_T45RUM`, `20190908T045701_20190908T045941_T45RUM`, `20190910T044659_20190910T045931_T45RUM`, `20190930T044659_20190930T045742_T45RUM`, `20191013T045729_20191013T051002_T45RUM`, `20191028T045921_20191028T050856_T45RUM`, `20191102T045939_20191102T050003_T45RUM`, `20191112T050029_20191112T050448_T45RUM`, `20191114T045041_20191114T045457_T45RUM`, `20191122T050119_20191122T050647_T45RUM`, `20191124T045121_20191124T045646_T45RUM`, `20200601T044711_20200601T045433_T45RUM`, `20200611T044711_20200611T045538_T45RUM`, `20200808T045659_20200808T050821_T45RUM`, `20200815T044709_20200815T044920_T45RUM`, `20200818T045659_20200818T050858_T45RUM`, `20200830T044711_20200830T045414_T45RUM`, `20200904T044659_20200904T044843_T45RUM`, `20200912T045701_20200912T050054_T45RUM`, `20200914T044659_20200914T045805_T45RUM`, `20201002T045701_20201002T050143_T45RUM`, `20201004T044709_20201004T045926_T45RUM`, `20201007T045659_20201007T050516_T45RUM`, `20201009T044711_20201009T045556_T45RUM`, `20201017T045809_20201017T050850_T45RUM`, `20201024T044849_20201024T050023_T45RUM`, `20201027T045909_20201027T050433_T45RUM`, `20201029T044921_20201029T045910_T45RUM`, `20201101T045941_20201101T045944_T45RUM`, `20201113T045039_20201113T045530_T45RUM`, `20201128T045131_20201128T045134_T45RUM`, `20210621T044659_20210621T045938_T45RUM`, `20210818T045701_20210818T050112_T45RUM`, `20210909T044659_20210909T045141_T45RUM`, `20210912T045649_20210912T050510_T45RUM`, `20210919T044659_20210919T045550_T45RUM`, `20210927T045701_20210927T050254_T45RUM`, `20211007T045701_20211007T050642_T45RUM`, `20211009T044709_20211009T045934_T45RUM`, `20211012T045729_20211012T050732_T45RUM`, `20211014T044751_20211014T045624_T45RUM`, `20211116T050101_20211116T050055_T45RUM`, `20211128T045129_20211128T045610_T45RUM`, `20220505T045701_20220505T050410_T45RUM`, `20220621T044711_20220621T045110_T45RUM`, `20220624T045711_20220624T050947_T45RUM`, `20220704T045711_20220704T050921_T45RUM`, `20220716T044709_20220716T045124_T45RUM`, `20220825T044659_20220825T045922_T45RUM`, `20220904T044659_20220904T045121_T45RUM`, `20220919T044711_20220919T045920_T45RUM`, `20220922T045701_20220922T050524_T45RUM`, `20220927T045659_20220927T050735_T45RUM`, `20220929T044711_20220929T045919_T45RUM`, `20221128T045131_20221128T045133_T45RUM`, `20230609T045701_20230609T050432_T45RUM`, `20230616T044701_20230616T044934_T45RUM`, `20230621T044659_20230621T045100_T45RUM`, `20230716T044701_20230716T045814_T45RUM`, `20230731T044709_20230731T045105_T45RUM`, `20230830T044709_20230830T045941_T45RUM`, `20230902T045659_20230902T050823_T45RUM`, `20230907T045701_20230907T050433_T45RUM`, `20230912T045659_20230912T050507_T45RUM`, `20230914T044701_20230914T044830_T45RUM`, `20230917T045701_20230917T045848_T45RUM`, `20230924T044701_20230924T045232_T45RUM`, `20230927T045701_20230927T050448_T45RUM`, `20230929T044659_20230929T045819_T45RUM`, `20231009T044709_20231009T045202_T45RUM`, `20231012T045729_20231012T051015_T45RUM`, `20231014T044741_20231014T045442_T45RUM`, `20231029T044919_20231029T045728_T45RUM`, `20231103T044941_20231103T050022_T45RUM`, `20231111T050029_20231111T050809_T45RUM`, `20231123T045111_20231123T045114_T45RUM`, `20231126T050121_20231126T050122_T45RUM`, `20240526T044659_20240526T045650_T45RUM`, `20240605T044659_20240605T045159_T45RUM`, `20240608T045659_20240608T051039_T45RUM`, `20240610T044701_20240610T045844_T45RUM`, `20240613T045701_20240613T045931_T45RUM`, `20240615T044659_20240615T045200_T45RUM`, `20240625T044659_20240625T045110_T45RUM`, `20240730T044701_20240730T045454_T45RUM`, `20240817T045659_20240817T050347_T45RUM`, `20240911T045701_20240911T050252_T45RUM`, `20240918T044701_20240918T045039_T45RUM`, `20241105T045909_20241105T050828_T45RUM`, `20241130T050151_20241130T050148_T45RUM`, `20250705T044721_20250705T045941_T45RUM`, `20250707T045241_20250707T045238_T45RUM`
+
+### 17. Reason for the missed EMERGING label (observed)
+The lake was not missed as a candidate: it was flagged for review from 2022-05-05. It was never labelled
+EMERGING, because the frozen rule `near_glacier_perennial_ice_share` (glacier.minAdjacentShare 0.01) found no
+perennial clean ice within 150 m of this debris-covered tongue. No other rule blocked it.
+
+### Interpretation (not observed results)
+- **Strongest evidence:** Sachet's screening found water at the Purepu site in 2019, 2020, 2022, 2023 and 2025,
+  and flagged it for review years before the flood. Its observed 2025 series shows the rapid June–July expansion
+  (111,300 m² on 26 May → 461,095 m² on 28 June).
+- **The flag carried no growth signal:** STABLE_NEW says "persistent new water", not growth. The only growth label
+  (EMERGING) is unreachable on debris-covered glaciers by construction. That is a design limitation for exactly
+  this lake type, supraglacial lakes, which the research rules name as the weakest case.
+- **The 2022-05-05 flag may rest on ice:**
+  - the observation that completed the third year (2022-05-05) has NDWI 0.162 / p90 0.218, which is
+    snow/ice-like under the 30 Sep hypothesis;
+  - it follows three ice-covered April dates;
+  - Xu et al. report no large lake in 2022.
+  - If that observation were not open water, persistence would first be met on 2023-06-01 (2019, 2020, 2023),
+    768 days before the impact. This is a counterfactual, not a result.
+- **NDWI hypothesis:** the real lake on 7 July 2025, the day before the flood, has NDWI mean 0.291 / p90 0.347
+  (turbid supraglacial water). A cut at 0.30 would have rejected the observation that best documents the
+  dangerous lake. This weakens any NDWI threshold near 0.30, and supports keeping NDWI diagnostic only.
+- Sachet is screening: none of this is a timing forecast. It complements DHM's in-situ early warning; it does not
+  replace it.
+
+### 18. Confirmation
+- No discovery rule, configuration, threshold, filter, zone construction, measurement method or classification
+  code was changed. The scan ran from a clean `aa4d1a4` worktree, as a dry run (outputs `dryRun: true`; 0
+  candidates stored).
+- The NDWI diagnostic ran afterwards, read-only, and changed nothing.
+- **Reproducible from the recorded evidence:**
+  - the frozen classifier on the stored rows reproduces all 624 body labels;
+  - the rebuilt evidence outlines reproduce all 402 evidence areas;
+  - scripts are in `runs/discovery/purepu-analysis/scripts/`.
