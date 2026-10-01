@@ -39,7 +39,7 @@ docs/           this file, experiments/
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
 | Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence; resumable per-(date, body) cache; full Imja scan (dry run). See "Phase 4.5" sections |
 | Phase 4.6b (in progress) | Discovery recall: discovery-scan 0.4.0 settings and Imja dry run; 0.5.0 season rule (classification only) with offline reclassification (`reclassify-discovery`). See "Phase 4.6b" sections |
-| Phase 6 | Purepu backtest (dry run, frozen discovery-scan@0.5.0 at `aa4d1a4`, tile T85.50E28.25N): the July 2025 Purepu supraglacial lake is flagged for review as STABLE_NEW from 2022-05-05, never EMERGING. See "Phase 6" |
+| Phase 6 / 6b | Purepu backtest (dry run, frozen discovery-scan@0.5.0 at `aa4d1a4`, tile T85.50E28.25N): the July 2025 Purepu supraglacial lake is flagged for review as STABLE_NEW from 2022-05-05, never EMERGING. See "Phase 6" |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -1249,6 +1249,8 @@ perennial clean ice within 150 m of this debris-covered tongue. No other rule bl
   - Xu et al. report no large lake in 2022.
   - If that observation were not open water, persistence would first be met on 2023-06-01 (2019, 2020, 2023),
     768 days before the impact. This is a counterfactual, not a result.
+  - Phase 6b refines this: located with imagery only to 2023-06-01, the 2022 water of the body at the point
+    includes an exact, water-like observation (2022-05-02, NDWI 0.381).
 - **NDWI hypothesis:** the real lake on 7 July 2025, the day before the flood, has NDWI mean 0.291 / p90 0.347
   (turbid supraglacial water). A cut at 0.30 would have rejected the observation that best documents the
   dangerous lake. This weakens any NDWI threshold near 0.30, and supports keeping NDWI diagnostic only.
@@ -1278,3 +1280,96 @@ wrapper in `earthEngine.service.ts`).
 - **Cost:** Earth Engine requests = 1 (outlines) + 1 per chip. `--estimate` prints the count without Earth
   Engine; `--reuse-images` rebuilds the README from an earlier run.
 - **Safety:** read-only in Atlas; outputs go to the git-ignored `runs/`; no discovery rule is involved.
+
+## Phase 6b: look-ahead check (Purepu, frozen 0.5.0, `--end 2023-06-02`)
+**Question:** Phase 6's first flag date (2022-05-05) came from the stored rows of bodies located with imagery to
+July 2025. Is the body at the Purepu point also flagged when the scan locates bodies only from imagery available
+by 1 June 2023? Dry run, frozen discovery-scan@0.5.0 from a recreated clean worktree at `aa4d1a4`; no discovery
+rule, setting or code changed.
+
+**Runs**
+- **Locate-only** (`runs/discovery/purepu-2023-locate.{json,log}`): 18 Earth Engine requests, 3.5 min, nothing
+  stored.
+  - 23,862 outlines located, 20,724 dropped as steep, 612 merged; 36 removed above the ceiling and 8 as rivers;
+    **568 bodies followed**.
+  - Body keys (frozen `bodyKeyOf`) matched against the stored bodies: **392 identical, 176 new**.
+- **Full scan** `6abe0a00e8375e039ee386aa` (`runs/discovery/purepu-2023-v050.{json,log}`, run record
+  `purepu-2023-v050.run.txt`): 686 dates (2016-01-14 → 2023-06-01; 35 skipped as ≥ 95 % cloudy) × 568 bodies
+  = 389,648 pairs.
+  - **268,912 reused** from the stored rows (exactly as predicted) and 120,736 computed.
+  - **1,403 Earth Engine requests** (4 failed attempts retried; estimate 1,392–1,408), 116.8 min, **0 gaps**.
+- **NDWI diagnostic** for the body's May–November water observations: 2 requests. **Total: 1,423 requests.**
+- **Storage:** Atlas 325.7 → **347.6 MB** of 512 MB (+21.9 MB; estimate +22.1 MB; 176 new bodies); histogram
+  files +10 MB. Analysis: `runs/discovery/purepu-analysis/lookahead-report.json`, script `lookahead-report.mts`.
+- **Tile result:** 41 candidates flagged for review (1 EMERGING, 40 STABLE_NEW; 10 unmapped).
+  - Removed: too_small 415, not_persistent 73, only_frozen 39.
+
+**Observed result**
+- **The body at the Purepu point is B75, and the scan itself flags it for review as STABLE_NEW.** It is
+  flagged by 2023-06-01 with no look-ahead: the scan located its bodies with imagery to 2023-06-01.
+  - Inventory label "in GLO" (the 0.004 km² GLO pond from 2022, 129 m away).
+  - Centre 85.64700° E, 28.40204° N; 5,120 m.
+  - Footprint 126,558 m², largest located outline 67,723 m², lake zone 273,404 m².
+- **First flag date: 2022-05-02** (the frozen rules on the stored rows up to that date): the third year of
+  exact May–November water (2019, 2020, 2022).
+  - Lead time to the first reported impact (2025-07-07 21:30 UTC): **1,162.7 days (3.18 years)**.
+  - Remaining look-ahead: B75 was located with imagery to 2023-06-01, so its footprint may still use outlines
+    after 2022-05-02. That is not tested.
+- **Not EMERGING:** glacier adjacency fails (perennial ice share 0 vs 0.01). At 2023-06-01 the growth condition
+  also fails (run 2019-05-18 → 2023-06-01, 49,315 → 44,407 m², growth −4,908 vs σ 16,279).
+- **Years with water, from every May–November water observation of B75** (NDWI is a read-only diagnostic and
+  decides nothing):
+
+| Year | Date | Area (m²) | ± (m²) | Exact / lower bound | Counts for the year | NDWI mean | NDWI p90 | Scene |
+|---|---|--:|--:|---|---|--:|--:|---|
+| 2019 | 2019-05-18 | 49,315 | 11,808 | exact | yes | 0.398 | 0.459 | `20190518T044701_20190518T045535_T45RUM` |
+| 2019 | 2019-05-21 | 58,622 | 12,874 | exact | yes | 0.341 | 0.521 | `20190521T045701_20190521T050554_T45RUM` |
+| 2019 | 2019-05-23 | 49,958 | 11,885 | exact | yes | 0.400 | 0.458 | `20190523T044709_20190523T044950_T45RUM` |
+| 2019 | 2019-05-28 | 50,651 | 11,967 | exact | yes | 0.440 | 0.490 | `20190528T044701_20190528T045422_T45RUM` |
+| 2019 | 2019-06-05 | 16,400 | 6,810 | exact | yes | 0.221 | 0.266 | `20190605T045709_20190605T050211_T45RUM` |
+| 2020 | 2020-05-22 | 24,355 | 8,298 | exact | yes | 0.375 | 0.486 | `20200522T044711_20200522T045411_T45RUM` |
+| 2020 | 2020-05-30 | 45,000 | 11,280 | exact | yes | 0.110 | 0.139 | `20200530T045659_20200530T050634_T45RUM` |
+| 2020 | 2020-06-11 | 47,700 | 11,613 | exact | yes | 0.401 | 0.446 | `20200611T044711_20200611T045538_T45RUM` |
+| 2020 | 2020-06-14 | 54,172 | 12,376 | lower bound | no | 0.163 | 0.263 | `20200614T045701_20200614T050923_T45RUM` |
+| 2022 | 2022-05-02 | 84,803 | 15,485 | exact | yes | 0.381 | 0.436 | `20220502T044711_20220502T045548_T45RUM` |
+| 2022 | 2022-05-05 | 85,958 | 15,590 | exact | yes | 0.184 | 0.235 | `20220505T045701_20220505T050410_T45RUM` |
+| 2022 | 2022-05-07 | 52,300 | 12,160 | lower bound | no | 0.328 | 0.399 | `20220507T044659_20220507T045336_T45RUM` |
+| 2022 | 2022-05-12 | 65,751 | 13,635 | exact | yes | 0.287 | 0.313 | `20220512T044701_20220512T044703_T45RUM` |
+| 2022 | 2022-05-15 | 59,500 | 12,970 | exact | yes | 0.131 | 0.193 | `20220515T045701_20220515T050939_T45RUM` |
+| 2023 | 2023-06-01 | 44,407 | 11,205 | exact | yes | 0.401 | 0.557 | `20230601T044659_20230601T045722_T45RUM` |
+
+- Winter (ice-covered extent, not open water, decides nothing): 2022-04-02 31,551 ± 9,445; 04-05 40,103 ± 10,648;
+  04-07 44,002 ± 11,154; 04-12 58,058 ± 12,812; 04-25 77,013 ± 14,756 m² (all exact).
+- Other dates (686 in total): not separable 236, obscured 189, frozen 130, partly frozen 111.
+- Evidence selected by the scan (the last exact date of each year): 2019-06-05, 2020-06-11, 2022-05-15 and
+  2023-06-01.
+
+**B75 (cutoff 2023-06-02) compared with B15 (cutoff 2025-07-08)**
+
+| | B75 (2023 cutoff) | B15 (2025 cutoff) |
+|---|---|---|
+| Footprint / lake zone | 126,558 / 273,404 m² | 692,400 / 1,072,837 m² |
+| Label (scan) | STABLE_NEW | STABLE_NEW |
+| First flag (rows) | **2022-05-02** | 2022-05-05 |
+| Lead time to first impact | 1,162.7 days | 1,159.7 days |
+| Years with exact May–Nov water up to 2023-06-01 | 2019, 2020, 2022, 2023 | 2019, 2020, 2022, 2023 |
+| Exact May–Nov water observations up to 2023-06-01 | 13 | 5 |
+| 2022-05-02 | exact, 84,803 ± 15,485 m², NDWI 0.381 | lower bound (34 % obscured), 109,312 m² |
+| 2022-05-05 | exact, 85,958 m², NDWI 0.184 | exact, 155,649 m², NDWI 0.162 |
+| EMERGING blocked by | glacier adjacency (and growth at 2023-06-01) | glacier adjacency only |
+
+**Interpretation (not observed results)**
+- **The look-ahead caveat does not change the answer:** with bodies located only from imagery available on
+  1 June 2023, the lake site is flagged for review by then. The first flag date moves by three days, to
+  2022-05-02.
+- **The smaller footprint and lake zone give more exact decisions** (13 vs 5 through 2023-06-01), the same
+  zone-size effect seen in 0.4.0. B15's larger footprint spans the later 2023–2025 lake extent.
+- **NDWI, read-only:** every year of B75 has at least one exact observation with an NDWI mean ≥ 0.37:
+  - 2019: 0.341–0.440 on four dates;
+  - 2020: 0.375 and 0.401;
+  - 2022: 0.381 on 05-02;
+  - 2023: 0.401.
+  - 2019, 2020 and 2022 also have ice-like dates (0.110–0.221), and the scan's chosen evidence dates for 2019
+    and 2022 are two of those.
+  - So the 2022 flag is not resting only on an ice-like observation in this geometry.
+- **As in Phase 6, the flag signals persistence, not growth.** Sachet is screening and makes no timing forecast.
