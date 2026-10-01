@@ -58,7 +58,7 @@ docs/           this file, roadmap.md, pitch-numbers.md, experiments/
 - Flags are stored in `growth_flags` with status `flagged_for_review`; a newer rule set supersedes older unreviewed flags (kept for audit).
 
 ## Time-series scope
-- May–November only (`config/timeseries.json` `seasonMonths`); other dates are stored as gaps with status `not_attempted` / reason `not_attempted_outside_season`.
+- May–November only (`config/timeseries.json` `seasonMonths`); other dates are stored as gaps with status `not_attempted` / reason `not_attempted_outside_season`. Exception: 261 December–April records (257 at Imja Tsho) were attempted on 24 Sep 2026 before the season rule; 90 carry an area. They stay stored and are not used for growth.
 - Dates whose every granule is ≥ 95 % cloudy are stored as gaps (`not_attempted_tile_cloud`), not measured.
 - Resumable: stored dates are never re-measured. `npm run timeseries-all -- --out runs/<dir>` re-runs everything and retries failures only.
 
@@ -1394,3 +1394,4 @@ Newest section. It is at the end so the line numbers `docs/pitch-numbers.md` cit
   - Section 8 adds ± in pitches and says spoken figures use whole pitches; section 9 adds "AI", "dangerous lakes", "at risk", "will flood", "Nepal's 47 lakes" and the 37,005 wording; the section 10 Purepu sentence matches 5.1.
 - **Windows test fix (test plumbing only):** `npm test` runs from cmd.exe and from sh. The script calls `node --experimental-vm-modules` on jest directly, which relies on jest being in the root `node_modules`. `test/helpers/db.ts` uses `MONGOMS_SYSTEM_BINARY` if set, else the Homebrew `mongod` if it exists, else the binary mongodb-memory-server downloads at install. 25 suites, 259 tests pass on Windows; not re-run on the Mac.
 - **Roadmap:** `docs/roadmap.md` replaces `docs/Sachet remaining phases and Claude Code prompts.md`, which was removed.
+- **Open item:** the lake-page limits box (`apps/web/src/app/lake-detail/limits-box.ts:43`) says "December to April is not measured", which is not exact for lakes with pre-rule winter records (e.g. Tsho Rolpa, January 2023). Fix in the Phase 5 audit.
