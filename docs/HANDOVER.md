@@ -39,7 +39,7 @@ docs/           this file, experiments/
 | Post-run | Retry of failed dates, `/api/overview`, `/api/status`, `growth-all`, `compare-glo` |
 | Phase 4.5 (in progress) | Discovery scanner for one tile; candidates and review pages show discovery evidence; resumable per-(date, body) cache; full Imja scan (dry run). See "Phase 4.5" sections |
 | Phase 4.6b (in progress) | Discovery recall: discovery-scan 0.4.0 settings and Imja dry run; 0.5.0 season rule (classification only) with offline reclassification (`reclassify-discovery`). See "Phase 4.6b" sections |
-| Phase 6 / 6b | Purepu backtest (dry run, frozen discovery-scan@0.5.0 at `aa4d1a4`, tile T85.50E28.25N): the July 2025 Purepu supraglacial lake is flagged for review as STABLE_NEW from 2022-05-05, never EMERGING. See "Phase 6" |
+| Phase 6 / 6b | Purepu backtest (dry run, frozen discovery-scan@0.5.0 at `aa4d1a4`, tile T85.50E28.25N): the July 2025 Purepu supraglacial lake is flagged for review as STABLE_NEW from 2022-05-02 (body B75, Phase 6b look-ahead check, imagery to 2023-06-01; body B15, the full-imagery Phase 6 scan, flags from 2022-05-05), never EMERGING. See "Phase 6" and "Phase 6b" |
 
 ## Method: `s2-mndwi-otsu@1.2.0` (current; `CURRENT_METHOD` in packages/shared)
 - Sentinel-2 **Level-2A** (`COPERNICUS/S2_SR_HARMONIZED`) with **Cloud Score+** (`cs_cdf` ≥ 0.6) as the cloud mask. Level-1C and SCL paths were removed.
@@ -111,7 +111,7 @@ With the discovery collections, Atlas holds **218.8 MB** (30 Sep, after the disc
   separability (5), the merged body next to Imja (3), frozen dates (1), matches that were
   land-inflated before 0.4.0 (3), and one lake (B108) whose only water dates are in winter. See "Phase 4.6b: discovery-scan 0.5.0". No tiling of the whole area of interest yet.
   On their review dates, the 5 unmapped candidates are spectrally snow/ice-like, not open water (see "Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates"; no rule changed).
-  Purepu backtest (Phase 6): the July 2025 GLOF lake is flagged for review as STABLE_NEW from 2022-05-05 but never as EMERGING, because the glacier-adjacency rule does not see debris-covered ice.
+  Purepu backtest (Phase 6 / 6b): the July 2025 GLOF lake is flagged for review as STABLE_NEW from 2022-05-02 (body B75, Phase 6b look-ahead check, imagery to 2023-06-01; body B15, the full-imagery Phase 6 scan, flags from 2022-05-05) but never as EMERGING, because the glacier-adjacency rule does not see debris-covered ice. See `docs/pitch-numbers.md` for the judge-facing evidence sheet with sourced pitch numbers.
 - Earth Engine returned very slightly different lake-zone histograms for identical inputs on 65 of 17,898 (date, body) pairs (separability ±0.025, thresholds and counts identical); a zone near the 0.8 separability floor could flip between runs.
 - The inventory's `country` field is shown as given ("China" for lakes on the Tibetan side).
 - EOX Terrain Light basemap: attribution shown; licence terms not verified for public/commercial use.
