@@ -16,7 +16,7 @@ Five phase prompts and one extras prompt replace the 18 prompts left in the 30 S
 
 ## Where things stand
 
-The measurement engine, registry histories, Imja validation, discovery 0.5.0 on the Imja tile, the Purepu backtest with its look-ahead check, and `docs/pitch-numbers.md` are done. Phase 1 is committed: Working rules, fact check, pitch-number corrections and the Windows test fix. The setup check on the Windows laptop is done; five fixes remain before Phase 1.
+The measurement engine, registry histories, Imja validation, discovery 0.5.0 on the Imja tile, the Purepu backtest with its look-ahead check, and `docs/pitch-numbers.md` are done. Phase 1 is committed: Working rules, fact check, pitch-number corrections and the Windows test fix.
 
 - **Done:** 7a Purepu backtest (860244e, 17d92ca), 7b cleanup (339b74b), 7c pitch numbers, and the setup check (1 October).
 - **Setup check result:** git clean at 96883f8; typecheck passes; Earth Engine connects; Atlas at 347.6 MB of 512 MB with 47 lakes; `runs/` 2,760 files, `data/` 11, `backups/` 11, with backup checksums matching HANDOVER.md.
