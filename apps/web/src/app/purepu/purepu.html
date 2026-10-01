@@ -1,0 +1,121 @@
+<div class="page">
+  <div class="page-head">
+    <p class="eyebrow">Case study · historical look-ahead test</p>
+    <h1>The Purepu water body, 2019 to 2025</h1>
+    <p>On 8 July 2025 a lake on the Purepu Glacier in Tibet (China) drained, with reported impact at Rasuwagadhi on the Nepal border. This page shows what Sachet's satellite record holds for that site, and what it does not.</p>
+    <p class="notice"><sx-icon name="info" [size]="16" /><span>Sachet was not running at the time. Everything here comes from two test runs made after the event on stored satellite images. Nothing was sent to a reviewer.</span></p>
+  </div>
+
+  <section class="card">
+    <h2>What Sachet recorded</h2>
+    <blockquote>A Sachet scan limited to imagery available by June 2023, two years before the 2025 event, marks the Purepu water body <code>STABLE_NEW</code> from 2 May 2022. This is a historical persistence signal, not a flood forecast or timing prediction.</blockquote>
+    <div class="prose">
+      <p><code>STABLE_NEW</code> is the label for water that is not one of Sachet's registry lakes and is seen as open water in at least 3 different years. Here those years were 2019, 2020 and 2022. The label marks a candidate change requiring review. It says the water keeps returning. It does not say the water is growing.</p>
+      <p class="small text-slate">The test used images up to 1 June 2023 to work out where the water body lies, so its outline of the site may draw on images taken after 2 May 2022. That has not been tested.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>The site in satellite images</h2>
+    @if (error()) {
+      <sx-error-state title="The image chips could not be loaded" [message]="error()!" [retryable]="true" (retry)="load()" />
+    } @else if (manifest(); as m) {
+      @if (!hasChips()) {
+        <sx-empty-state title="Image chips are not loaded" icon="archive">The saved Sentinel-2 chips of this page are not part of this build, so no image and no area is shown.</sx-empty-state>
+      } @else {
+        <div class="prose small text-slate"><p>Each picture is a real Sentinel-2 image, {{ frameKm() }} km across, with the water Sachet outlined on that date drawn as a blue line. Areas are in km² with their uncertainty (±). Football pitches are approximate, for scale: one pitch is {{ pitchM2 | number }} m². Near resolution limit: the water is small next to the satellite's 10 m pixels, so the ± is large.</p></div>
+
+        <app-timeline-axis [lookAhead]="lookAhead()" [full]="full()" [noMeasurement]="noMeasurement()" [firstYear]="2019" [lastYear]="2025"
+          flagDate="2022-05-02" flagTitle="2 May 2022: flagged for review (STABLE_NEW)" eventDate="2025-07-08" eventTitle="8 July 2025: the lake drained (published)"
+          cutLastDay="2023-06-01" cutDay="1 June 2023" cutLabel="The look-ahead test used only images before this line." />
+
+        <div class="group">
+          <h3>Up to 1 June 2023: the images the look-ahead test could use</h3>
+          @if (chip('purepu-2022-05-02'); as c) { @if (c.kind === 'discovery') { <p class="src">Look-ahead scan <code>{{ c.scanId }}</code>, water body <code>{{ c.bodyId }}</code>.</p> } }
+        </div>
+        <div class="cards">
+          @if (chip('purepu-2019-05-18'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">First year with open water.</sx-chip-card> }
+          @if (chip('purepu-2020-05-22'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">Second year with open water.</sx-chip-card> }
+          <div class="gap"><sx-icon name="cloud-off" [size]="18" /><p class="when num">2021</p><p>No open-water observation. Every image of the site was cloudy, frozen or could not be separated into water and not-water.</p></div>
+          @if (chip('purepu-2022-05-02'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)" [flagged]="true">Third year with open water: the site is marked <code>STABLE_NEW</code> from this date.</sx-chip-card> }
+          @if (chip('purepu-2023-06-01'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">The last image the look-ahead test could use.</sx-chip-card> }
+        </div>
+
+        <p class="cut" role="separator"><span class="num">1 June 2023</span><span>The look-ahead test used only images before this line.</span></p>
+
+        <div class="group">
+          <h3>After 1 June 2023: measured later, in the full record</h3>
+          @if (chip('purepu-2023-06-26'); as c) { @if (c.kind === 'discovery') { <p class="src">Full scan <code>{{ c.scanId }}</code>, water body <code>{{ c.bodyId }}</code>, imagery to July 2025. The look-ahead test could not see any of this.</p> } }
+        </div>
+        <div class="cards">
+          @if (chip('purepu-2023-06-26'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">Measured later, in the full record.</sx-chip-card> }
+          <div class="gap"><sx-icon name="cloud-off" [size]="18" /><p class="when num">2024</p><p>No open-water observation in the full record.</p></div>
+          @if (chip('purepu-2025-05-26'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">Measured later, in the full record.</sx-chip-card> }
+          @if (chip('purepu-2025-06-28'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">Measured later, in the full record. In the 33 days since 26 May the measured area roughly quadrupled.</sx-chip-card> }
+          @if (chip('purepu-2025-07-07'); as c) {
+            <sx-chip-card [chip]="c" [alt]="alt(c)" [atLeast]="true">
+              <span>Measured later, in the full record. Lower than the published figure, in part because some of the lake lay in neighbouring water bodies that Sachet followed separately.</span>
+              <span class="published">Published, not Sachet's figure: <span class="num">{{ published.km2 }} km²</span> (HI-RISK report), about <span class="num">{{ published.pitches }}</span> football pitches.</span>
+            </sx-chip-card>
+          }
+          <div class="gap event"><sx-icon name="waves" [size]="18" /><p class="when num">8 July 2025</p><p>The lake drained (published: HI-RISK report). First reported impact at Rasuwagadhi: 03:15 Nepal time.</p></div>
+          @if (chip('purepu-after'); as c) { <sx-chip-card [chip]="c" [alt]="alt(c)">Both test runs end on 7 July 2025, so no outline is drawn. This is the first clear image of the site after the lake drained.</sx-chip-card> }
+        </div>
+        <p class="small text-slate">Image brightness is adjusted per site for visibility and is not comparable between the Purepu and Imja images.</p>
+      }
+    } @else {
+      <sx-skeleton [widths]="['100%', '85%', '92%']" [height]="16" />
+    }
+  </section>
+
+  <section class="card">
+    <h2>Why the growth label did not fire</h2>
+    <div class="prose"><p>Sachet has a second label, <code>EMERGING</code>, for new water that is also growing. It did not fire at Purepu, in either test run.</p></div>
+    <div class="two">
+      <div>
+        <h3>Full record (imagery to July 2025)</h3>
+        <p>Only one condition blocked it. The rule needs visible ice within 150 m of the water, as its sign that the water lies beside a glacier. The Purepu Glacier's ice is covered by rock debris, so the rule did not see it. Every other condition was met.</p>
+      </div>
+      <div>
+        <h3>Look-ahead test (imagery to 1 June 2023)</h3>
+        <p>The same condition blocked it, and the growth condition failed as well. At the cut-off the water measured <span class="num">4,908 m²</span> less than in the first image, where the rule needed growth of more than <span class="num">16,279 m²</span>.</p>
+      </div>
+    </div>
+    <p class="callout"><sx-icon name="scan-search" [size]="18" /><span><b>A documented blind spot.</b> Sachet's growth label cannot fire for a lake on a debris-covered glacier, because the rule looks for visible ice. The lake was still flagged for review as <code>STABLE_NEW</code> throughout.</span></p>
+  </section>
+
+  <section class="card">
+    <h2>Where it is</h2>
+    <sx-place-map [places]="places()" [lines]="lines()" label="Map of the Purepu lake site, Rasuwagadhi and the mapped rivers" credit="River lines and Rasuwagadhi: &copy; OpenStreetMap contributors" />
+    <div class="prose small text-slate">
+      <p>The lake site (location published in the HI-RISK report), Rasuwagadhi, and the rivers as mapped by OpenStreetMap. The river lines are map data. Sachet has not computed a flow path.</p>
+      @if (riversError()) { <p>The river lines could not be loaded, so only the lake site is drawn.</p> }
+      @else if (nearest(); as n) { <p>River names as OpenStreetMap gives them: {{ riverNames() }}. The nearest river line OpenStreetMap maps ({{ n.name }}) is about {{ n.km }} km from the lake site, so no river line is drawn at the lake itself.</p> }
+      <p>River lines and the Rasuwagadhi marker: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What this page does not show</h2>
+    <ul class="limits">
+      <li>Sachet has no scheduled runs yet. These are test runs made after the event, and nothing was sent to a reviewer.</li>
+      <li>A <code>STABLE_NEW</code> flag is a review signal. It is not a statement about whether or when a lake might drain.</li>
+      <li>Sachet's area for 7 July 2025 is lower than the published figures, which range from 0.64 to 0.75 km² across three sources.</li>
+      <li>Published work (Xu et al.) places the 2023 drainage between 12 and 15 July 2023. Sachet's record still marks water at the site on 16 July 2023, which may include a wet bed after drainage, so no area is shown for that date.</li>
+      <li>The August 2026 Rasuwa flood was a rock-and-ice avalanche that dammed the Lhende Khola, not a glacial lake outburst. This system would not have caught it.</li>
+      <li>Sachet complements the in-situ sensors run by DHM. It does not replace them.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Sources</h2>
+    <ul class="sources small">
+      <li>HI-RISK, <i>Rapid Hazard Assessment Report CN1</i> (Qiao Liu, Amrit Thapa, Jakob Steiner; updated 9 July 2025). <a href="https://hirisk.org/wp-content/uploads/2025/07/RHA_CN1_PurepuGLOF-2.pdf" target="_blank" rel="noopener">Report (PDF)</a></li>
+      <li>Xu et al., <i>Brief communication: Repeated supraglacial lake drainage from the Purepu Glacier system, central Himalaya</i>, EGUsphere preprint, 2026. <a href="https://egusphere.copernicus.org/preprints/2026/egusphere-2026-4065/egusphere-2026-4065.pdf" target="_blank" rel="noopener">Preprint (PDF)</a></li>
+      <li>Kathmandu Post, 11 July 2025. <a href="https://kathmandupost.com/province-no-3/2025/07/11/supraglacial-lake-outburst-in-tibet-caused-bhotekoshi-flooding" target="_blank" rel="noopener">Article</a></li>
+      <li>Sachet: two test runs under the rules <code>discovery-scan 0.5.0</code>, named above with each group of images. <a routerLink="/methods">Methods &amp; sources</a></li>
+      @if (years().length) { <li>Imagery: Contains modified Copernicus Sentinel data {{ yearList() }}.</li> }
+      <li>Map: river lines and Rasuwagadhi &copy; OpenStreetMap contributors; basemap rendering &copy; EOX.</li>
+    </ul>
+  </section>
+</div>

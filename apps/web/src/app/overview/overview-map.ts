@@ -4,7 +4,7 @@ import type { Candidate } from '@sachet/shared';
 import type { LakeCondition, LakeState } from './lake-states';
 
 /** Open terrain basemap, no API key: EOX "Terrain Light" (shaded relief, no country borders drawn). */
-const BASEMAP_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/terrain-light_3857/default/g/{z}/{y}/{x}.jpg';
+export const BASEMAP_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/terrain-light_3857/default/g/{z}/{y}/{x}.jpg';
 const BASEMAP_ATTRIBUTION =
   'Terrain Light { Data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors and others, Rendering &copy; <a href="https://maps.eox.at" target="_blank" rel="noopener">EOX</a> } · Lake outlines: ICIMOD (2020)';
 
@@ -20,7 +20,7 @@ const PRIORITY: Record<LakeCondition, number> = { flagged: 0, not_recent: 1, nor
   template: `<div #map class="map" role="region" aria-label="Map of registry lakes"></div>`,
   styles: `
     :host { display: block; }
-    .map { height: clamp(420px, calc(100vh - 330px), 640px); width: 100%; border-radius: var(--radius-sm); background: var(--paper); }
+    .map { height: var(--map-height, clamp(420px, calc(100vh - 330px), 640px)); width: 100%; border-radius: var(--radius-sm); background: var(--paper); }
     :host ::ng-deep .lake-label { background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 4px; box-shadow: none; padding: 1px 6px; color: var(--ink); font: 500 11px/1.35 var(--font-text); white-space: nowrap; }
     :host ::ng-deep .lake-label code { font: 400 10px var(--font-mono); color: var(--slate); }
     :host ::ng-deep .lake-label::before { display: none; }
@@ -37,6 +37,8 @@ export class OverviewMap implements OnDestroy {
   readonly selectedId = input<string | null>(null);
   /** Fit the view to these lakes when the filter changes. */
   readonly fitKey = input<string>('');
+  /** One neutral marker for every lake (no status, no candidates layer): where the map only shows where the lakes are. */
+  readonly plain = input(false);
   readonly select = output<string>();
 
   private readonly el = viewChild.required<ElementRef<HTMLDivElement>>('map');
@@ -57,7 +59,7 @@ export class OverviewMap implements OnDestroy {
       this.map = L.map(this.el().nativeElement, { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 16 });
       L.tileLayer(BASEMAP_URL, { attribution: BASEMAP_ATTRIBUTION, maxZoom: 16 }).addTo(this.map);
       this.lakeLayer.addTo(this.map);
-      this.control = L.control.layers(undefined, { 'Registry lakes': this.lakeLayer, 'Candidates (unmapped water under review)': this.candidateLayer }, { collapsed: true }).addTo(this.map);
+      if (!this.plain()) this.control = L.control.layers(undefined, { 'Registry lakes': this.lakeLayer, 'Candidates (unmapped water under review)': this.candidateLayer }, { collapsed: true }).addTo(this.map);
       this.outlineLayer.addTo(this.lakeLayer);
       this.markerLayer.addTo(this.lakeLayer);
       this.map.on('zoomend', () => this.renderMarkers());
@@ -70,6 +72,7 @@ export class OverviewMap implements OnDestroy {
       this.candidates();
       this.selectedId();
       this.fitKey();
+      this.plain();
       if (this.map) this.redraw();
     });
   }
@@ -80,6 +83,11 @@ export class OverviewMap implements OnDestroy {
 
   private token(name: string): string {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  /** The condition a lake is drawn with: its own, or the neutral one on a plain map. */
+  private cond(s: LakeState): LakeCondition {
+    return this.plain() ? 'normal' : s.condition;
   }
 
   private lineStyle(c: LakeCondition, selected: boolean): L.PathOptions {
@@ -113,7 +121,7 @@ export class OverviewMap implements OnDestroy {
     const sel = this.selectedId();
     for (const st of this.ordered()) {
       if (!st.geometry) continue;
-      L.geoJSON(st.geometry as GeoJSON.Geometry, { style: this.lineStyle(st.condition, st.lake.lakeId === sel) })
+      L.geoJSON(st.geometry as GeoJSON.Geometry, { style: this.lineStyle(this.cond(st), st.lake.lakeId === sel) })
         .on('click', () => this.select.emit(st.lake.lakeId))
         .addTo(this.outlineLayer);
     }
@@ -135,7 +143,7 @@ export class OverviewMap implements OnDestroy {
 
   /** Lakes in drawing order: flagged last, so they sit on top. */
   private ordered(): LakeState[] {
-    return [...this.lakes()].sort((a, b) => PRIORITY[b.condition] - PRIORITY[a.condition]);
+    return [...this.lakes()].sort((a, b) => PRIORITY[this.cond(b)] - PRIORITY[this.cond(a)]);
   }
 
   private latLngOf(s: LakeState): L.LatLng {
@@ -156,7 +164,7 @@ export class OverviewMap implements OnDestroy {
     const lakes = this.ordered();
     const cluster = map.getZoom() < OverviewMap.CLUSTER_BELOW_ZOOM;
     // Flagged and selected lakes are never clustered, so they always stay visible on their own.
-    const solo = (st: LakeState) => !cluster || st.condition === 'flagged' || st.lake.lakeId === sel;
+    const solo = (st: LakeState) => !cluster || this.cond(st) === 'flagged' || st.lake.lakeId === sel;
     type Group = { members: LakeState[]; px: L.Point; solo: boolean };
     const radius = (n: number) => (n === 1 ? 9 : OverviewMap.clusterSize(n) / 2);
     const groups: Group[] = lakes.map((st) => ({ members: [st], px: map.latLngToLayerPoint(this.latLngOf(st)), solo: solo(st) }));
@@ -205,12 +213,13 @@ export class OverviewMap implements OnDestroy {
 
   private addLakeMarker(s: LakeState, selected: boolean): void {
     const id = s.lake.lakeId;
-    const marker = L.marker(this.latLngOf(s), { icon: this.markerIcon(s.condition, selected), keyboard: true, title: s.lake.name ? `${s.lake.name} (${id})` : id, zIndexOffset: selected ? 1000 : (3 - PRIORITY[s.condition]) * 100 });
+    const c = this.cond(s);
+    const marker = L.marker(this.latLngOf(s), { icon: this.markerIcon(c, selected), keyboard: true, title: s.lake.name ? `${s.lake.name} (${id})` : id, zIndexOffset: selected ? 1000 : (3 - PRIORITY[c]) * 100 });
     marker.on('click', () => this.select.emit(id));
     if (s.lake.name) {
       const html = `${s.lake.name} <code>(${id})</code>`;
       marker.bindTooltip(html, { permanent: true, direction: 'right', offset: [8, 0], className: 'lake-label' });
-      this.labels.push({ marker, html, priority: selected ? -1 : PRIORITY[s.condition], mustShow: selected || s.condition === 'flagged' });
+      this.labels.push({ marker, html, priority: selected ? -1 : PRIORITY[c], mustShow: selected || c === 'flagged' });
     } else {
       marker.bindTooltip(`<code>${id}</code> · No name in the inventory`, { direction: 'right', offset: [8, 0], className: 'lake-label' });
     }
@@ -223,8 +232,9 @@ export class OverviewMap implements OnDestroy {
 
   private addCluster(members: LakeState[], px: L.Point): void {
     const n = members.length;
-    const count = (c: LakeCondition) => members.filter((m) => m.condition === c).length;
-    const words = ([['flagged', 'flagged for review'], ['normal', 'monitored'], ['not_recent', `no clear observation in 60 days`], ['not_built', 'history not built yet']] as const)
+    const count = (c: LakeCondition) => (this.plain() ? 0 : members.filter((m) => m.condition === c).length);
+    // A plain map says only how many lakes the badge stands for, never a status.
+    const words = this.plain() ? 'close together' : ([['flagged', 'flagged for review'], ['normal', 'monitored'], ['not_recent', `no clear observation in 60 days`], ['not_built', 'history not built yet']] as const)
       .map(([c, w]) => [count(c), w] as const).filter(([k]) => k > 0).map(([k, w]) => `${k} ${w}`).join(' · ');
     const named = members.filter((m) => m.lake.name).map((m) => m.lake.name!);
     const size = OverviewMap.clusterSize(n);

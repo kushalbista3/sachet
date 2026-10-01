@@ -34,8 +34,12 @@ export class App {
   protected asStored(v: LatestStored | null | undefined | 'error'): LatestStored | null {
     return v && v !== 'error' ? v : null;
   }
+  /** The navigation is behind a Menu button on narrow screens. */
+  protected readonly menuOpen = signal(false);
   protected readonly nav: NavItem[] = [
-    { path: '/', label: 'Overview', icon: 'layout-dashboard', exact: true },
+    { path: '/', label: 'Home', icon: 'house', exact: true },
+    { path: '/purepu', label: 'Purepu case study', icon: 'mountain-snow' },
+    { path: '/overview', label: 'Overview', icon: 'layout-dashboard' },
     { path: '/lakes', label: 'Lakes', icon: 'waves' },
     { path: '/review', label: 'Review queue', icon: 'inbox' },
     { path: '/candidates', label: 'Candidates', icon: 'scan-search' },

@@ -1,0 +1,111 @@
+<div class="page">
+  <header class="hero">
+    <h1>Sachet <span lang="ne">(सचेत)</span></h1>
+    <p class="tag">Satellite screening of Himalayan glacial lakes. The name means alert, aware, vigilant in Nepali.</p>
+    <p class="lead">Sachet re-measures 47 identified glacial lakes (21 in Nepal, 25 in the Tibet Autonomous Region of China, 1 in India) using every available clear May–November Sentinel-2 observation, and tracks how their observed water area changes over time.</p>
+    <p>Selected areas can also be searched for previously unmapped candidate water bodies, which a human reviews.</p>
+    <p>When a lake's measured area changes abnormally, Sachet flags it for review by a person. Nothing is issued automatically.</p>
+    <p class="actions">
+      <a class="btn" href="#lakes" (click)="toMap($event)"><sx-icon name="waves" [size]="16" />See the 47 lakes on the map</a>
+      <a class="btn ghost" routerLink="/purepu">Read the Purepu case study<sx-icon name="arrow-left" [size]="14" class="flip" /></a>
+    </p>
+  </header>
+
+  <section class="card" id="lakes">
+    <h2>The 47 lakes</h2>
+    <div class="prose small text-slate"><p>Each marker is one identified glacial lake from the ICIMOD (2020) inventory. Select a marker to open that lake's page: every measured area, its uncertainty, and the satellite image it came from. A number marks several lakes close together; select it to zoom in.</p></div>
+    @if (lakesError()) {
+      <sx-error-state title="The lake map could not be loaded" [message]="lakesError()!" [retryable]="true" (retry)="loadLakes()" />
+    } @else if (lakes(); as l) {
+      @if (l.length) {
+        <app-overview-map class="map" [lakes]="l" [plain]="true" fitKey="all" (select)="open($event)" />
+      } @else {
+        <sx-empty-state title="No lakes loaded" icon="waves">The lake registry returned no lakes.</sx-empty-state>
+      }
+    } @else {
+      <sx-skeleton [widths]="['100%']" [height]="380" />
+    }
+    <p class="small"><a routerLink="/lakes">All 47 as a list</a><span class="sep"> · </span><a routerLink="/overview">Status overview</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Imja Tsho on two dates</h2>
+    <div class="prose"><p>Imja Tsho is one of the 21 lakes in Nepal. Drag the handle to compare two clear Sentinel-2 images. The blue line is the water outline Sachet measured on each date.</p></div>
+    @if (manifestError()) {
+      <sx-error-state title="The image chips could not be loaded" [message]="manifestError()!" [retryable]="true" (retry)="loadChips()" />
+    } @else if (manifest()) {
+      @if (imja(); as im) {
+        <sx-compare-slider [before]="im.before.image" [after]="im.after.image" [width]="im.width" [height]="im.height" />
+        <div class="pair">
+          @for (s of [im.before, im.after]; track s.chip.id) {
+            <div class="side">
+              <p><time [attr.datetime]="s.chip.date">{{ s.when }}</time><span class="sep"> · </span><span class="num area">{{ s.area.km2 }} ± {{ s.area.sigma }} km²</span><span class="sep"> · </span>about <span class="num">{{ s.area.pitches }}</span> football pitches</p>
+              <sx-source-line sensor="S2" [sceneId]="s.chip.sceneIds.join(', ')" [date]="s.chip.acquiredAt" [method]="s.method" />
+            </div>
+          }
+        </div>
+        <div class="prose small text-slate">
+          <p>Both are exact measurements, not lower bounds: the earliest and the latest with no cloud over the lake in Sachet's record. Football pitches are approximate, for scale: one pitch is {{ pitchM2 | number }} m².</p>
+          <p>Growth is a change signal that tells a person where to look. It is not a statement about whether or when a lake might drain.</p>
+          <p>Image brightness is adjusted per site for visibility and is not comparable between the Purepu and Imja images.</p>
+        </div>
+        <p class="small"><a [routerLink]="['/lakes', im.after.chip.lakeId]">Open Imja Tsho's full record</a></p>
+      } @else {
+        <sx-empty-state title="Image chips are not loaded" icon="archive">The saved Sentinel-2 chips of this page are not part of this build, so no image and no area is shown.</sx-empty-state>
+      }
+    } @else {
+      <sx-skeleton [widths]="['100%', '70%']" [height]="16" />
+    }
+  </section>
+
+  <section class="card">
+    <h2>Three things to know</h2>
+    <div class="facts">
+      <article>
+        <h3>It matches a published record</h3>
+        <p>For Imja Tsho, Sachet's satellite-measured growth rate (0.056 km² per year) matches the published Glacial Lake Observatory rate (0.055 km² per year) within uncertainty.</p>
+        <p class="foot">2017–2024. About 8 football pitches a year (approximate). Published rate: Rawlins et al. (2025), Glacial Lake Observatory v1.02.</p>
+      </article>
+      <article>
+        <h3>It says what it cannot measure yet</h3>
+        <p>Compared against the Glacial Lake Observatory for all 47 lakes: 32 agree within uncertainty, 1 differs marginally, and 14 can't be computed yet.</p>
+        <p class="foot">Of the 14, 7 have a shoreline that is usually hidden by cloud or shadow, and 7 are too small for a reliable rate at 10 m resolution.</p>
+      </article>
+      <article>
+        <h3>It reports what a search did and did not find</h3>
+        <p>Screening blind to the lake inventory, Sachet re-found 33 of 46 known lakes in a test area — and found no new, previously unmapped lakes there.</p>
+        <p class="foot">Imja test area, rules discovery-scan 0.5.0. The 5 unmapped candidates it flagged were reviewed as snow or ice, not open water.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>A real case: Purepu</h2>
+    <div class="teaser">
+      <div class="prose">
+        <p>On 8 July 2025 a lake on the Purepu Glacier in Tibet drained, with reported impact at Rasuwagadhi on the Nepal border.</p>
+        <blockquote>A Sachet scan limited to imagery available by June 2023, two years before the 2025 event, marks the Purepu water body <code>STABLE_NEW</code> from 2 May 2022. This is a historical persistence signal, not a flood forecast or timing prediction.</blockquote>
+        <p><a class="btn" routerLink="/purepu">Read the Purepu case study<sx-icon name="arrow-left" [size]="14" class="flip" /></a></p>
+      </div>
+      @if (purepuFlag(); as c) {
+        <sx-chip-card class="teaser-chip" [chip]="c" [flagged]="true" alt="Sentinel-2 natural-colour image of the Purepu site on 2 May 2022, with the water Sachet outlined drawn as a blue line.">The flag date in the look-ahead test.</sx-chip-card>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What Sachet does not do</h2>
+    <ul class="limits">
+      <li>It gives no estimate of whether or when a lake might drain.</li>
+      <li>It does not detect rock or ice avalanches, landslide dams or slope failures. The August 2026 Rasuwa flood was a rock-and-ice avalanche that dammed the Lhende Khola, not a glacial lake outburst. This system would not have caught it.</li>
+      <li>It issues nothing automatically. Every flag is a candidate change requiring review by a person.</li>
+      <li>It sees a lake only in clear Sentinel-2 images, roughly every 5 days when the sky allows.</li>
+      <li>It complements the in-situ sensors run by DHM. It does not replace them.</li>
+    </ul>
+  </section>
+
+  <p class="credits small text-slate">
+    @if (yearList()) { Imagery: Contains modified Copernicus Sentinel data {{ yearList() }}. }
+    Basemap: Terrain Light, data &copy; OpenStreetMap contributors and others, rendering &copy; EOX. Lake inventory and outlines: ICIMOD (2020). Published growth rate: Rawlins et al. (2025), Glacial Lake Observatory v1.02, CC BY 4.0.
+  </p>
+</div>

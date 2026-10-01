@@ -8,7 +8,10 @@
  *
  * actions, separated by ">>": a CSS selector to click ("css~text" picks the element whose title or
  * text contains text), "hover:<css>" (mouse to the widest match), "select:<index>=<value>" (set the
- * index-th <select>). Env: CHROME (browser binary), BASE_URL (default http://localhost:4200).
+ * index-th <select>). Env: CHROME (browser binary; on Windows e.g.
+ * "C:\Program Files\Google\Chrome\Application\chrome.exe"), BASE_URL (default http://localhost:4200),
+ * FULL_PAGE=1 (capture the whole page, not only the viewport: the page is scrolled through once
+ * first, so images and maps below the fold have loaded).
  * Example: node scripts/dev/screenshot.mjs /tmp/shots "/lakes/GL086925E27898N|1440|900|imja.png|120000|.history|hover:rect.band"
  */
 import { spawn } from 'node:child_process';
@@ -17,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const CH = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const BASE = process.env.BASE_URL ?? 'http://localhost:4200';
+const FULL_PAGE = process.env.FULL_PAGE === '1';
 const [outDir, ...jobs] = process.argv.slice(2); // jobs: path|width|height|name|maxWaitMs
 const port = 9333;
 mkdirSync(outDir, { recursive: true });
@@ -30,7 +34,7 @@ await new Promise((r) => ws.addEventListener('open', r, { once: true }));
 let id = 0; const pending = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const evalJs = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true })).result?.result?.value;
+const evalJs = async (expr, awaitPromise = false) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise })).result?.result?.value;
 await send('Page.enable'); await send('Runtime.enable');
 for (const job of jobs) {
   const [path, w, h, name, maxWait, scrollTo, clickSel] = job.split('|');
@@ -69,11 +73,22 @@ for (const job of jobs) {
     console.log(`  click ${sel}: ${hit}`);
     await sleep(2500);
   }
+  if (FULL_PAGE) {
+    // Scroll through once so lazily loaded images below the fold load, then wait for every image (up to 20 s).
+    await evalJs(`(async () => { const h = document.documentElement.scrollHeight; for (let y = 0; y < h; y += Math.max(200, window.innerHeight - 100)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 250)); } window.scrollTo(0, 0); })()`, true);
+    for (let i = 0; i < 20 && (await evalJs(`[...document.images].some((im) => !im.complete)`)); i++) await sleep(1000);
+  }
   // Wait for basemap tiles to finish loading (up to 15 s).
   for (let i = 0; i < 15 && (await evalJs(`[...document.querySelectorAll('.leaflet-tile')].some((t) => !t.complete)`)); i++) await sleep(1000);
   await sleep(1500); // fonts, rendering
   const overflow = await evalJs(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
-  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  let capture = { format: 'png' };
+  if (FULL_PAGE) {
+    const size = (await send('Page.getLayoutMetrics')).result;
+    const content = size.cssContentSize ?? size.contentSize;
+    capture = { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: content.width, height: content.height, scale: 1 } };
+  }
+  const shot = await send('Page.captureScreenshot', capture);
   writeFileSync(`${outDir}/${name}`, Buffer.from(shot.result.data, 'base64'));
   console.log(`${name} waited ${((Date.now() - t0) / 1000).toFixed(0)}s ${busy ? 'STILL LOADING' : 'loaded'} horizontalOverflow=${overflow}px`);
 }

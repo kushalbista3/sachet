@@ -1,9 +1,12 @@
 <div class="shell">
-  <aside class="sidebar" aria-label="Main">
-    <a routerLink="/" class="wordmark">Sachet <span lang="ne">(सचेत)</span></a>
-    <nav>
+  <aside class="sidebar" aria-label="Main" [class.open]="menuOpen()">
+    <div class="brand">
+      <a routerLink="/" class="wordmark" (click)="menuOpen.set(false)">Sachet <span lang="ne">(सचेत)</span></a>
+      <button type="button" class="menu-btn" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="main-nav"><sx-icon [name]="menuOpen() ? 'x' : 'menu'" [size]="16" />Menu</button>
+    </div>
+    <nav id="main-nav">
       @for (item of nav; track item.path) {
-        <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page">
+        <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
           <sx-icon [name]="item.icon" [size]="16" />
           <span>{{ item.label }}</span>
         </a>

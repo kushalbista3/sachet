@@ -1,0 +1,65 @@
+{
+  "version": "story-chips@1.0.0",
+  "note": "Image chips of the story pages (landing page, Purepu case study). Presentation only: every area comes from a stored scan record or a stored measurement, never from this file. Rendered once by `npm run story-chips`; the pages read the saved files and never call Earth Engine. Dates, areas and selection rules: docs/pitch-numbers.md section 12.",
+  "output": "../../apps/web/public/story",
+  "style": {
+    "pixelM": 5,
+    "lineWidthPx": 2,
+    "outlineColor": "1F6FB2",
+    "casingColor": "F7F9FB",
+    "basis": "Outline in the Water token (#1F6FB2) over a Paper casing (#F7F9FB), so the line stays visible on dark debris, on water and on snow. 5 m per image pixel: each 10 m satellite pixel is drawn as 2 x 2."
+  },
+  "frames": {
+    "purepu": {
+      "center": [85.6448, 28.405],
+      "halfWidthM": 1000,
+      "halfHeightM": 1000,
+      "crs": "EPSG:32645",
+      "basis": "2.0 km x 2.0 km, centred on the footprint of body B15 of the full scan (footprint 1,044 m x 1,200 m), the same for every Purepu chip so that change reads by eye.",
+      "vis": {
+        "bands": ["B4", "B3", "B2"],
+        "min": 0,
+        "max": 8000,
+        "gamma": 1.6,
+        "basis": "Natural colour. Chosen by eye on 2 Oct 2026 from look-only renders of 2025-06-28 at 0-3000 (gamma 1.2, the review pack's stretch), 0-6000 (1.4), 0-8000 (1.6) and 0-10000 (2.0): the water at this site is very bright (milky), and at 0-3000 it saturates to white and cannot be told from snow or cloud. 0-8000 keeps texture inside the lake and on the debris-covered glacier. A display setting only; no measurement uses it."
+      }
+    },
+    "imja": {
+      "center": [86.9282, 27.8988],
+      "halfWidthM": 2000,
+      "halfHeightM": 1000,
+      "crs": "EPSG:32645",
+      "basis": "4.0 km x 2.0 km, centred on the two stored water polygons taken together (3,229 m x 985 m), the same for both chips so the slider lines up.",
+      "vis": {
+        "bands": ["B4", "B3", "B2"],
+        "min": 0,
+        "max": 5000,
+        "gamma": 1.4,
+        "basis": "Natural colour. Chosen by eye on 2 Oct 2026 from look-only renders of 2025-09-05 at 0-3000 (gamma 1.2, the review pack's stretch) and 0-5000 (1.4): at 0-3000 the lake and the moraine are close to saturation; 0-5000 keeps the lake's colour and the terrain's texture. A display setting only; no measurement uses it."
+      }
+    }
+  },
+  "chips": [
+    { "id": "purepu-2019-05-18", "frame": "purepu", "kind": "discovery", "record": "look-ahead", "scanId": "6abe0a00e8375e039ee386aa", "bodyId": "B75", "date": "2019-05-18" },
+    { "id": "purepu-2020-05-22", "frame": "purepu", "kind": "discovery", "record": "look-ahead", "scanId": "6abe0a00e8375e039ee386aa", "bodyId": "B75", "date": "2020-05-22" },
+    { "id": "purepu-2022-05-02", "frame": "purepu", "kind": "discovery", "record": "look-ahead", "scanId": "6abe0a00e8375e039ee386aa", "bodyId": "B75", "date": "2022-05-02" },
+    { "id": "purepu-2023-06-01", "frame": "purepu", "kind": "discovery", "record": "look-ahead", "scanId": "6abe0a00e8375e039ee386aa", "bodyId": "B75", "date": "2023-06-01" },
+    { "id": "purepu-2023-06-26", "frame": "purepu", "kind": "discovery", "record": "full", "scanId": "6abdff958131eaeaa9da9dc4", "bodyId": "B15", "date": "2023-06-26" },
+    { "id": "purepu-2025-05-26", "frame": "purepu", "kind": "discovery", "record": "full", "scanId": "6abdff958131eaeaa9da9dc4", "bodyId": "B15", "date": "2025-05-26" },
+    { "id": "purepu-2025-06-28", "frame": "purepu", "kind": "discovery", "record": "full", "scanId": "6abdff958131eaeaa9da9dc4", "bodyId": "B15", "date": "2025-06-28" },
+    { "id": "purepu-2025-07-07", "frame": "purepu", "kind": "discovery", "record": "full", "scanId": "6abdff958131eaeaa9da9dc4", "bodyId": "B15", "date": "2025-07-07" },
+    {
+      "id": "purepu-after",
+      "frame": "purepu",
+      "kind": "image-only",
+      "rule": {
+        "from": "2025-07-09",
+        "until": "2025-12-01",
+        "minClearShare": 0.9,
+        "basis": "The first Sentinel-2 granule from 9 July 2025 (the day after the lake drained) with at least 90 % of the frame clear by Cloud Score+ at the method's own clear threshold; `until` is exclusive (the end of the May-November season). No outline and no area: both scans end on 7 July 2025."
+      }
+    },
+    { "id": "imja-2019-10-10", "frame": "imja", "kind": "measurement", "lakeId": "GL086925E27898N", "measurementId": "6ab4d4a980ed811c4b5a445e" },
+    { "id": "imja-2025-09-05", "frame": "imja", "kind": "measurement", "lakeId": "GL086925E27898N", "measurementId": "6ab4d81a80ed811c4b5a45d6" }
+  ]
+}

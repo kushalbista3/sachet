@@ -24,7 +24,8 @@
     "storage-stats": "tsx --env-file-if-exists=.env src/scripts/storageStats.ts",
     "migrate-discovery-dates": "tsx --env-file-if-exists=.env src/scripts/migrateDiscoveryDates.ts",
     "reclassify-discovery": "tsx --env-file-if-exists=.env src/scripts/reclassifyDiscovery.ts",
-    "review-pack": "tsx --env-file-if-exists=.env src/scripts/reviewPack.ts"
+    "review-pack": "tsx --env-file-if-exists=.env src/scripts/reviewPack.ts",
+    "story-chips": "tsx --env-file-if-exists=.env src/scripts/renderStoryChips.ts"
   },
   "dependencies": {
     "@google/earthengine": "^1.7.45",

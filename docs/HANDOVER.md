@@ -1395,3 +1395,109 @@ Newest section. It is at the end so the line numbers `docs/pitch-numbers.md` cit
 - **Windows test fix (test plumbing only):** `npm test` runs from cmd.exe and from sh. The script calls `node --experimental-vm-modules` on jest directly, which relies on jest being in the root `node_modules`. `test/helpers/db.ts` uses `MONGOMS_SYSTEM_BINARY` if set, else the Homebrew `mongod` if it exists, else the binary mongodb-memory-server downloads at install. 25 suites, 259 tests pass on Windows; not re-run on the Mac.
 - **Roadmap:** `docs/roadmap.md` replaces `docs/Sachet remaining phases and Claude Code prompts.md`, which was removed.
 - **Open item:** the lake-page limits box (`apps/web/src/app/lake-detail/limits-box.ts:43`) says "December to April is not measured", which is not exact for lakes with pre-rule winter records (e.g. Tsho Rolpa, January 2023). Fix in the Phase 5 audit.
+
+## Phase 2: story pages (started 2 Oct 2026)
+Newest section. It is at the end so the line numbers `docs/pitch-numbers.md` cites stay valid.
+
+**To resume:** `Read CLAUDE.md and docs/HANDOVER.md; follow the Working rules. Continue Phase 2 from the last completed STOP.`
+
+### Setup on the Windows laptop (2 Oct)
+- **Node:** `node -v` still gives 22.13.0, because fnm's default comes first on `PATH`. Node 24.21.0 is installed under fnm (24.19.0 in `C:\Program Files\nodejs`). Maintainer decision: run every Node command per process as `fnm exec --using=24.21.0 cmd /c "<command>"`. The form `fnm exec … npm …` fails on Windows ("program not found"). Angular CLI 22.2.0 accepts 24.21.0.
+- **Atlas:** per-process public DNS. A preload file outside the repo calls `dns.setServers(['8.8.8.8','1.1.1.1'])` and is passed as `NODE_OPTIONS=--import=file:///…`. `.env` and Windows settings are unchanged.
+- **Ports:** 3000 is held by another process on this laptop. API on `PORT=3099`, viewer with `API_PORT=3099`.
+- **`docs/roadmap.md` line 19:** the sentence about "five fixes" was already removed in `f4d2899`; nothing to delete.
+
+### STOP 1 (approved 2 Oct)
+Two pages: the Purepu case study (`/purepu`) and a landing page (`/`). Approved decisions:
+- The landing page takes `/`; the Overview moves to `/overview`.
+- River lines on the Purepu map come from OpenStreetMap (Overpass API, fetched once, saved as GeoJSON): every `waterway=river` line in the frame, drawn as mapped, none selected, joined or extended.
+- The "after the event" chip is an image only (no outline, no area): the first Sentinel-2 date from 9 July 2025 with at least 90 % of the frame clear by Cloud Score+ (`cs_cdf` ≥ 0.6). Both scans end on 7 July 2025, so no Sachet measurement exists after it.
+- The landing page's three facts: Imja validation, the all-47 GLO comparison, discovery recall, each word for word from `docs/pitch-numbers.md`.
+- One phone breakpoint in the app shell (below 800 px the sidebar becomes a top bar).
+- Chips are PNG files in `apps/web/public/story/chips/`, rendered once; neither page calls Earth Engine when it loads.
+
+**Chips (11 files).** Purepu frame 2.0 km × 2.0 km centred on 85.6448° E, 28.4050° N; Imja frame 4.0 km × 2.0 km.
+
+| # | Date | Source | Area (m²) |
+|---|---|---|---|
+| 1 | 2019-05-18 | look-ahead scan `6abe0a00e8375e039ee386aa`, body B75 | 49,315 ± 11,808 |
+| 2 | 2020-05-22 | look-ahead, B75 | 24,355 ± 8,298 |
+| 3 | 2022-05-02 | look-ahead, B75 (the flag date) | 84,803 ± 15,485 |
+| 4 | 2023-06-01 | look-ahead, B75 (the cut-off) | 44,407 ± 11,205 |
+| 5 | 2023-07-16 | full scan `6abdff958131eaeaa9da9dc4`, body B15 | 339,273 ± 30,972 |
+| 6 | 2025-05-26 | full scan, B15 | 111,300 ± 17,740 |
+| 7 | 2025-06-28 | full scan, B15 | 461,095 ± 36,107 |
+| 8 | 2025-07-07 | full scan, B15 (shown as "at least") | 451,029 ± 35,711 |
+| 9 | first clear date from 2025-07-09 | image only | none |
+| 10 | 2019-10-10 | Imja Tsho, measurement `6ab4d4a980ed811c4b5a445e` | 1,520,200 ± 90,800 |
+| 11 | 2025-09-05 | Imja Tsho, measurement `6ab4d81a80ed811c4b5a45d6` | 1,911,500 ± 140,000 |
+
+- **Selection rules:** look-ahead chips are the first exact May–November water observation of each year (the third year's is the flag date, 2 May 2022). Full-scan chips are the four dates already in `docs/pitch-numbers.md`. Imja chips are the first and the last exact May–November areas whose stored cloud fraction and masked fractions are all 0.000 (six records qualify).
+- **Keeping the scans apart:** the look-ahead chips sit before a line drawn at the end of 1 June 2023 ("The look-ahead test used only images before this line."); the full-scan chips sit after it, each captioned "Measured later, in the full record." The only flag date on the page is 2 May 2022.
+- **Gaps shown as gaps:** no open-water observation in 2021 (look-ahead body) or 2024 (full-scan body).
+- **Atlas check (read-only, 2 Oct):** the eight Purepu areas equal the two scan records; 47 lakes (21 Nepal, 25 China, 1 India); 347.6 MB.
+- **Estimate:** 14 Earth Engine requests (1 outlines, 1 product IDs, 1 date listing, 11 thumbnails), 1 Overpass request, under 10 minutes, no Atlas growth, about 1.5 MB of chips.
+- The approved wording is now in the pages themselves (`apps/web/src/app/landing/landing.html`, `apps/web/src/app/purepu/purepu.html`).
+
+### STOP 2 (2 Oct): built, checked, waiting for approval. Nothing is committed.
+**What exists**
+- **Chip renderer:** `npm run story-chips` in `apps/api` (`src/scripts/renderStoryChips.ts`; Earth Engine part in `src/ee/storyChips.ts`; chip list, frames, stretch and colours in `config/story-chips.json`). Atlas reads only (a plain connection: no collection, validator or index command). `--estimate` prints the request count without Earth Engine; `--look` makes test renders outside the repo. No frozen code was edited.
+- **Saved files** (`apps/web/public/story/`): `chips/*.png` (11 files, 1,602,019 bytes), `manifest.json` (9,801 bytes: every chip's scan or measurement, scenes, product IDs, area, ±, frame, stretch, SHA-256), `purepu-rivers.geojson` (38,721 bytes). 1.57 MiB in all.
+- **Pages:** the landing page at `/` (`apps/web/src/app/landing/`), the Purepu case study at `/purepu` (`apps/web/src/app/purepu/`), shared pieces in `apps/web/src/app/story/` (chip card, before/after slider, place map, manifest loader). The Overview is now at `/overview`. The navigation has Home and Purepu case study; below 800 px the sidebar becomes a top bar with a Menu button. `overview-map.ts` gained a `plain` input (one neutral marker, no status) for the landing map.
+- **Shared type:** `packages/shared/src/story.ts` (the manifest).
+- **Test:** `apps/api/test/story-chips.test.ts` (25 tests): every chip's date, scene, m², km² and whole pitches are in `docs/pitch-numbers.md` section 12; each file matches its SHA-256; look-ahead chips end on 1 June 2023 and full-scan chips start after it; 2022-05-05 is not a chip.
+- **`docs/pitch-numbers.md` section 12** lists every chip, the selection rules, the gap years, the map facts and the sources.
+
+**Earth Engine and other requests**
+- Final render: **14 requests, as estimated** (1 outlines, 1 date listing, 1 product IDs, 11 thumbnails), no retries. Before it, 8 look-only test renders (3 for outline contrast, 3 Purepu stretches, 2 Imja stretches): **22 in total**, against a stop limit of 30. Nothing was written to Atlas (347.6 MB).
+- Every Purepu outline's pixel count is 0.0–0.2 % above the stored water count (the expected direction). Every granule's product ID equals the one the stored record was computed from.
+- Overpass API: 7 requests instead of 1. Four were answered HTTP 504 by the public instance; the fetch is now two small queries with a retry.
+
+**What changed from the STOP 1 proposal**
+- **Stretch.** The proposal said "the review pack's stretch" (0–3000, gamma 1.2). At that stretch the Purepu water saturates to white and cannot be told from snow or cloud. Chosen by eye from the test renders (kept in `runs/phase2-screenshots/stretch-test/`, git-ignored): 0–8000 with gamma 1.6 for the Purepu frame, 0–5000 with gamma 1.4 for the Imja frame. A display setting; no measurement uses it.
+- **After-event image:** 22 August 2025 (`20250822T045659_20250822T050810_T45RUM`), the first granule from 9 July 2025 with at least 90 % of the frame clear (99.0 %); the 22 granules before it were 0.0–82.7 % clear.
+- **River lines stop 19.2 km short of the lake site.** OpenStreetMap maps no `waterway=river` between the glacier and the Lende Khola, so the approved rule (rivers only, as mapped) draws no line at the lake. The page says so. Drawing `waterway=stream` lines too would need one more Overpass request and the maintainer's OK.
+- **Rasuwagadhi marker:** OpenStreetMap node 992955542 ("Rasuwa Gadhi"), 41 m from the coordinate at line 1001.
+- **Dev proxy** (`apps/web/proxy.conf.mjs`): a fresh connection per proxied request. With kept-alive connections 2 of 24 requests through `ng serve` got no answer (the page then waited for ever); with the change, 0 of 36. The landing map also gives up after 20 s, tries once more, and then shows an error with Retry. One 20 s wait was still seen once in about 40 browser loads of the landing page after the change; cause not found.
+- **Chip-card wording:** the after-event card adds "This is the first clear image of the site after the lake drained."; the map caption adds the river names and the 19 km sentence.
+
+**What the chips show, by eye (nothing was changed because of it)**
+- 16 July 2023 (0.339 km²): the surface inside the outline is dark and sharply bounded, like the water of 26 May and 7 July 2025, and unlike the pale drained bed of 22 August 2025. Natural colour cannot rule out a wet bed just after drainage. Xu et al. place the 2023 drainage on 12–15 July; the difference stays unresolved and the page says so.
+- 28 June 2025: the water is very bright (milky); 26 May and 7 July 2025 are dark. 7 July is hazy.
+- 2 May 2022 (the flag date): cloud covers the left half of the frame; the outlined water is clear of it.
+
+**Checks**
+- `npm run typecheck` passes; `npm test`: 26 suites, 284 tests pass; `ng build` has no warnings (Node 24.21.0, after `npm ci` with the cached mongod kept).
+- Screenshots in `runs/phase2-screenshots/` (git-ignored): both pages at 1440, 1280 and 390 px, full page, each with `horizontalOverflow=0px`; `/overview` and `/lakes` at 1440.
+- In headless Chrome both pages request only `localhost`, Google Fonts and the EOX basemap: no Earth Engine host. The slider answers the arrow keys; a lake marker opens `/lakes/<id>`. The lake page itself was not opened with imagery, to avoid Earth Engine tile requests.
+- The words of working rule 6 appear on the two pages only inside the Purepu sentence quoted from `docs/pitch-numbers.md` section 10 ("forecast", "prediction", in a negation), and in the publisher's name HI-RISK.
+
+**Running it on this laptop**
+```
+fnm exec --using=24.21.0 cmd /c "npm run build -w @sachet/shared"
+cd apps\api && fnm exec --using=24.21.0 cmd /c "set PORT=3099&& set NODE_OPTIONS=--import=file:///<path>/dns-public.mjs&& npm run dev"
+cd apps\web && fnm exec --using=24.21.0 cmd /c "set API_PORT=3099&& npx ng serve --port 4200"
+$env:CHROME='C:\Program Files\Google\Chrome\Application\chrome.exe'; $env:FULL_PAGE='1'
+fnm exec --using=24.21.0 node scripts/dev/screenshot.mjs runs/phase2-screenshots "/purepu|1440|900|purepu-1440.png|90000"
+```
+`dns-public.mjs` is a two-line file outside the repo: `import dns from 'node:dns'; dns.setServers(['8.8.8.8','1.1.1.1']);`
+
+### After STOP 2 (2 Oct): approved with changes, committed as "Phase 2: story pages"
+- **Rivers:** the map stays as it is (rivers only; no stream lines).
+- **Chip 5 is now 26 June 2023, not 16 July 2023** (maintainer decision). 297,973 ± 29,026 m² (line 1109), scene `20230626T044701_20230626T045632_T45RUM`, shown as 0.298 ± 0.029 km², about 42 pitches. It is before the published 2023 drainage (12–15 July, line 992). The chip table under STOP 1 above shows the earlier choice.
+  - Rendered with exactly the 2 approved Earth Engine requests (`npm run story-chips -- --only purepu-2023-06-26 --max-requests 2`): outline 2,984 px against 2,979.73 stored (+0.1 %); the product ID equals the stored one. Phase 2 used 24 Earth Engine requests in all (14 final render, 8 test renders, 2 for this chip).
+  - The 16 July 2023 area (0.339 km²) is on neither page. `docs/pitch-numbers.md` 7.1 keeps the number with a caveat: it may include a wet bed after drainage and is not safe to quote as the 2023 peak. The Purepu page says in words that the record still marks water on 16 July 2023 and shows no area for it. A test fails if 0.339 returns to either page.
+- **Stretch accepted.** Both pages carry: "Image brightness is adjusted per site for visibility and is not comparable between the Purepu and Imja images."
+- **OpenStreetMap credit:** "© OpenStreetMap contributors" is in the map's own credit strip and in a line under the map (river lines and the Rasuwagadhi marker).
+- **Renderer:** `--only` now merges the named chips into the existing manifest (a chip no longer in the config is dropped with its file); `--max-requests` is a hard limit; the outlines and the product-ID check travel in one request (`evaluateTogether` in `src/ee/storyChips.ts`, which uses the scan's own functions unchanged). Each chip carries `renderedAt`.
+- **Saved files now:** 11 chips, 1,607,253 bytes; `apps/web/public/story/` 1,656,257 bytes (1.58 MiB).
+- **Checks:** `npm run typecheck` passes; `npm test`: 26 suites, 285 tests; `ng build` without warnings; both pages at 1440, 1280 and 390 px with `horizontalOverflow=0px`.
+- **Roadmap:** the maintainer's new `docs/roadmap.md` (Phase 4 as flow-path screening only, Sentinel-1 moved to extras as E7) was not on disk when this was committed: the file was unchanged since the last commit. It is not part of the Phase 2 commit.
+
+### Open item: must be fixed before the demo
+- **The landing map waited 20 s on about 1 in 40 loads; cause unknown; possibly the per-process DNS workaround.** Retest after switching to the standard (non-SRV) Atlas connection string.
+  - Seen once after the dev-proxy change, in about 40 browser loads of `/`. The page recovered through its own retry; without the retry it would have stayed in its loading state.
+  - Ruled out so far: the dev proxy's kept-alive connections (fixed: 2 of 24 requests lost before, 0 of 36 after); the API itself on the tested paths (30 of 30 direct requests answered; the Overview summary recomputed in 0.6–0.9 s in 6 tries after its 30 s cache expired).
+  - For the retest: Node's `dns.setServers` changes only the SRV and TXT lookups. The host lookups for new Atlas connections still go through the system resolver (the router) with or without the workaround, so a slow router answer stays possible either way.
+
+**Next:** Phase 3 (review system). The landing page has no "Limits and coverage" link until Phase 3 builds that page.

@@ -1,0 +1,38 @@
+.hero { display: grid; gap: var(--space-3); max-width: 78ch; padding: var(--space-2) 0 var(--space-1); }
+.hero h1 { font-size: 2.25rem; }
+.hero h1 span { font-weight: 500; color: var(--slate); }
+.hero .tag { color: var(--slate); }
+.hero .lead { font-size: var(--text-lg); line-height: 1.5; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding-top: var(--space-2); }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px var(--space-4); border-radius: var(--radius-sm); border: 1px solid var(--water); background: var(--water); color: #fff; font-size: var(--text-sm); font-weight: 500; }
+.btn:hover { text-decoration: none; filter: brightness(1.08); }
+.btn.ghost { background: var(--surface); color: var(--water); }
+.flip { transform: scaleX(-1); }
+.sep { color: var(--gap); }
+
+#lakes { scroll-margin-top: calc(var(--topbar-height) + var(--space-4)); }
+.map { --map-height: clamp(320px, 52vh, 460px); }
+
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
+.side { display: grid; gap: 4px; align-content: start; min-width: 0; font-size: var(--text-sm); }
+.side:last-child { text-align: right; justify-items: end; }
+.side time, .side .area { font-size: var(--text-md); font-weight: 500; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--space-3); }
+.facts article { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.facts h3 { color: var(--water); }
+.foot { font-size: var(--text-sm); color: var(--slate); }
+
+.teaser { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: var(--space-5); align-items: start; }
+blockquote { margin: 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--water); background: color-mix(in srgb, var(--water) 5%, var(--surface)); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+.limits { margin: 0; padding-left: 1.1em; display: grid; gap: var(--space-2); max-width: 78ch; font-size: var(--text-sm); }
+.credits { max-width: 100ch; }
+
+@media (max-width: 700px) {
+  .hero h1 { font-size: var(--text-2xl); }
+  .pair, .teaser { grid-template-columns: minmax(0, 1fr); }
+  .side:last-child { text-align: left; justify-items: start; }
+  .teaser-chip { max-width: 320px; }
+}

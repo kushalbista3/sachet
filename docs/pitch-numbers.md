@@ -98,7 +98,7 @@ yes, slightly earlier, from 2022-05-02) — reducing the advantage of hindsight 
 
 | # | Number | What it means | Exact source | Plain-language interpretation | Safe to quote publicly? | Caveat |
 |---|---|---|---|---|---|---|
-| 7.1 | **0.339 ± 0.031 km² (339,273 ± 30,972 m²) on 2023-07-16** | Peak 2023-season area, body B15, full-imagery scan | `docs/HANDOVER.md:1143` — "rising to 339,273 ± 30,972 m² on 2023-07-16 (0% obscured)" | Checked directly against the repository: this ~0.34 km² figure IS supported, as a rounding of the exact stored value | Yes, but only attributed to the full-imagery scan | **Scope caveat — important:** this was seen only by the Phase 6 full-imagery scan (B15). The look-ahead-constrained Phase 6b backtest (B75, §5.1) never saw this: its only 2023 observation was a much smaller 44,407 ± 11,205 m² (0.044 ± 0.011 km²) on 2023-06-01 (`docs/HANDOVER.md:1339`), because its imagery was cut off before the mid-2023 growth happened. **Do not attach this number to the "flagged years before the flood using only data available by June 2023" pitch claim** — that claim rests on §5.1 alone |
+| 7.1 | **0.339 ± 0.031 km² (339,273 ± 30,972 m²) on 2023-07-16** | Largest 2023-season area in the stored record, body B15, full-imagery scan | `docs/HANDOVER.md:1143` — "rising to 339,273 ± 30,972 m² on 2023-07-16 (0% obscured)" | Checked directly against the repository: this ~0.34 km² figure IS supported, as a rounding of the exact stored value | **Not as the 2023 peak** (see the drainage caveat). The stored value may be quoted only with that caveat, attributed to the full-imagery scan | **Drainage caveat (added 2 Oct 2026):** Xu et al. date the 2023 drainage to 12–15 July — `docs/HANDOVER.md:992`: "a 2023 drainage between 12 and 15 July, and the 8 July 2025 GLOF" (Xu et al., EGUsphere preprint 2026, PlanetScope). This observation is dated 16 July, so it may include a wet bed after drainage; **it is not safe to quote as the 2023 peak.** The difference is recorded as not resolved (`docs/HANDOVER.md:1148-1149`). The story pages show 26 June 2023 instead (§12.1, P5) and do not show 0.339. **Scope caveat — important:** this was seen only by the Phase 6 full-imagery scan (B15). The look-ahead-constrained Phase 6b backtest (B75, §5.1) never saw this: its only 2023 observation was a much smaller 44,407 ± 11,205 m² (0.044 ± 0.011 km²) on 2023-06-01 (`docs/HANDOVER.md:1339`), because its imagery was cut off before the mid-2023 growth happened. **Do not attach this number to the "flagged years before the flood using only data available by June 2023" pitch claim** — that claim rests on §5.1 alone |
 
 ---
 
@@ -109,7 +109,7 @@ yes, slightly earlier, from 2022-05-02) — reducing the advantage of hindsight 
 | Imja Tsho annual growth, Sachet (§2.1) | 55,825 | 46,850 to 69,875 (95 % interval) | ≈ 7.8 pitches/year | 6.6 to 9.8 |
 | Imja Tsho annual growth, GLO (§2.2) | 55,146 | 46,284 to 64,008 (95 % interval) | ≈ 7.7 pitches/year | 6.5 to 9.0 |
 | Purepu B75, 2023-06-01 (§5, §7) | 44,407 | ± 11,205 | ≈ 6.2 pitches | ± 1.6 |
-| Purepu B15, 2023 peak, 16 July 2023 (§7.1) | 339,273 | ± 30,972 | ≈ 47.5 pitches | ± 4.3 |
+| Purepu B15, 16 July 2023 (§7.1; not safe to quote as the 2023 peak) | 339,273 | ± 30,972 | ≈ 47.5 pitches | ± 4.3 |
 | Purepu B15, 26 May 2025 (§6.1) | 111,300 | ± 17,740 | ≈ 15.6 pitches | ± 2.5 |
 | Purepu B15, 28 June 2025 peak (§6.1) | 461,095 | ± 36,107 | ≈ 64.6 pitches | ± 5.1 |
 | Purepu B15, 7 July 2025, Sachet (§6.3) | 451,029 | ± 35,711 | ≈ 63.2 pitches | ± 5.0 |
@@ -235,3 +235,121 @@ kept separate, and the Imja discovery result is not overstated as a discovery.
 - Discovery: the Imja tile result is one tile, one lake inventory cross-check — not a general discovery
   recall claim across the whole area of interest, which has not been scanned.
 - All Purepu backtests are dry runs: nothing was stored as a candidate or sent to human review.
+
+---
+
+## 12. Story-page image chips (Phase 2, added 2 Oct 2026)
+
+The Purepu case study (`/purepu`) and the landing page (`/`) show Sentinel-2 natural-colour image chips,
+rendered once and saved in `apps/web/public/story/chips/`. This section lists every chip with the area the
+page quotes and its source. It adds no measurement: every area was already stored in Atlas or recorded in
+`docs/HANDOVER.md`.
+
+**Conventions for this section**
+- km² values are rounded from the m² given here. Whole pitches are `area_m2 / 7140` rounded to the nearest
+  whole number; they are approximate, a scale aid and not a measurement (§8).
+- Scene IDs are `COPERNICUS/S2_SR_HARMONIZED` image IDs. When the chips were rendered (2 Oct 2026), every
+  granule's product ID was the one the stored record had been computed from.
+- The page shows a Sachet area only with its ±, its date and its scene ID.
+- Natural colour (B4/B3/B2), 5 m per image pixel. The brightness stretch is a display setting, not a
+  measurement: 0–8000 with gamma 1.6 for the Purepu frame, 0–5000 with gamma 1.4 for the Imja frame
+  (`apps/api/config/story-chips.json`, with the reason).
+
+### 12.1 Purepu chips
+
+Frame: 2.0 km × 2.0 km, the same for every chip, centred on the full-scan body's footprint
+(85.6448° E, 28.4050° N), UTM zone 45N.
+
+| # | Date | Scan · body | Scene | Area (m²) | km² | ≈ whole pitches | On the page | Source |
+|---|---|---|---|--:|--:|--:|---|---|
+| P1 | 2019-05-18 | look-ahead `6abe0a00e8375e039ee386aa` · B75 | `20190518T044701_20190518T045535_T45RUM` | 49,315 ± 11,808 | 0.049 ± 0.012 | 7 | exact; near resolution limit | `docs/HANDOVER.md:1325`; Atlas scan record (2 Oct 2026) |
+| P2 | 2020-05-22 | look-ahead · B75 | `20200522T044711_20200522T045411_T45RUM` | 24,355 ± 8,298 | 0.024 ± 0.008 | 3 | exact; near resolution limit | `docs/HANDOVER.md:1330`; Atlas scan record |
+| P3 | 2022-05-02 | look-ahead · B75 | `20220502T044711_20220502T045548_T45RUM` | 84,803 ± 15,485 | 0.085 ± 0.015 | 12 | exact; the flag date (§5.1) | `docs/HANDOVER.md:1334`; Atlas scan record |
+| P4 | 2023-06-01 | look-ahead · B75 | `20230601T044659_20230601T045722_T45RUM` | 44,407 ± 11,205 | 0.044 ± 0.011 | 6 | exact; near resolution limit; the last image the look-ahead used | `docs/HANDOVER.md:1339`; §8 |
+| P5 | 2023-06-26 | full `6abdff958131eaeaa9da9dc4` · B15 | `20230626T044701_20230626T045632_T45RUM` | 297,973 ± 29,026 | 0.298 ± 0.029 | 42 | exact (0.0 % obscured); "measured later, in the full record" | `docs/HANDOVER.md:1109`; Atlas scan record (2 Oct 2026) |
+| P6 | 2025-05-26 | full · B15 | `20250526T044721_20250526T045731_T45RUM` | 111,300 ± 17,740 | 0.111 ± 0.018 | 16 | exact; "measured later, in the full record" | `docs/HANDOVER.md:1115`; §6.1 |
+| P7 | 2025-06-28 | full · B15 | `20250628T045721_20250628T050829_T45RUM` | 461,095 ± 36,107 | 0.461 ± 0.036 | 65 | exact; "measured later, in the full record" | `docs/HANDOVER.md:1120`; §6.1 |
+| P8 | 2025-07-07 | full · B15 | `20250707T045241_20250707T045238_T45RUM` | 451,029 ± 35,711 | 0.451 ± 0.036 | 63 | "at least" (§6.3); "measured later, in the full record" | `docs/HANDOVER.md:1122`; §6.3 |
+| P9 | 2025-08-22 | none | `20250822T045659_20250822T050810_T45RUM` | none | none | none | image only: no outline, no area, "no Sachet measurement" | Earth Engine listing, 2 Oct 2026 (`apps/web/public/story/manifest.json`) |
+
+- **P9, the "after the event" image:** both scans end on 2025-07-07 (`--end 2025-07-08`, exclusive), so Sachet
+  has no outline and no area for any later date. The date was chosen by a rule fixed beforehand: the first
+  Sentinel-2 granule from 9 July 2025 with at least 90 % of the frame clear by Cloud Score+ (`cs_cdf` ≥ 0.6,
+  the method's own cloud test). 22 August 2025 is that granule (99.0 % clear); the 22 granules before it,
+  from 10 July, were 0.0 % to 82.7 % clear. The 8 July 2025 image, taken while the lake was draining, is
+  deliberately not used.
+
+- **Published, on the 7 July 2025 card, kept apart from P8:** 638,000 m² = 0.638 km² ≈ 89 whole pitches
+  (HI-RISK RHA CN1; §6.2, §8). Not Sachet's figure.
+- **Selection rule for P1–P4:** the first exact May–November water observation of each year in the
+  look-ahead scan (`docs/HANDOVER.md:1323-1339`). The first exact date of the third year is the flag date,
+  2 May 2022 (§5.1). The look-ahead scan's own evidence dates are the *last* exact date of each year
+  (2019-06-05, 2020-06-11, 2022-05-15, 2023-06-01; `docs/HANDOVER.md:1344-1345`); the page shows the first
+  instead, so that the flag date is one of the chips.
+- **P5** is the full scan's 26 June 2023 observation (`docs/HANDOVER.md:1109`), which is before the
+  published 2023 drainage (12–15 July). The maintainer chose it on 2 Oct 2026 in place of 16 July 2023,
+  whose 0.339 km² may include a wet bed after drainage (§7.1). **P6–P8** are the full-scan dates already
+  in §6.
+- **Growth condition (§5.4), shown by P1 and P4:** 49,315 m² (2019-05-18) → 44,407 m² (2023-06-01)
+  = −4,908 m², against the 16,279 m² required.
+- **STABLE_NEW rule:** exact May–November water in at least 3 different years
+  (`docs/HANDOVER.md:594`). At Purepu, in the look-ahead scan: 2019, 2020, 2022
+  (`docs/HANDOVER.md:1313-1314`).
+- **Near resolution limit (P1, P2, P4):** the measurement method's rule, applied to these discovery
+  counts for information as `apps/api/src/scripts/reviewPack.ts:60` does: area under 28,000 m², or under
+  100 water pixels, or ± above 20 % of the area (`apps/api/config/s2-method.json`). Here ± is 23.9 %
+  (P1), 34.1 % (P2, also under 28,000 m²) and 25.2 % (P4); P3 is 18.3 % and is not labelled.
+- **Gap years, shown as gaps:** the look-ahead body has no May–November water observation in 2021, and
+  the full-scan body none in 2024. On every other date the site was obscured, frozen, partly frozen or
+  not separable; neither scan holds an exact "no water" date (`docs/HANDOVER.md:1343`, `:1124`,
+  `:1069-1070`).
+- **The line on the timeline** is drawn at the end of 1 June 2023. The look-ahead scan used imagery
+  through 2023-06-01 (`--end 2023-06-02`, an exclusive bound; §5.1), so P4 lies before the line.
+- **Published, 2023 (Xu et al., EGUsphere preprint 2026):** the 2023 drainage is placed between 12 and
+  15 July 2023 (`docs/HANDOVER.md:992`). Sachet's record still marks water at the site on 16 July 2023
+  (§7.1), which may include a wet bed after drainage. The page states this in words and shows no area for
+  that date; the difference is not resolved (`docs/HANDOVER.md:1148-1149`).
+- **First reported impact** at Rasuwagadhi, 03:15 NPT on 8 July 2025, and the published range
+  0.64–0.75 km² across three sources, are quoted from §5 (Background) and §6.3.
+
+### 12.2 Imja Tsho slider chips (landing page)
+
+Frame: 4.0 km × 2.0 km, the same for both chips. Lake `GL086925E27898N` (Imja Tsho; country field
+"Nepal"), method `s2-mndwi-otsu@1.2.0`. The outline drawn is the stored water polygon
+(`measurement_geometries`), not recomputed.
+
+| # | Date | Measurement (Atlas `_id`) | Scene | Area (m²) | km² | ≈ whole pitches | On the page | Source |
+|---|---|---|---|--:|--:|--:|---|---|
+| I1 | 2019-10-10 | `6ab4d4a980ed811c4b5a445e` | `20191010T044709_20191010T045952_T45RVL` | 1,520,200 ± 90,800 | 1.52 ± 0.09 | 213 | exact | Atlas `measurements`, read 2 Oct 2026 |
+| I2 | 2025-09-05 | `6ab4d81a80ed811c4b5a45d6` | `20250905T045231_20250905T045233_T45RVL` | 1,911,500 ± 140,000 | 1.91 ± 0.14 | 268 | exact | Atlas `measurements`, read 2 Oct 2026 |
+
+- **Selection rule:** the first and the last of Imja Tsho's exact May–November areas whose stored cloud
+  fraction and masked fractions (cloud, cloud shadow, snow/ice, terrain shadow) are all 0.000. Six of its
+  52 exact May–November areas qualify: 2019-10-10, 2020-10-09, 2022-09-29, 2023-09-14, 2024-09-18 and
+  2025-09-05 (Atlas, 2 Oct 2026).
+- **Why 2019 and not earlier:** all 14 stored Imja Tsho areas from 2016–2018 are lower bounds; its first
+  exact area is from 2019 (Atlas, 2 Oct 2026).
+- **Two decimals:** the ± is about 0.1 km², and 1,911,500 m² sits exactly on a rounding boundary at
+  three decimals.
+- **No growth figure is derived from these two chips.** The growth rate the page quotes is §2.1
+  (0.056 km² per year, 2017–2024; about 8 pitches a year, §8).
+
+### 12.3 Purepu map and sources (map data and citations, not measurements)
+
+- **River lines:** OpenStreetMap, every `waterway=river` way inside 28.20–28.47° N, 85.30–85.72° E, as mapped
+  (13 ways; OSM data as of 2026-10-01T21:16:06Z; `apps/web/public/story/purepu-rivers.geojson`, built by
+  `scripts/reference/build-purepu-rivers.mjs`). © OpenStreetMap contributors, ODbL 1.0. Nothing is selected,
+  joined, extended or computed, and no flow path is derived.
+- **River names shown** are OpenStreetMap's `name:en` tags: Bhote Koshi, Gyirong Zangbo, Kyirong Tsangpo,
+  Langtang Khola, Lende Khola.
+- **"About 19 km":** the nearest mapped river line (Lende Khola, way 248708069) is 19.2 km from the published
+  lake point (28.402561° N, 85.646705° E; HI-RISK RHA CN1, `docs/HANDOVER.md:979`). OpenStreetMap maps no
+  `waterway=river` between the glacier and the Lende Khola, so the map draws no river line at the lake itself.
+  The page computes this distance from the saved file and says so.
+- **Rasuwagadhi marker:** OpenStreetMap node 992955542 ("Rasuwa Gadhi", `place=hamlet`), 28.27777° N,
+  85.37778° E. It lies 41 m from the coordinate in `docs/HANDOVER.md:1001`, which has no recorded source.
+  No distance between the lake and Rasuwagadhi is printed on the page.
+- **Sources cited on the Purepu page** (`docs/HANDOVER.md:980-997`): HI-RISK *Rapid Hazard Assessment Report
+  CN1* (Qiao Liu, Amrit Thapa, Jakob Steiner; updated 9 July 2025); Xu et al., *Brief communication: Repeated
+  supraglacial lake drainage from the Purepu Glacier system, central Himalaya*, EGUsphere preprint, 2026;
+  Kathmandu Post, 11 July 2025.
