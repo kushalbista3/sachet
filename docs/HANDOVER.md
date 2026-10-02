@@ -1501,3 +1501,211 @@ fnm exec --using=24.21.0 node scripts/dev/screenshot.mjs runs/phase2-screenshots
   - For the retest: Node's `dns.setServers` changes only the SRV and TXT lookups. The host lookups for new Atlas connections still go through the system resolver (the router) with or without the workaround, so a slow router answer stays possible either way.
 
 **Next:** Phase 3 (review system). The landing page has no "Limits and coverage" link until Phase 3 builds that page.
+
+## Phase 3: review system (started 2 Oct 2026)
+Newest section. It is at the end so the line numbers `docs/pitch-numbers.md` cites stay valid.
+
+**To resume:** `Read CLAUDE.md and docs/HANDOVER.md; follow the Working rules. Continue Phase 3 from the last completed STOP.`
+
+### STOP 1 (2 Oct): proposal made, waiting for approval. Nothing run, nothing built, nothing committed.
+Earth Engine: 0 requests. Atlas: read only (347.6 MB). The setup of this laptop is unchanged (Node 24.21.0 per process through fnm, public DNS per process, API on 3099).
+
+**Findings that change the brief (all read-only, from the code, Atlas and the run reports)**
+- **The rerun would not put 40 candidates in the review queue as the code stands.**
+  - The scan drops a body as a registry lake only if a located outline touches the lake's outline (`discovery.service.ts:319`, the 0.4.0 rule). `ingestDetection` (`candidate.service.ts:60`) still tests the lake's monitored region (outline plus at least 1 km) and returns `registry_lake` without creating a candidate.
+  - Stored footprints against the 47 monitored regions (Atlas, 2 Oct): wholly inside: B44 (GL086925E27898N), B62 and B169 (GL086917E27832N), B96 (GL086928E27850N). Partly inside: B28 (0.218 of the footprint), B32 (0.642), B33 (0.616), B46 (0.719), B123 (0.020). All nine are `in_glo_not_registry`.
+  - `ingestDetection` also appends a detection to any PENDING candidate whose outline it intersects (`candidate.service.ts:80`), and the scan then overwrites that candidate's `discovery` block with the last body's. Footprints that touch: B52+B153 (1,420 m², two different GLO lakes), B115+B401 (1,426 m², two of the five unmapped), B104+B105 (touching).
+  - Result as coded: 40 in the scan record, between 28 and 36 documents in `candidates`.
+- **One failed detection stops the scan** (`discovery.service.ts:463-472` has no error handling): the record gets `error`, `candidates` stays empty, and candidates already written remain. No discovery outline has been stored in the 2dsphere-indexed `candidates.geometry` before.
+- **No by-eye review of the 5 unmapped candidates is recorded** (line 716 says "not done"). Only the review pack and the spectral diagnostic are dated (30 Sep). Chip remarks exist for B115/B401 (lines 852–853) and B206 (892–893), none for B195 and B416. Asked the maintainer for the review date and for the by-eye findings on B195 and B416.
+- **No standard error of a trend is stored anywhere.** The growth rules store a Theil–Sen slope and a 95 % interval from resampling whole years.
+- **NDWI for candidates** exists only in `runs/discovery/spectral-diagnostic/spectral.json` (16 of the 40 candidates, 2 dates each). `flags.indexDisagreement` on candidate observations is hard-coded `false` (`discovery.service.ts:526`) and must not be shown. Registry measurements store a real NDWI cross-check.
+- **Glacier contact is not stored for registry lakes** (the inventory has `source`, `sourceFeatureId`, `sourceDate`, `loadedAt`, `loadRunId` only).
+- **24 of 47 lakes have no rate under growth-rules 1.4.0** (2021–2025, at least 4 qualifying years); 14 is the GLO comparison over 2017–2024.
+- **Flag ids are not stable:** `runGrowthAnalysis` deletes and re-inserts open flags, so a flag review must be keyed by content (lake, type, rule set, period).
+- **All five write routes are open today:** `POST /api/lakes/:lakeId/measurements` (calls Earth Engine), the two candidate routes, the two lineage routes.
+- `docs/roadmap.md` on disk is still the old text (no E7).
+
+**Proposed decisions (waiting for approval)**
+- D1: a discovery-scan detection is a registry lake only by the outline rule (`findRegistryLakesTouchingOutline`).
+- D2: one queue entry per scan body; two bodies of one scan are never joined; a later scan still joins by overlap.
+- D3: an outline MongoDB rejects comes back from `ingestDetection` as an outcome (recorded with the candidate's outcomes), not as a failure.
+- D1–D3 all live inside `ingestDetection` (`candidate.service.ts`), with tests: a scan's detection is known by its stored method name, its body by the scan and body ids it carries. No frozen file is edited. On 2 Oct the five frozen discovery files on this laptop match the SHA-256 values in `runs/discovery/purepu-2023-v050.run.txt`; check them again after the change.
+- D4: "slope against its standard error" is read from the stored 95 % interval.
+- D5: candidate cards use the growth-rules calculation on the scan's stored area series, for display only.
+- D6: the 30 Sep diagnostic's NDWI values are loaded into Atlas; the other 24 candidates read "not measured". (Measuring all 295 queued observations: about 20 Earth Engine requests, not proposed.)
+- D7: lake cards say "not assessed" for glacier contact. (The scan's visible-ice test for the 47 lakes: 23 tiles, about 46 requests, not proposed.)
+- D8: two new provisional thresholds: large from 0.1 km²; separability met from half of the clear dates.
+- D9: a large water body whose growth cannot be assessed gets Medium review priority.
+- D10: review actions also apply to lake flags.
+
+**A, as proposed**
+- Pre-check: `npm run scan-tile -- --lake GL086925E27898N --locate-only --end 2026-09-29 --out ../../runs/discovery/imja-queue-locate.json` (25 requests, no data stored), then a read-only comparison of its body keys and of the catalog inputs with the stored ones (2 requests): about 7 min in all.
+- Scan: `npm run scan-tile -- --lake GL086925E27898N --end 2026-09-29 --out ../../runs/discovery/imja-v050-queue.json`, detached, log `runs/discovery/imja-v050-queue.log`. If every stored row is reused: 36 requests (1 dates, 1 inputs, 22 locating, 1 GLO elevations, 1 glacier context, 10 evidence outlines for 295 observations), 15–20 min. Each date whose inputs changed adds 2 requests.
+- Go rule: all 514 body keys match and at most 10 dates need recomputing; otherwise stop and report. One changed body shape would mean up to 1,266 further requests.
+- Atlas growth: candidates 2–4 MB, scan record about 0.8 MB, notes and diagnostic values under 0.1 MB: about 352 MB after A.
+- Check: a new read-only `npm run queue-check` joins the new scan record to `runs/discovery/reclass-v050.json` by body key (type, inventory, water counts, years, first and last water date, evidence dates) and lists each body's queue entry. Expected differences: inventory is recomputed from the latest evidence outline; the largest area is the May–November maximum (7 bodies).
+- Review notes: 5 records in a new append-only `reviews` collection, written only after the maintainer gives the review date.
+
+**Tier rules, as proposed** (`review-tiers 0.1.0`, provisional)
+- Measurement confidence, four checks:
+  - M1: exact May–November areas in at least 3 years, at least 3 in each.
+  - M2: a rate can be computed by the growth rules and is resolved (95 % interval excludes zero, or half-width at most the larger of 0.01 km²/yr and 2 % of the area per year).
+  - M3: fewer than half of the areas are lower bounds.
+  - M4: water and land separated on at least half of the clear dates tried.
+  - High: all four. Low: M1 not met, or fewer than two of M2–M4. Medium: the rest. The NDWI check is shown and never counted.
+- Review priority, four inputs: growth (significant / not significant / cannot be assessed), size (large from 0.1 km², median exact area of the most recent year with exact areas), glacier contact (candidates only), own same-season history (the growth rules' jump comparison on the latest exact usable area).
+  - High: growth significant and (large, or visible ice, or above its own history). Medium: growth significant alone; or above its own history; or large with visible ice; or large with growth that cannot be assessed. Low: the rest.
+- Read-only run on 2 Oct: lakes, confidence 17 High / 19 Medium / 11 Low and priority 4 / 18 / 25; the 40 candidates of the report, confidence 8 / 8 / 24 and priority 2 / 4 / 34. Imja Tsho is High on both; all five unmapped candidates are Low on both.
+
+**Read-only mode, as proposed**
+- Variable `REVIEW_PASSWORD` in `apps/api/.env` (at least 8 characters; the maintainer sets it). Unset: every review action is refused.
+- One guard in front of the API for every request that is not a read; the viewer keeps the password in memory only.
+
+**Next:** the maintainer's approval of STOP 1 and the answers to the two questions. Then the queue-entry fix with tests, the pre-check, the scan, and STOP 2.
+
+### STOP 1 approved (2 Oct), with additions
+- **D1–D10 as recommended.**
+- **Wording:** cards and the coverage page say "no growth rate under the 2021–2025 rule" wherever the 24 appears; section 13 of `docs/pitch-numbers.md` must explain why that differs from the GLO comparison's 14 (2017–2024).
+- **D9 reason text:** "large lake; growth can't be assessed from the available clear images".
+- **Review notes (the maintainer's second message replaces the first):** reviewer "Kushal", review date 2026-10-02. Each note keeps the spectral finding (30 Sep 2026) and adds the maintainer's by-eye finding, saying which is which. Dictated by-eye wording:
+  - all five: "By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice."
+  - B206 also: "In false colour, a small dark navy-blue water body is visible nearby, at about 27.820703, 86.910345, outside the candidate's outline. It looks like open water, unlike the surface inside the outline."
+  - B416 also: "In false colour, a dark navy-blue lake is visible nearby, at about 27.975455, 86.736954, outside the candidate's outline. It looks like open water, unlike the surface inside the outline."
+  - **The five notes are shown at STOP 2 and written only after the maintainer's OK.**
+- **Also asked for at STOP 2:** a read-only trace (no Earth Engine) of the two nearby lakes: nearest GLO lake (id, area, distance), whether it is a registry lake, the nearest Imja scan body, whether it is among the 33 re-found or the 13 missed (with the reason), and the shortest outline-to-outline distance to the candidate.
+- **`REVIEW_PASSWORD` is not set yet** (every action refused; fine). Tests and unlocked screenshots use a throwaway password for that one process. Tell the maintainer at STOP 3 how to set it.
+- **`docs/roadmap.md`:** left out of this phase; not to be committed.
+- **Laptop:** no power or sleep setting is changed. The pre-check and the scan are kept awake from their own process (`SetThreadExecutionState`), which ends when the run ends. The maintainer keeps the charger in.
+
+### Step 1 done (2 Oct): queue-entry fix, reviews, queue-check. Not committed.
+- **`ingestDetection` (`apps/api/src/services/candidate.service.ts`), D1–D3:**
+  - a detection whose stored method name is `discovery-scan` is tested against registry lakes by OUTLINE (`findRegistryLakesTouchingOutline`); any other source keeps the monitored-region rule;
+  - a scan detection joins the PENDING candidate that already holds an observation with the same `method.params.scanId` and `bodyId`; otherwise a PENDING candidate that overlaps it and holds no observation of that scan (an earlier scan's entry); otherwise a new candidate. Two bodies of one scan are never joined;
+  - a polygon MongoDB refuses (code 16755 on a 2dsphere write, or BadValue "Loop is not valid" on a `$geoIntersects` query) returns `{ outcome: 'rejected', error }` and logs one line; nothing is stored for it.
+  - Known limit: a later scan's detection that overlaps two earlier entries joins the older one.
+  - Seen in the tests: MongoDB does not treat two outlines that only share an edge as overlapping, so of the three pairs named at STOP 1 only the two with a real overlap (B52+B153, B115+B401) would certainly have been joined.
+- **New collections** (created empty by `ensureCollections`): `reviews` (append-only; `apps/api/src/models/review.model.ts`: every update and delete through the model throws) and `candidate_diagnostics` (`candidateDiagnostic.model.ts`: diagnostic values loaded from a run report, keyed by body geometry key).
+- **New code:** `packages/shared/src/review.ts`; `apps/api/src/services/review.service.ts` (`addReview`, `listReviews`); `apps/api/src/services/queueCheck.ts` (pure comparisons); scripts `npm run queue-check`, `npm run review-note`, `npm run load-diagnostics` (`apps/api/src/scripts/`).
+- **Tests:** `ingest-scan.test.ts`, `review.test.ts`, `queue-check.test.ts`. `npm run typecheck` passes; `npm test`: 29 suites, 311 tests pass. Run the tests through `npm test` on this laptop: jest started directly with `node` from `apps/api` does not find the cached mongod and downloads it again (118 MB).
+- **Frozen files:** the five discovery files still match the SHA-256 values in `runs/discovery/purepu-2023-v050.run.txt`.
+- **Checked offline before any Earth Engine request:**
+  - the 32 real evidence outlines in `runs/discovery/spectral-diagnostic/spectral.json` are all accepted by a local MongoDB 8.2.6 (2dsphere insert and `$geoIntersects`); Earth Engine returns diagonal joins as separate polygons sharing a vertex, not as one self-touching ring;
+  - this laptop reproduces the Mac's body geometry: for all 514 stored Imja bodies the zone recomputed here from the stored footprint is identical and gives the same key; for the 82 one-polygon bodies of `runs/discovery/locate-pilot.json` the footprint recomputed here is identical.
+
+**Next:** the pre-check (locate-only run, then `queue-check --precheck`), the scan under the go rule, `queue-check --scan`, the five note drafts (dry run), the trace of the two nearby lakes, STOP 2.
+
+### STOP 2 (2 Oct): the 40 Imja candidates are in the review queue. Notes drafted, not written. Waiting for the maintainer's OK. Nothing committed.
+**Result**
+- **New scan record `6abf186c8d08c0caa9a555e5`** (tile `T86.75E27.75N`, discovery-scan 0.5.0, period 2016-01-01 to 2026-09-29, not a dry run), output `runs/discovery/imja-v050-queue.json`, log `runs/discovery/imja-v050-queue.log`.
+- **Count and labels equal `runs/discovery/reclass-v050.json` exactly:** 40 candidates, all STABLE_NEW, 35 `in_glo_not_registry`, 5 `not_in_glo_or_registry`. Joined by body key, 0 of 40 bodies differ in any compared field (type, inventory, every summary count, years with water, first and last water date, the latest run, evidence dates). Removed bodies also equal the report: in_registry 7, above_ceiling 15, river 17, too_small 392, not_persistent 66, only_frozen 16. Check output: `runs/discovery/imja-v050-queue-check.json` (`npm run queue-check -- --scan 6abf186c8d08c0caa9a555e5 --report ../../runs/discovery/reclass-v050.json`).
+- **Review queue:** 40 entries in `candidates`, all PENDING, one per body; 295 observations stored of 295 sent (every outcome `created` or `appended`; none `rejected`). The five unmapped: B115 `6abf1ad58d08c0caa9a55600`, B195 `6abf1ae38d08c0caa9a55608`, B206 `6abf1ae48d08c0caa9a55609`, B401 `6abf1ae78d08c0caa9a5560c`, B416 `6abf1ae88d08c0caa9a5560d`.
+- **Against the 30 Sep scan record:** the largest area is lower for 7 bodies (B32, B74, B104, B109, B111, B118, B185: now the May–November maximum); inventory and GLO id are unchanged for all 40.
+- **What D1 and D2 changed, measured on the stored outlines:** under the old rules 65 of the 295 observations lie in a registry lake's monitored region: 7 bodies entirely (B32, B33, B44, B46, B62, B96, B169) and B28 for 5 of 8; and the current outlines of B115 and B401 intersect. The queue would have held 32 entries.
+
+**The runs**
+- **Pre-check:** locate-only run `runs/discovery/imja-queue-locate.json` (25 requests, 5 min 45 s): 27,296 outlines, 553 bodies, 514 to follow, as on 30 Sep. `queue-check --precheck` (2 requests; `runs/discovery/imja-queue-precheck.json`): 514 of 514 body keys matched, none new, none renumbered; 632 of 633 dates reusable in full; 1 date to recompute. Go under the rule.
+- **Recomputed date: 2026-09-28.** The Cloud Score+ image of granule `20260928T044701_20260928T045730_T45RWM` was generated on 2026-09-30T22:01Z, after the 30 Sep scan (2,493 Cloud Score+ images now, 2,492 then). 6 of 514 body rows differ between the two records of that date; no candidate changed. **The tile now has two `discovery_dates` records for 2026-09-28** (the older one is kept). `reclassifyScan` reads every record of a tile and would count that date twice; anything that reads rows must select by the scan's own date keys.
+- **Scan:** 39 requests (36, plus 2 for the recomputed date, plus 1 retry of a dropped connection), 10 min 44 s; 324,848 pairs reused, 514 computed, 0 gaps.
+- **Earth Engine in this step: 66 requests** (estimate 63). **Atlas: 350.4 MB** (`dataSize + indexSize`; 347.6 before): candidates 1.6 MB, the scan record 0.8 MB, one date record, 32 rows in `candidate_diagnostics` (the 30 Sep diagnostic's values for 16 candidates, loaded with `npm run load-diagnostics`). `reviews` is empty.
+- **How the runs were started:** detached, through a wrapper that holds `SetThreadExecutionState` for its own lifetime (scratchpad `run-awake.ps1` plus a `.cmd` file per run); no power or sleep setting was changed. Commands inside the `.cmd` files: `fnm exec --using=24.21.0 cmd /c "npm run scan-tile -- --lake GL086925E27898N [--locate-only] --end 2026-09-29 --out ../../runs/discovery/<file>.json" > <log> 2>&1`, with `NODE_OPTIONS` set to the DNS preload.
+
+**Review notes: drafted, not written**
+- File: `docs/reviews/2026-10-02-imja-unmapped-candidates.json` (reviewer "Kushal", review date 2026-10-02; each note has the spectral finding of 30 Sep 2026 and the reviewer's by-eye finding of 2 Oct 2026, labelled; the by-eye sentences are the maintainer's, word for word).
+- Dry run output: `runs/discovery/imja-review-notes-dry-run.json`. To write them after the OK: `npm run review-note -- --file ../../docs/reviews/2026-10-02-imja-unmapped-candidates.json --scan 6abf186c8d08c0caa9a555e5`.
+- Open with the maintainer: the earlier `HANDOVER.md` chip remarks (lines 852–853, 892–893) are not in the drafts; the B416 "nearby" lake is 1.8 km away; where it was seen (it cannot be in the 1 km chip).
+
+**Trace of the two nearby lakes (read-only; `runs/discovery/nearby-lakes-trace-2026-10-02.txt`)**
+- **Near B206 (27.820703, 86.910345):** GLO_86.9105_27.82084 (largest GLO area 0.022 km², 2017–2024), centre 22 m from the point. Not a registry lake (nearest registry outline GL086917E27832N, 1,193 m). The point lies inside the located outline of body B123, which is a queued candidate (`6abf1ad78d08c0caa9a55602`). Not in the 46-lake recall set (not above 0.028 km²). B206's outline is 341 m and 352 m from Sachet's B123 outlines and 345–414 m and 356–427 m from GLO's yearly polygons (`b206-geometry.json`).
+- **Near B416 (27.975455, 86.736954):** GLO_86.73716_27.97506 (0.033 km², 2017–2024), centre 48 m from the point. Not a registry lake (nearest: Imja Tsho, 18.7 km). Outside the scanned tile: 1,283 m west of its west edge, so not one of the 46 and with no scan body; the nearest body is B321 at 1,321 m. B416's outline is 1,823 m from the GLO centre. An outline-to-outline distance needs GLO's polygon file, which is not on this laptop.
+
+**Next:** the maintainer's OK on the five notes (then write them) and the go-ahead for B to F. For C: read rows by the scan's date keys; the card wording changes approved at STOP 1 (the "no growth rate under the 2021–2025 rule" wording, the D9 reason text).
+
+### After STOP 2 (2 Oct): notes approved with changes and written; B to F approved
+- **Maintainer's changes to the notes:**
+  - B416 uses the more exact sentence and names the source. The maintainer answered that the lake was seen through the review pack's Copernicus Browser link: "In false colour, a dark navy-blue lake is visible about 1.8 km to the west-south-west, at about 27.975455, 86.736954, outside the candidate's outline and outside the scanned tile. Seen in the wider view opened from the review pack's Copernicus Browser link, not in the 1 km chip." The sentence "It looks like open water, unlike the surface inside the outline." from the approved draft is kept after it.
+  - The earlier chip remarks are back on B206, B115 and B401 as their own line, labelled "Earlier remark (chip review of 30 Sep 2026, recorded in HANDOVER.md; not the reviewer's finding)".
+- **The five notes are written** to `reviews` (append-only) on 2026-10-02T02:58:59Z by `npm run review-note`: B195 `6abf1df3a7866dea54769081`, B416 `…082`, B206 `…083`, B115 `…084`, B401 `6abf1df4a7866dea54769085`. Reviewer "Kushal", review date 2026-10-02, action `note`; the candidates stay PENDING. Source file: `docs/reviews/2026-10-02-imja-unmapped-candidates.json`; what was stored: `runs/discovery/imja-review-notes-written.json`.
+- **`reclassify-discovery` is to be fixed** so that it reads one record per date, the one the scan used, and 28 Sep 2026 is not counted twice; with a test.
+
+### Open question: possibly unmapped water next to B115 and B401. Not reviewed.
+- The 30 Sep diagnostic remarks (lines 852–853): "In the review-pack chips, B115/B401 lie along the edge of a larger unmapped blue-green feature."
+- Nobody has reviewed that feature, and its position is not recorded. The maintainer's by-eye check of 2 Oct was about the surfaces inside the candidates' outlines.
+- What the GLO reference holds there (`apps/api/reference/glo-lakes.json`, checked 2 Oct): no GLO lake centre lies inside the 1 km B115/B401 chip (centre 86.75482° E, 27.96212° N); the nearest is GLO_86.74644_27.96913 (0.003 km²), 1,135 m from the chip centre.
+- The same diagnostic also remarks (lines 892–893) on "a larger unmapped teal feature to the east" of B206, "which is also not near-black in false colour". Not reviewed either. The only GLO centre near that chip is GLO_86.9105_27.82084 to the north-west (521 m from the chip centre; body B123, in the queue).
+- To settle either one: look at the feature in the review pack's Copernicus Browser view, and, if it looks like water, check why the scan did not follow it (its stored body, if any, and the filter that removed it).
+
+### STOP 3 (2 Oct): B to F built and checked. Waiting for the maintainer's approval, then commit and push. Nothing committed.
+**State**
+- Everything of Phase 3 is in the working tree, uncommitted. On approval: commit as "Phase 3: review system" and push. `docs/roadmap.md` is unchanged and stays out of the commit.
+- `npm run typecheck` passes (shared, API, viewer); `npm test`: **35 suites, 372 tests pass**; `ng build` succeeds.
+- The five frozen discovery files still match the SHA-256 values in `runs/discovery/purepu-2023-v050.run.txt`; `config/s2-method.json` and `src/ee/s2/*.ts` match `runs/discovery/purepu-v050.run.txt`. `src/analysis/growth.ts` gained one exported function (`sameSeasonJump`, a wrapper of the existing jump comparison for the cards); the growth rules themselves are unchanged.
+- **Atlas: 350.5 MB of 512 MB** (346.7 data + 3.8 indexes; `npm run storage-stats`, 2 Oct). `reviews` holds the 5 notes and nothing else: no test action was written. B to F wrote nothing to Atlas.
+- **Earth Engine in B to F: 6 map requests** (2 loads of Imja Tsho's page for screenshots, 3 scene-imagery requests each, as announced at STOP 1). Nothing else.
+- Superseded lines above (left in place because `docs/pitch-numbers.md` cites this file by line): "No authentication; … No review workflow in the UI yet" (now: read-only mode and review actions), "Coverage page is an honest empty state; not built" (now: Limits and coverage), "Discovery (dry runs only; nothing stored as a candidate or sent to review)" (the Imja candidates are in the queue since STOP 2).
+
+**B. Review actions**
+- `apps/api/src/services/review.service.ts`: `reviewCandidate` (confirm → `promoteCandidate`, dismiss → `dismissCandidate`, needs more data and note → record only; then one `reviews` record) and `reviewFlag` (record only, keyed by the flag's content, with a copy of its evidence; the flag is never changed). A repeated confirm of a finished promotion adds no second record. Both existing candidate endpoints go through `reviewCandidate`.
+- Routes (`apps/api/src/routes/reviews.routes.ts`): `GET /api/review/status`, `POST /api/review/unlock` (204; writes nothing), `GET /api/reviews?candidateId=|lakeId=`, `POST /api/reviews` (`{ subject: { kind: 'candidate', candidateId } | { kind: 'growth_flag', flagId }, action, reviewer, text }`). `GET /api/lakes/:id/flags` and `GET /api/overview` attach each flag's reviews (matched by lake, type, rule set and period, so they survive a growth run).
+- "Needs more data" leaves a candidate PENDING on purpose: a new status would make a later detection open a second entry.
+
+**C. Cards**
+- Rules: `apps/api/config/review-tiers.json` (`review-tiers@0.1.0`, provisional) and `apps/api/src/analysis/reviewTiers.ts` (pure). Facts are gathered by `apps/api/src/services/card.service.ts`: a lake from its current-method records and open flags; a candidate from its scan body's stored rows (one record per date, the one that scan used) and the values in `candidate_diagnostics`. Routes: `GET /api/lakes/:lakeId/card`, `GET /api/candidates/cards`.
+- A scan's rows are read once per process and kept (a finished scan's rows never change); the server warms the candidate cards, the overview and the coverage summary at start. First read against Atlas about 8 s, then about 0.5 to 2 s.
+- Tier counts on 2 Oct (unchanged from STOP 1): lakes, confidence 17 / 19 / 11 and priority 4 / 18 / 25; candidates, confidence 8 / 8 / 24 and priority 2 / 4 / 34. Imja Tsho's card equals the STOP 1 mock-up value for value.
+- Test fixtures `apps/api/test/fixtures/*.json` hold REAL stored facts (Imja Tsho; candidate B206), read from Atlas on 2 Oct, with their source in the file.
+
+**D. Candidates page** (`apps/web/src/app/candidates/candidates.ts`): the approved note; filters Inventory and Review with live counts (each given the other filter); cards in two columns from 1100 px, one below; each card: header, `sx-review-card`, "What the scan saw", `sx-review-actions`. States: loading, error with Retry, "No candidates in the review queue", "No candidate matches these filters".
+
+**E. Limits and coverage** (`apps/web/src/app/observation-coverage/coverage.ts`, route `/coverage`, six sections). Live parts from `GET /api/coverage` (`apps/api/src/services/coverage.service.ts`); fixed facts from `apps/web/public/reference/discovery-coverage.json`, built by `node scripts/reference/build-discovery-coverage.mjs` from `runs/discovery/reclass-v050.json`, `report-v040.json`, `imja-v050-queue.json` and `purepu-v050.json` (each named in the file with its SHA-256). Re-run the script if those reports change.
+- Found while building: the scan's locating check finds all 46 Imja GLO lakes ("located"); the 13 of the recall figure are lakes whose body was located but never showed open water in enough years ("not re-found"). The page and `docs/pitch-numbers.md` 13.4 keep the two words apart. For Purepu only "located" exists (22 of 23); no recall figure has been computed there.
+- The reason each of the 13 was not re-found is quoted from this file (lines 532–543 and 694–699), not derived; the date counts beside it are the 0.5.0 ones from the reclassification report.
+- Landing page: link under "What Sachet does not do"; the landing map now draws inventory lakes only.
+
+**F. Read-only mode**
+- `apps/api/src/http/reviewGuard.ts`, mounted in `apps/api/src/app.ts` before the body parser: every request under `/api` that is not GET, HEAD or OPTIONS needs the header `X-Sachet-Review-Password` (name in `packages/shared/src/review.ts`), compared in constant time. `REVIEW_PASSWORD` unset: 403 `read_only` for every action. Missing or wrong: 401. After 10 wrong passwords in a minute from one address: 429 for that minute.
+- **To set it:** add `REVIEW_PASSWORD=<at least 8 characters; plain letters, digits and punctuation>` to `apps/api/.env` and restart the API. It is not set today, so the deployed state is "View only, no actions accepted".
+- Viewer: `apps/web/src/app/core/review-access.ts` (holds the typed password in memory only; an interceptor adds it to non-read requests to `/api/` and to nothing else; a 401 or 403 on an action drops it) and `apps/web/src/app/shared/review-lock.ts` (the top-bar control). Without it every action button is disabled, including "Measure this date".
+- **When the viewer is public, serve it over HTTPS:** the password travels in a request header.
+- Checked against the running API, both modes, with direct requests (transcripts `runs/phase3-screenshots/direct-requests-mode1.txt` and `-mode2.txt`, git-ignored; repeated by `apps/api/test/review-guard.test.ts` on a real HTTP server with the in-memory database): no password set → every write 403; throwaway password set for that one process → 401 without it and with a wrong one, 401 with the right one in the query string, 204 for unlock with the right one. The B206 candidate was PENDING with 1 review before and after.
+
+**Other changes**
+- `docs/pitch-numbers.md`: new section 13 (review queue, tier thresholds, the 24 against the 14, coverage facts, read-only mode); 4.3 and 4.4 no longer say "dry run only". `apps/api/test/discovery-coverage.test.ts` keeps section 13, the reference file and the rule files in step, and checks the new pages for excluded words.
+- `README.md`: review endpoints, cards, read-only mode.
+- Top bar: "Last monitoring run / No scheduled monitoring run yet" became "Scheduled runs / none yet" and "Latest measurement stored" became "Latest stored" (the full text is in the tooltips). With the review control the old labels overflowed the bar at 1440 and 1280.
+- "Will burst" wording replaced in five places by "says nothing about whether or when a lake might drain". Negated uses of "forecast" and "predict" on earlier pages (sidebar, Overview, lake page, Methods, the Purepu headline sentence) are left as they are (asked at STOP 3). Also asked at STOP 3: whether the D9 reason should be one string; today a candidate that neither GLO nor the registry maps would read "large water body; …" instead of "large lake; …" (no such candidate is Medium today).
+- Methods & sources: the "14 of 47" sentence now names its window (the GLO comparison, 2017–2024) and links to Limits and coverage.
+- Lake page: the review card under the head card; review actions under each open flag; a one-column layout below 800 px (before, its two-column sections were squeezed on a phone).
+- `scripts/dev/screenshot.mjs`: a `type:<css>=<text>` action (the text is not printed).
+
+**How to run it here**
+- API: `cd apps\api && fnm exec --using=24.21.0 cmd /c "set PORT=3099&& set NODE_OPTIONS=--import=file:///<path>/dns-public.mjs&& npx tsx --env-file-if-exists=.env src/server.ts"`. Use this form, not `npm run dev`, while tests or a typecheck run: `tsx watch` restarts the API when `packages/shared/dist` is rebuilt, and a stopped watcher's child can come back and take the port.
+- Viewer: as before (`set API_PORT=3099&& npx ng serve --port 4200`). **After `packages/shared` changes, delete `apps/web/.angular/cache` before starting it:** the dev server otherwise serves a stale copy of `@sachet/shared` and the page stays blank ("does not provide an export named …").
+- Screenshots: `runs/phase3-screenshots/` (git-ignored): Candidates, Review queue and Limits and coverage at 1440, 1280 and 390; view-only with no password, view-only with a password set, the unlock panel, and unlocked with an action form open (nothing was submitted); Imja Tsho's page at 1440 (unlocked) and at 390 (scene imagery blocked, so no further Earth Engine request).
+
+**Known limits of this phase**
+- Tiers are provisional and uncalibrated; two thresholds are new (large from 0.1 km²; separability met from half of the clear dates).
+- The NDWI open-water check exists for 16 of the 40 candidates; glacier contact is not assessed for registry lakes.
+- The password is one shared secret, not user accounts; the reviewer's name is free text. Wrong tries are counted per address as the API sees it (behind one proxy that is one address).
+- A candidate card has no map: it gives the centre coordinates and the scene IDs. The outlines are stored with the candidate's observations.
+- The lake page's phone layout is new and was checked at 390 px only for overflow.
+
+**Next:** the maintainer's approval at STOP 3, then commit "Phase 3: review system" and push. Then Phase 4 from `docs/roadmap.md` (check first whether the newer roadmap has landed).
+
+### STOP 3 approved (2 Oct): Phase 3 is finished, committed as "Phase 3: review system" and pushed
+- **Approved as reported.** The maintainer's answers:
+  - **B416 note:** kept as stored. No correcting note is needed.
+  - **D9 reason, two strings on purpose:** "large lake; growth can't be assessed from the available clear images" for registry lakes and for candidates at lakes GLO maps; "large water body; …" for a candidate that neither GLO nor the registry maps (`apps/api/src/analysis/reviewTiers.ts`, the `noun`). Do not merge them.
+  - **Negated "forecast" and "predict":** left as they are for now. **In the Phase 5 audit, list every instance so the maintainer can decide page by page.**
+- **Starting list for that audit** (viewer only; `grep -rni "forecast\|predict" apps/web/src`, 2 Oct; run it again in Phase 5, because lines move):
+  - `app/app.html`, sidebar note on every page: "Screening only — lakes are flagged for review by people, not forecast."
+  - `app/core/format.ts`, `SCOPE_STATEMENT`, shown on Overview and on Methods & sources: "Sachet does not forecast outbursts or their timing, …"
+  - `app/overview/overview.html`, twice: "Open change signals, not forecasts" and "Not a forecast."
+  - `app/lake-detail/lake-detail.html`, growth-rate box: "A signal for review, not a forecast."
+  - `app/methods/methods.ts`, source list: "Kahn et al. (2026) … Lake growth does not predict which lake bursts; …"
+  - `app/landing/landing.html` and `app/purepu/purepu.html`: the Purepu headline sentence, "… not a flood forecast or timing prediction." (the approved pitch sentence, `docs/pitch-numbers.md` section 10).
+- **Related wording to show in the same audit** (none of it is a claim by Sachet): "DHM's in-situ early-warning sensors" in `SCOPE_STATEMENT` (it describes DHM's sensors, as `CLAUDE.md` does); the ICIMOD report title "Potentially dangerous glacial lakes …" on Methods & sources (quoted as published); "HI-RISK" on the Purepu page (the name of the publisher). "Outburst" appears in the Rasuwa sentence and in the lake page's limits box; it is not on the excluded list.
+- The pages and components added in Phase 3 use none of these words (grep, 2 Oct); `apps/api/test/discovery-coverage.test.ts` checks six of those files on every test run.
+- **Still open after Phase 3:** `REVIEW_PASSWORD` is not set (the viewer is view-only until it is); the possibly unmapped water next to B115/B401 and east of B206 (above); the landing-map wait noted in Phase 2; the newer roadmap had not landed in `docs/roadmap.md` on 2 Oct.
+
+**Next:** Phase 4 from `docs/roadmap.md`, in a new session. Read `CLAUDE.md` and this file first, and check `git log -- docs/roadmap.md` for the newer roadmap before quoting Phase 4.

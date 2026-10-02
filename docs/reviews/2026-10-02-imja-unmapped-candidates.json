@@ -1,0 +1,116 @@
+{
+  "title": "Imja test area: the five unmapped candidates of discovery-scan 0.5.0",
+  "reviewer": "Kushal",
+  "reviewedAt": "2026-10-02",
+  "about": "Each note keeps its findings apart and labelled: the spectral finding of the 30 Sep 2026 diagnostic; where one exists, an earlier chip remark of 30 Sep 2026 recorded in docs/HANDOVER.md (not the reviewer's finding); and the reviewer's own by-eye finding of 2 Oct 2026, in the reviewer's words. Approved by the reviewer on 2 Oct 2026 before it was written.",
+  "sources": [
+    {
+      "name": "Spectral diagnostic of 30 Sep 2026",
+      "ref": "docs/HANDOVER.md, section \"Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates vs GLO lakes (no rule changed)\"",
+      "file": "runs/discovery/spectral-diagnostic/spectral.json"
+    },
+    {
+      "name": "Review pack of 30 Sep 2026: chips 1 km across, natural colour (B4/B3/B2) and false colour (B12/B8/B4), with a Copernicus Browser link per date and a Google Maps link",
+      "ref": "runs/discovery/review-pack/README.md",
+      "file": "runs/discovery/review-pack/pack.json"
+    },
+    {
+      "name": "Reviewer's by-eye check of 2 Oct 2026",
+      "ref": "The reviewer's messages of 2 Oct 2026: \"I have now checked the review-pack chips by eye.\" For B416, the nearby lake was seen in the wider view opened from the review pack's Copernicus Browser link (the reviewer's answer of 2 Oct 2026)."
+    }
+  ],
+  "notes": [
+    {
+      "bodyId": "B195",
+      "bodyKey": "8846744f321d54c9",
+      "text": "Snow or ice, not open water.\nSpectral finding (diagnostic of 30 Sep 2026): inside the outline, 8 May 2019 reads as dirty or wet snow, firn, or ice with debris (mean NDWI -0.004) and 5 Sep 2025 as shaded snow or ice (mean NDWI 0.201). GLO-mapped lakes measured the same way: 0.154 to 1.000.\nReviewer's finding (Kushal, 2 Oct 2026): By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice.\nLimits: two dates were checked. Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra.",
+      "spectral": [
+        { "date": "2019-05-08", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": -0.004 },
+        { "date": "2025-09-05", "class": "shaded snow or ice", "meanNdwi": 0.201 }
+      ],
+      "byEye": {
+        "date": "2026-10-02",
+        "statements": ["By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice."]
+      }
+    },
+    {
+      "bodyId": "B416",
+      "bodyKey": "fd76f5b0f6f2e602",
+      "text": "Snow or ice, not open water.\nSpectral finding (diagnostic of 30 Sep 2026): inside the outline, shaded snow or ice on both dates, 5 Oct 2019 (mean NDWI 0.180) and 28 Sep 2025 (mean NDWI 0.111). GLO-mapped lakes measured the same way: 0.154 to 1.000.\nReviewer's finding (Kushal, 2 Oct 2026): By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice. In false colour, a dark navy-blue lake is visible about 1.8 km to the west-south-west, at about 27.975455, 86.736954, outside the candidate's outline and outside the scanned tile. Seen in the wider view opened from the review pack's Copernicus Browser link, not in the 1 km chip. It looks like open water, unlike the surface inside the outline.\nLimits: two dates were checked. Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra.",
+      "spectral": [
+        { "date": "2019-10-05", "class": "shaded snow or ice", "meanNdwi": 0.180 },
+        { "date": "2025-09-28", "class": "shaded snow or ice", "meanNdwi": 0.111 }
+      ],
+      "byEye": {
+        "date": "2026-10-02",
+        "statements": [
+          "By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice.",
+          "In false colour, a dark navy-blue lake is visible about 1.8 km to the west-south-west, at about 27.975455, 86.736954, outside the candidate's outline and outside the scanned tile. Seen in the wider view opened from the review pack's Copernicus Browser link, not in the 1 km chip.",
+          "It looks like open water, unlike the surface inside the outline."
+        ],
+        "nearbyWater": { "lat": 27.975455, "lon": 86.736954, "seenIn": "the wider view opened from the review pack's Copernicus Browser link", "insideScannedTile": false }
+      }
+    },
+    {
+      "bodyId": "B206",
+      "bodyKey": "e315d65eb7cee1f3",
+      "text": "Snow or ice, not open water.\nSpectral finding (diagnostic of 30 Sep 2026): inside the outline, dirty or wet snow, firn, or ice with debris on both dates, 16 Jul 2023 (mean NDWI 0.058) and 25 Jun 2025 (mean NDWI 0.067). GLO-mapped lakes measured the same way: 0.154 to 1.000.\nSpatial check (same diagnostic, offline): the outline does not overlap the mapped lake GLO_86.9105_27.82084; it is 341 to 352 m from Sachet's outlines of that lake.\nEarlier remark (chip review of 30 Sep 2026, recorded in HANDOVER.md; not the reviewer's finding): \"In the chips it is a grey patch in a snowfield, next to a larger unmapped teal feature to the east, which is also not near-black in false colour.\"\nReviewer's finding (Kushal, 2 Oct 2026): By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice. In false colour, a small dark navy-blue water body is visible nearby, at about 27.820703, 86.910345, outside the candidate's outline. It looks like open water, unlike the surface inside the outline.\nLimits: two dates were checked. Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra.",
+      "spectral": [
+        { "date": "2023-07-16", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": 0.058 },
+        { "date": "2025-06-25", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": 0.067 }
+      ],
+      "earlierRemark": {
+        "date": "2026-09-30",
+        "by": "chip review of 30 Sep 2026; not the reviewer's finding",
+        "recordedIn": "docs/HANDOVER.md:892-893",
+        "text": "In the chips it is a grey patch in a snowfield, next to a larger unmapped teal feature to the east, which is also not near-black in false colour."
+      },
+      "byEye": {
+        "date": "2026-10-02",
+        "statements": [
+          "By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice.",
+          "In false colour, a small dark navy-blue water body is visible nearby, at about 27.820703, 86.910345, outside the candidate's outline. It looks like open water, unlike the surface inside the outline."
+        ],
+        "nearbyWater": { "lat": 27.820703, "lon": 86.910345, "insideScannedTile": true }
+      }
+    },
+    {
+      "bodyId": "B115",
+      "bodyKey": "c1e7481406a8be67",
+      "text": "Snow or ice, not open water.\nSpectral finding (diagnostic of 30 Sep 2026): inside the outline, dirty or wet snow, firn, or ice with debris on both dates, 9 Oct 2020 (mean NDWI 0.062) and 25 Aug 2022 (mean NDWI 0.069). GLO-mapped lakes measured the same way: 0.154 to 1.000.\nEarlier remark (chip review of 30 Sep 2026, recorded in HANDOVER.md; not the reviewer's finding): \"In the review-pack chips, B115/B401 lie along the edge of a larger unmapped blue-green feature.\"\nReviewer's finding (Kushal, 2 Oct 2026): By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice.\nLimits: two dates were checked. Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra.",
+      "spectral": [
+        { "date": "2020-10-09", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": 0.062 },
+        { "date": "2022-08-25", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": 0.069 }
+      ],
+      "earlierRemark": {
+        "date": "2026-09-30",
+        "by": "chip review of 30 Sep 2026; not the reviewer's finding",
+        "recordedIn": "docs/HANDOVER.md:852-853",
+        "text": "In the review-pack chips, B115/B401 lie along the edge of a larger unmapped blue-green feature."
+      },
+      "byEye": {
+        "date": "2026-10-02",
+        "statements": ["By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice."]
+      }
+    },
+    {
+      "bodyId": "B401",
+      "bodyKey": "c56abb223ef5176c",
+      "text": "Snow or ice, not open water.\nSpectral finding (diagnostic of 30 Sep 2026): inside the outline, dirty or wet snow, firn, or ice with debris on both dates, 9 Oct 2020 (mean NDWI 0.090) and 25 Aug 2022 (mean NDWI 0.087). GLO-mapped lakes measured the same way: 0.154 to 1.000.\nEarlier remark (chip review of 30 Sep 2026, recorded in HANDOVER.md; not the reviewer's finding): \"In the review-pack chips, B115/B401 lie along the edge of a larger unmapped blue-green feature.\"\nReviewer's finding (Kushal, 2 Oct 2026): By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice.\nLimits: two dates were checked. Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra.",
+      "spectral": [
+        { "date": "2020-10-09", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": 0.090 },
+        { "date": "2022-08-25", "class": "dirty or wet snow, firn, or ice with debris", "meanNdwi": 0.087 }
+      ],
+      "earlierRemark": {
+        "date": "2026-09-30",
+        "by": "chip review of 30 Sep 2026; not the reviewer's finding",
+        "recordedIn": "docs/HANDOVER.md:852-853",
+        "text": "In the review-pack chips, B115/B401 lie along the edge of a larger unmapped blue-green feature."
+      },
+      "byEye": {
+        "date": "2026-10-02",
+        "statements": ["By eye (false colour, B12/B8/B4): no lake inside the outline; the surface inside it does not look like open water, more like snow or ice."]
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ export const routes: Routes = [
   { path: 'lakes/:lakeId', title: 'Lake · Sachet', loadComponent: () => import('./lake-detail/lake-detail').then((m) => m.LakeDetail) },
   { path: 'review', title: 'Review queue · Sachet', loadComponent: () => import('./review/review').then((m) => m.Review) },
   { path: 'candidates', title: 'Candidates · Sachet', loadComponent: () => import('./candidates/candidates').then((m) => m.Candidates) },
-  { path: 'coverage', title: 'Coverage · Sachet', loadComponent: () => import('./observation-coverage/coverage').then((m) => m.Coverage) },
+  { path: 'coverage', title: 'Limits and coverage · Sachet', loadComponent: () => import('./observation-coverage/coverage').then((m) => m.Coverage) },
   { path: 'methods', title: 'Methods & sources · Sachet', loadComponent: () => import('./methods/methods').then((m) => m.Methods) },
   { path: '**', redirectTo: '' },
 ];

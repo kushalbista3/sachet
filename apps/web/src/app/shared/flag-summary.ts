@@ -79,7 +79,7 @@ export class FlagSummary {
         `Each year's ${window} median area is one point. A year counts only with at least ${t['minScenesPerSeasonYear']} usable scenes, at least ${Math.round((t['minExactShare'] ?? 0) * 100)}% of them exact (not lower bounds). ` +
         `Over a ${t['sustainedYears']}-year window, at least ${t['sustainedMinYearsWithData']} such years are needed. The slope is the Theil–Sen median of pairwise slopes; its 95% interval comes from resampling whole years (${t['bootstrapResamples']} resamples, fixed seed). ` +
         `A flag needs a slope of at least ${Math.round((t['sustainedMinRelRatePerYear'] ?? 0) * 100)}% of the lake's area per year and at least ${t['sustainedMinAbsRateKm2']} km² per year, with the interval above zero. ` +
-        `Growth is a signal for review; it does not say whether or when a lake will burst.`,
+        `Growth is a signal for review. It says nothing about whether or when a lake might drain.`,
     };
   });
 }

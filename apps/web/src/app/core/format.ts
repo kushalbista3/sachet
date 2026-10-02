@@ -29,6 +29,20 @@ export function km2(m2: number | null | undefined, digits = 4): string {
   return m2 == null ? '—' : (m2 / 1e6).toFixed(digits);
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "18 Sep 2026" from a UTC date or date-time string. */
+export function shortDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${d} ${SHORT_MONTHS[(m ?? 1) - 1]} ${y}`;
+}
+
+/** An area in km² as the review cards print it: two decimals from 1 km², three below. */
+export function areaKm2(m2: number): string {
+  return m2 >= 1e6 ? (m2 / 1e6).toFixed(2) : (m2 / 1e6).toFixed(3);
+}
+
 export function pct(f: number | null | undefined): string {
   return f == null ? 'n/a' : `${(f * 100).toFixed(1)}%`;
 }

@@ -62,6 +62,15 @@ function judge(o: Obs, all: Obs[], p: GrowthParams, kind: 'jump' | 'loss') {
 }
 
 /**
+ * One observation against the lake's own same-season history: the sudden-jump comparison itself,
+ * without the confirmation by later observations (used by the review cards, never to flag).
+ */
+export function sameSeasonJump(o: Obs, all: Obs[], p: GrowthParams): { state: 'insufficient' | 'within' | 'beyond'; baseline: number; reference: Obs | null } {
+  const j = judge(o, all, p, 'jump');
+  return { state: j.state === 'beyond' ? 'beyond' : j.state === 'insufficient' ? 'insufficient' : 'within', baseline: j.base.length, reference: j.ref ?? null };
+}
+
+/**
  * Sudden jump / loss: `confirmObservations` consecutive observations beyond the same-season
  * range (within confirmWithinDays of each other), where the observation before was within
  * range. For loss, lower bounds are skipped (neither evidence nor a break).

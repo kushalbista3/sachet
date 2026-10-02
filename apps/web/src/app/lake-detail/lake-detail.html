@@ -53,9 +53,21 @@
         <label>Sentinel-2 acquisition date (UTC)
           <input type="date" [max]="today" [value]="date()" (input)="onDate($event)" required />
         </label>
-        <button type="submit" class="primary" [disabled]="busy() || !date()">{{ busy() ? 'Measuring…' : 'Measure this date' }}</button>
+        <button type="submit" class="primary" [disabled]="busy() || !date() || !access.unlocked()">{{ busy() ? 'Measuring…' : 'Measure this date' }}</button>
+        @if (!access.unlocked()) { <span class="locked small"><sx-icon name="lock" [size]="13" />View only: unlock review to act. Measuring a date asks Earth Engine and stores a record.</span> }
         @if (notice()) { <p class="small text-slate notice">{{ notice() }}</p> }
       </form>
+    </section>
+
+    <section class="card">
+      <h2>Review card</h2>
+      @if (cardError()) {
+        <sx-error-state title="Review card unavailable" [message]="cardError()!" [retryable]="true" (retry)="loadCard()" />
+      } @else if (card(); as c) {
+        <sx-review-card [card]="c" />
+      } @else {
+        <sx-skeleton [widths]="['30%', '90%', '90%', '60%']" [height]="14" />
+      }
     </section>
 
     <section class="card history">
@@ -111,7 +123,7 @@
     <div class="grid two">
       <section class="card">
         <h2>Flagged for review</h2>
-        <p class="small text-slate">Change signals for a person to check. Growth does not say whether or when a lake will burst, and nothing is alerted automatically.</p>
+        <p class="small text-slate">Change signals for a person to check. Growth says nothing about whether or when a lake might drain, and nothing is issued automatically.</p>
         @if (flagsError()) {
           <sx-error-state title="Flags unavailable" [message]="flagsError()!" />
         } @else if (flagItems() === null) {
@@ -120,7 +132,10 @@
           @if (flagItems()!.length === 0) {
             <sx-empty-state title="No change signals for this lake" icon="flag"><p>No open flag under the current rule set.</p></sx-empty-state>
           }
-          @for (f of flagItems(); track f._id) { <app-flag-record [flag]="f" [points]="series() ?? []" /> }
+          @for (v of flagViews(); track v.flag._id) {
+            <app-flag-record [flag]="v.flag" [points]="series() ?? []" />
+            <sx-review-actions [target]="v.target" [reviews]="v.flag.reviews ?? []" (recorded)="loadFlags(); loadCard()" />
+          }
           @if (pastFlags().length) {
             <details class="past">
               <summary>Earlier flags ({{ pastFlags().length }}), kept for the audit trail</summary>

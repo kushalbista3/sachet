@@ -1,3 +1,5 @@
+import type { Review } from '@sachet/shared';
+
 /** A growth flag as served by GET /api/lakes/:id/flags (evidence depends on the flag type). */
 export interface SustainedYear {
   year: number;
@@ -31,6 +33,8 @@ export interface Flag {
   createdAt?: string;
   supersededAt?: string | null;
   supersededByRuleSet?: string | null;
+  /** Review records of this flag, oldest first (a review names a flag by its content, so it survives a growth run). */
+  reviews?: Review[];
 }
 
 export interface FlagsResponse {

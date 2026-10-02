@@ -19,7 +19,10 @@ import { Icon } from '../shared/icon';
       <dt>Review status</dt>
       <dd>
         @switch (flag().status) {
-          @case ('flagged_for_review') { <span class="st"><sx-icon name="clock" [size]="13" />Not reviewed yet</span> <span class="text-slate">No review has been recorded for this flag.</span> }
+          @case ('flagged_for_review') {
+            @if (flag().reviews?.length; as n) { <span class="st"><sx-icon name="file-text" [size]="13" />{{ n }} review {{ n === 1 ? 'record' : 'records' }}</span> <span class="text-slate">The flag stays open. A review is a record; it does not change the flag or its evidence.</span> }
+            @else { <span class="st"><sx-icon name="clock" [size]="13" />Not reviewed yet</span> <span class="text-slate">No review has been recorded for this flag.</span> }
+          }
           @case ('reviewed') { <span class="st"><sx-icon name="badge-check" [size]="13" />Reviewed</span> }
           @case ('superseded') { <span class="st"><sx-icon name="archive" [size]="13" />Superseded</span> <span class="text-slate">by rule set <code>{{ flag().supersededByRuleSet }}</code> on <time>{{ flag().supersededAt | date: 'yyyy-MM-dd' : 'UTC' }}</time></span> }
         }

@@ -14,6 +14,7 @@ import { DiscoveryDateModel } from '../models/discoveryDate.model.js';
 import { DiscoveryScanModel } from '../models/discoveryScan.model.js';
 import { LakeModel } from '../models/lake.model.js';
 import { DISCOVERY_CONFIG, DISCOVERY_PARAMS, gloMatch } from './discovery.service.js';
+import { scanDateRecordIds } from './discoveryRows.js';
 
 type Cfg = Record<string, { value: unknown } | undefined>;
 const polys = (g: LakeGeometry) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates) as unknown as number[][][][];
@@ -40,7 +41,7 @@ export interface ReclassifyOptions {
 }
 
 export async function reclassifyScan(o: ReclassifyOptions) {
-  const scan = await DiscoveryScanModel.findById(o.scanId).lean() as unknown as { _id: unknown; tileId: string; configVersion: string; config: Cfg; bodies: { followed: { id: string; bodyKey: string }[]; removed: { bodyId: string; removedBy: string; detail?: { filters?: { name: string; value: unknown }[] } }[]; locatingCheck: { glo: { lakes: { gloId: string; lon: number; lat: number; maxAreaKm2: number }[] } } }; candidates: { bodyId: string; type: string; inventory: string; facts: BodyFacts; glo: unknown }[] } | null;
+  const scan = await DiscoveryScanModel.findById(o.scanId).lean() as unknown as { _id: unknown; tileId: string; configVersion: string; config: Cfg; finishedAt: Date | null; bodies: { followed: { id: string; bodyKey: string }[]; removed: { bodyId: string; removedBy: string; detail?: { filters?: { name: string; value: unknown }[] } }[]; locatingCheck: { glo: { lakes: { gloId: string; lon: number; lat: number; maxAreaKm2: number }[] } } }; candidates: { bodyId: string; type: string; inventory: string; facts: BodyFacts; glo: unknown }[] } | null;
   if (!scan) throw new Error(`no scan ${o.scanId}`);
   const cfg: Cfg = o.rules === 'scan' ? scan.config : (DISCOVERY_CONFIG as unknown as Cfg);
   const floor = (cfg['minWaterThreshold']?.value as number | undefined) ?? -Infinity;
@@ -48,11 +49,13 @@ export async function reclassifyScan(o: ReclassifyOptions) {
   const rowsVersion = (scan.config['rowsVersion']?.value as string | undefined) ?? scan.configVersion;
   const p = DISCOVERY_PARAMS;
 
-  // rows of the followed bodies (one record per date for the scan's rows version)
+  // rows of the followed bodies: ONE record per date, the one this scan used. A date computed again
+  // by a later scan under changed inputs has two records; reading both would count it twice.
   const keyOf = new Map(scan.bodies.followed.map((f) => [f.id, f.bodyKey]));
   const keys = new Set(keyOf.values());
   const rowsOf = new Map<string, { date: string; r: Record<string, number | null> }[]>();
-  for await (const d of DiscoveryDateModel.find({ tileId: scan.tileId, recordFormat: 3, discoveryVersion: rowsVersion }, { date: 1, rows: 1 }).lean().cursor()) {
+  const records = await scanDateRecordIds({ tileId: scan.tileId, rowsVersion, finishedAt: scan.finishedAt });
+  for await (const d of DiscoveryDateModel.find({ _id: { $in: records.ids } }, { date: 1, rows: 1 }).lean().cursor()) {
     for (const r of d.rows as unknown as Record<string, number | null & string>[]) {
       const key = r['bodyKey'] as unknown as string;
       if (keys.has(key)) rowsOf.set(key, [...(rowsOf.get(key) ?? []), { date: d.date, r }]);
@@ -103,6 +106,7 @@ export async function reclassifyScan(o: ReclassifyOptions) {
   }
   return {
     scanId: String(scan._id), tileId: scan.tileId, scanVersion: scan.configVersion, rules: o.rules, classificationVersion: o.rules === 'scan' ? scan.configVersion : DISCOVERY_CONFIG.version, rowsVersion,
+    dateRecords: { dates: records.dates, datesWithSeveralRecords: records.datesWithSeveralRecords },
     followed: bodies.length, removedByFilter, candidates: candidates.map(({ removedBy: _r, ...c }) => c),
     recall: recall ? { found: recall.filter((x) => x.found).length, of: recall.length, lakes: recall } : null,
     ...(o.withRemoved ? { removed: bodies.filter((b) => b.removedBy).map((b) => ({ id: b.id, removedBy: b.removedBy, summary: b.summary, iceCoveredExtent: b.iceCoveredExtent })) } : {}),

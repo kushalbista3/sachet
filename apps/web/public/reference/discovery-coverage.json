@@ -1,0 +1,540 @@
+{
+ "builtAt": "2026-10-02T03:37:33.416Z",
+ "note": "Known lakes of the Glacial Lake Observatory (GLO) that Sachet's discovery scan did not re-find or did not locate, in the two test areas scanned so far. Built by scripts/reference/build-discovery-coverage.mjs from existing run reports; nothing is measured here. \"Located\" means a scan body lies within the match distance of the GLO lake's centre; \"re-found\" means that body was flagged for review by the scan, or is a registry lake.",
+ "gloSource": "Rawlins et al. (2025), Glacial Lake Observatory v1.02, doi:10.5281/zenodo.17802333, CC BY 4.0",
+ "rules": "discovery-scan@0.5.0",
+ "sources": [
+  {
+   "file": "runs/discovery/reclass-v050.json",
+   "sha256": "fba621b21924523bdf410f04e9625c4c48ca11c8d9f886b63659a8a9b6f6386b",
+   "what": "Offline reclassification of the Imja scan under discovery-scan 0.5.0: which GLO lakes are re-found (recall), and each removed body with the filter that removed it and its date counts."
+  },
+  {
+   "file": "runs/discovery/report-v040.json",
+   "sha256": "0f308f6165ac6265b951e35b389433cf358939acd6e7192091c50fee42e9eae7",
+   "what": "Analysis of the Imja scan: for each GLO lake, the scan bodies within 200 m of its centre."
+  },
+  {
+   "file": "runs/discovery/imja-v050-queue.json",
+   "sha256": "1e4f0731648244c337aff4618e21a17ae543ec9a7843f2e9be19c94841417319",
+   "what": "The Imja scan that sent its candidates to the review queue (2 Oct 2026): tile, dates, the locating check against GLO."
+  },
+  {
+   "file": "runs/discovery/purepu-v050.json",
+   "sha256": "d9c39e842abdc3c3973affc8fad3921f38e5c750ceebe8a6474fc759e7e9cca0",
+   "what": "The Purepu full-imagery scan (dry run): tile, dates, the locating check against GLO."
+  },
+  {
+   "file": "docs/HANDOVER.md",
+   "lines": "532-543, 694-699",
+   "what": "The recorded reason each lake was not re-found."
+  },
+  {
+   "file": "apps/api/config/discovery.json",
+   "what": "Scan limits (tile size, elevation range, smallest measurable water, decision season)."
+  }
+ ],
+ "limits": {
+  "tileSizeDeg": 0.25,
+  "minElevationM": 3500,
+  "maxElevationM": 5850,
+  "minAreaKm2": 0.01,
+  "decisionSeasonMonths": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "glacierAdjacencyM": 150
+ },
+ "tiles": [
+  {
+   "name": "Imja test area",
+   "tileId": "T86.75E27.75N",
+   "bbox": [
+    86.75,
+    27.75,
+    87,
+    28
+   ],
+   "scanId": "6abf186c8d08c0caa9a555e5",
+   "sentToReview": true,
+   "widthKm": 24.6,
+   "heightKm": 27.8,
+   "datesUsed": 633,
+   "glo": {
+    "minAreaKm2": 0.028,
+    "matchBufferM": 200,
+    "inTile": 46,
+    "located": 46,
+    "refound": 33,
+    "of": 46,
+    "notRefound": [
+     {
+      "gloId": "GLO_86.93415_27.82376",
+      "lon": 86.93415,
+      "lat": 27.82376,
+      "maxAreaKm2": 0.07897,
+      "elevationM": 5173,
+      "reason": "not_separable",
+      "reasonText": "Water and land could not be separated on its clear dates.",
+      "reasonSource": "docs/HANDOVER.md:536-539",
+      "bodies": [
+       {
+        "id": "B71",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 140,
+         "partlyFrozen": 89,
+         "obscured": 189,
+         "notSeparable": 215,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.94233_27.79598",
+      "lon": 86.94233,
+      "lat": 27.79598,
+      "maxAreaKm2": 0.07632,
+      "elevationM": 5037,
+      "reason": "not_separable",
+      "reasonText": "Water and land could not be separated on its clear dates.",
+      "reasonSource": "docs/HANDOVER.md:536-539",
+      "bodies": [
+       {
+        "id": "B45",
+        "distanceM": 0,
+        "removedBy": "not_persistent",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 2,
+         "iceCoveredWinter": 0,
+         "frozen": 116,
+         "partlyFrozen": 131,
+         "obscured": 191,
+         "notSeparable": 193,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.86355_27.75997",
+      "lon": 86.86355,
+      "lat": 27.75997,
+      "maxAreaKm2": 0.06862,
+      "elevationM": 5129,
+      "reason": "not_separable",
+      "reasonText": "Water and land could not be separated on its clear dates.",
+      "reasonSource": "docs/HANDOVER.md:536-539",
+      "bodies": [
+       {
+        "id": "B53",
+        "distanceM": 0,
+        "removedBy": "only_frozen",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 3,
+         "frozen": 197,
+         "partlyFrozen": 65,
+         "obscured": 257,
+         "notSeparable": 111,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.89786_27.88618",
+      "lon": 86.89786,
+      "lat": 27.88618,
+      "maxAreaKm2": 0.05736,
+      "elevationM": 5121,
+      "reason": "not_separable",
+      "reasonText": "Water and land could not be separated on its clear dates.",
+      "reasonSource": "docs/HANDOVER.md:536-539",
+      "bodies": [
+       {
+        "id": "B50",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 103,
+         "partlyFrozen": 112,
+         "obscured": 285,
+         "notSeparable": 133,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.86723_27.91465",
+      "lon": 86.86723,
+      "lat": 27.91465,
+      "maxAreaKm2": 0.02963,
+      "elevationM": 4991,
+      "reason": "not_separable",
+      "reasonText": "Water and land could not be separated on its clear dates.",
+      "reasonSource": "docs/HANDOVER.md:536-539",
+      "bodies": [
+       {
+        "id": "B95",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 51,
+         "partlyFrozen": 128,
+         "obscured": 224,
+         "notSeparable": 230,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.89353_27.90669",
+      "lon": 86.89353,
+      "lat": 27.90669,
+      "maxAreaKm2": 0.06076,
+      "elevationM": 4949,
+      "reason": "merged_body",
+      "reasonText": "Located only as part of one large merged body next to Imja Tsho, which has no water date.",
+      "reasonSource": "docs/HANDOVER.md:540-541",
+      "bodies": [
+       {
+        "id": "B6",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 35,
+         "partlyFrozen": 69,
+         "obscured": 238,
+         "notSeparable": 291,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.90105_27.91115",
+      "lon": 86.90105,
+      "lat": 27.91115,
+      "maxAreaKm2": 0.05935,
+      "elevationM": 4975,
+      "reason": "merged_body",
+      "reasonText": "Located only as part of one large merged body next to Imja Tsho, which has no water date.",
+      "reasonSource": "docs/HANDOVER.md:540-541",
+      "bodies": [
+       {
+        "id": "B6",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 35,
+         "partlyFrozen": 69,
+         "obscured": 238,
+         "notSeparable": 291,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.90625_27.90963",
+      "lon": 86.90625,
+      "lat": 27.90963,
+      "maxAreaKm2": 0.03203,
+      "elevationM": 5004,
+      "reason": "merged_body",
+      "reasonText": "Located only as part of one large merged body next to Imja Tsho, which has no water date.",
+      "reasonSource": "docs/HANDOVER.md:540-541",
+      "bodies": [
+       {
+        "id": "B6",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 35,
+         "partlyFrozen": 69,
+         "obscured": 238,
+         "notSeparable": 291,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       },
+       {
+        "id": "B237",
+        "distanceM": 115,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 36,
+         "partlyFrozen": 49,
+         "obscured": 222,
+         "notSeparable": 297,
+         "noResult": 0,
+         "clearNoWater": 29
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.95857_27.83629",
+      "lon": 86.95857,
+      "lat": 27.83629,
+      "maxAreaKm2": 0.04611,
+      "elevationM": 5503,
+      "reason": "frozen",
+      "reasonText": "Frozen on almost every clear date.",
+      "reasonSource": "docs/HANDOVER.md:542",
+      "bodies": [
+       {
+        "id": "B22",
+        "distanceM": 0,
+        "removedBy": "not_persistent",
+        "yearsWithWater": [
+         2024
+        ],
+        "dates": {
+         "exactSeasonWater": 1,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 407,
+         "partlyFrozen": 8,
+         "obscured": 217,
+         "notSeparable": 0,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       },
+       {
+        "id": "B65",
+        "distanceM": 0,
+        "removedBy": "not_persistent",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 1,
+         "iceCoveredWinter": 0,
+         "frozen": 323,
+         "partlyFrozen": 85,
+         "obscured": 222,
+         "notSeparable": 2,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.82226_27.95",
+      "lon": 86.82226,
+      "lat": 27.95,
+      "maxAreaKm2": 0.06341,
+      "elevationM": 4918,
+      "reason": "no_water_under_current_rules",
+      "reasonText": "An earlier match rested on land counted as water. Under the current zone and threshold floor, the body it was matched through has no water date.",
+      "reasonSource": "docs/HANDOVER.md:532-535, 543",
+      "bodies": [
+       {
+        "id": "B23",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 28,
+         "partlyFrozen": 144,
+         "obscured": 199,
+         "notSeparable": 262,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.81678_27.94078",
+      "lon": 86.81678,
+      "lat": 27.94078,
+      "maxAreaKm2": 0.06117,
+      "elevationM": 4925,
+      "reason": "no_water_under_current_rules",
+      "reasonText": "An earlier match rested on land counted as water. Under the current zone and threshold floor, the body it was matched through has no water date.",
+      "reasonSource": "docs/HANDOVER.md:532-535, 543",
+      "bodies": [
+       {
+        "id": "B23",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 28,
+         "partlyFrozen": 144,
+         "obscured": 199,
+         "notSeparable": 262,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       },
+       {
+        "id": "B58",
+        "distanceM": 0,
+        "removedBy": "only_frozen",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 1,
+         "frozen": 37,
+         "partlyFrozen": 167,
+         "obscured": 197,
+         "notSeparable": 231,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.84394_27.88666",
+      "lon": 86.84394,
+      "lat": 27.88666,
+      "maxAreaKm2": 0.03642,
+      "elevationM": 4670,
+      "reason": "no_water_under_current_rules",
+      "reasonText": "An earlier match rested on land counted as water. Under the current zone and threshold floor, the body it was matched through has no water date.",
+      "reasonSource": "docs/HANDOVER.md:532-535, 543",
+      "bodies": [
+       {
+        "id": "B79",
+        "distanceM": 0,
+        "removedBy": "too_small",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 0,
+         "frozen": 33,
+         "partlyFrozen": 106,
+         "obscured": 224,
+         "notSeparable": 270,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     },
+     {
+      "gloId": "GLO_86.79328_27.89079",
+      "lon": 86.79328,
+      "lat": 27.89079,
+      "maxAreaKm2": 0.03733,
+      "elevationM": 5153,
+      "reason": "winter_only",
+      "reasonText": "Its only water-like dates are in December–April, when the lake is ice-covered. No May–November date is clear, unfrozen and separable.",
+      "reasonSource": "docs/HANDOVER.md:694-699",
+      "bodies": [
+       {
+        "id": "B108",
+        "distanceM": 0,
+        "removedBy": "only_frozen",
+        "yearsWithWater": [],
+        "dates": {
+         "exactSeasonWater": 0,
+         "lowerBoundSeasonWater": 0,
+         "iceCoveredWinter": 14,
+         "frozen": 105,
+         "partlyFrozen": 75,
+         "obscured": 334,
+         "notSeparable": 105,
+         "noResult": 0,
+         "clearNoWater": 0
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Purepu test area",
+   "tileId": "T85.50E28.25N",
+   "bbox": [
+    85.5,
+    28.25,
+    85.75,
+    28.5
+   ],
+   "scanId": "6abdff958131eaeaa9da9dc4",
+   "sentToReview": false,
+   "widthKm": 24.5,
+   "heightKm": 27.8,
+   "datesUsed": 980,
+   "glo": {
+    "minAreaKm2": 0.028,
+    "matchBufferM": 200,
+    "inTile": 23,
+    "located": 22,
+    "notLocated": [
+     {
+      "gloId": "GLO_85.6141_28.39217",
+      "lon": 85.6141,
+      "lat": 28.39217,
+      "maxAreaKm2": 0.03425,
+      "elevationM": 5287
+     }
+    ]
+   }
+  }
+ ]
+}

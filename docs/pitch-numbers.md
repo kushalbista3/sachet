@@ -53,8 +53,8 @@ slips found while assembling it (noted inline).
 |---|---|---|---|---|---|---|
 | 4.1 | **33 of 46** | GLO lakes > 0.028 km² in the Imja tile that discovery-scan 0.5.0 re-finds, screening blind to the inventory | `docs/HANDOVER.md:108-112` — "re-finds 33 of the 46 GLO lakes > 0.028 km²"; `docs/HANDOVER.md:685` (results table) | Using only the discovery pipeline (no lake list given to it), Sachet independently re-locates 33 of 46 known lakes in one test tile | Yes, with the version number stated | **This is the current (0.5.0) number only.** `docs/HANDOVER.md` also contains earlier, now-superseded figures from older scan versions (24/46, 34/46) — do not quote those as current |
 | 4.2 | **13 missed, broken down** | Why the other 13 GLO lakes weren't re-found | `docs/HANDOVER.md:108-112`: separability (5), merged body next to Imja (3), frozen dates (1), land-inflated matches before 0.4.0 (3), one lake with only-winter water (1) | The misses have specific, understood causes — not random noise | Yes | 5+3+1+3+1 = 13, verified |
-| 4.3 | **40 bodies flagged for review, 5 unmapped** | Total review-worthy bodies from the Imja scan, and how many are not in GLO or the registry | `docs/HANDOVER.md:108-112` | Of everything the scan flags, only 5 are genuinely new candidates (not already a known lake) | Yes | Dry run only — nothing was stored as a candidate or sent to review |
-| 4.4 | **5 of 5 unmapped candidates are snow/ice, not open water** | Spectral diagnostic result on the 5 unmapped candidates (B195, B416, B206, B115, B401) | `docs/HANDOVER.md:719-970` ("Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates"), conclusion at `:955-956`: "all five Imja unmapped candidates are snow/ice surfaces…not open water" | **The Imja discovery scan did not discover any new lakes** — every unmapped candidate it flagged turned out, on inspection, to be snow or ice, not water | Yes — but phrase exactly as "found no new lakes," never "found new lakes" | Small sample (5 candidates, 10 observations vs. 22 reference observations, one tile) — `docs/HANDOVER.md:961-967` says explicitly this is "insufficient to freeze or change a rule." No discovery rule was changed by this diagnostic |
+| 4.3 | **40 bodies flagged for review, 5 unmapped** | Total review-worthy bodies from the Imja scan, and how many are not in GLO or the registry | `docs/HANDOVER.md:108-112` | Of everything the scan flags, only 5 are genuinely new candidates (not already a known lake) | Yes | The 30 Sep result was an offline dry run. On 2 Oct 2026 scan `6abf186c8d08c0caa9a555e5` stored the same 40 as review-queue entries (§13.1). Being in the queue means waiting for a person's review, nothing more |
+| 4.4 | **5 of 5 unmapped candidates are snow/ice, not open water** | Spectral diagnostic result on the 5 unmapped candidates (B195, B416, B206, B115, B401) | `docs/HANDOVER.md:719-970` ("Diagnostic (30 Sep): spectra of the 0.5.0 unmapped candidates"), conclusion at `:955-956`: "all five Imja unmapped candidates are snow/ice surfaces…not open water" | **The Imja discovery scan did not discover any new lakes** — every unmapped candidate it flagged turned out, on inspection, to be snow or ice, not water | Yes — but phrase exactly as "found no new lakes," never "found new lakes" | Small sample (5 candidates, 10 observations vs. 22 reference observations, one tile) — `docs/HANDOVER.md:961-967` says explicitly this is "insufficient to freeze or change a rule." No discovery rule was changed by this diagnostic. On 2 Oct 2026 a reviewer also checked the five by eye and recorded a review note on each (§13.1) |
 
 ---
 
@@ -353,3 +353,166 @@ Frame: 4.0 km × 2.0 km, the same for both chips. Lake `GL086925E27898N` (Imja T
   CN1* (Qiao Liu, Amrit Thapa, Jakob Steiner; updated 9 July 2025); Xu et al., *Brief communication: Repeated
   supraglacial lake drainage from the Purepu Glacier system, central Himalaya*, EGUsphere preprint, 2026;
   Kathmandu Post, 11 July 2025.
+
+---
+
+## 13. Review system and coverage page (Phase 3, added 2 Oct 2026)
+
+The review cards (Candidates page, Review queue, each lake's page) and the "Limits and coverage" page
+(`/coverage`) show the numbers below. This section adds no measurement: every value is a stored rule value, a
+count read from Atlas on 2 Oct 2026, or a figure already in a run report or in `docs/HANDOVER.md`.
+
+**Conventions for this section**
+- Counts the pages draw live from Atlas (tier counts, record outcomes, the lakes with no growth rate, the scan
+  table) are given here with their value on 2 Oct 2026. The pages show whatever Atlas holds when they are
+  opened, so those values will move as records are added.
+- Every tier threshold is **provisional and uncalibrated**. A tier is High, Medium or Low with its reasons,
+  never a percentage, and the two tiers are never blended into one value.
+- **Review priority is never called "risk".** It orders a reviewer's attention and says nothing about whether
+  or when a lake might drain. Growth alone never gives High (CLAUDE.md, Kahn et al. 2026).
+
+### 13.1 The review queue (Imja test area)
+
+| # | Number | What it means | Exact source | Plain-language interpretation | Safe to quote publicly? | Caveat |
+|---|---|---|---|---|---|---|
+| 13.1a | **40 candidates in the review queue** (35 at lakes GLO already maps, 5 not in GLO or Sachet's registry), all `STABLE_NEW` | What the Imja scan sent to human review on 2 Oct 2026 | Scan record `6abf186c8d08c0caa9a555e5` (`runs/discovery/imja-v050-queue.json`); body-by-body check against the 30 Sep report: `runs/discovery/imja-v050-queue-check.json`; `docs/HANDOVER.md:1598-1602` | The same 40 water bodies as the 30 Sep offline result (§4.3), now stored as review-queue entries, one per body, with 295 evidence observations | Yes | Being in the queue means waiting for a person, nothing more. 35 of the 40 are lakes GLO already maps |
+| 13.1b | **5 review notes, dated 2 Oct 2026** (B115, B195, B206, B401, B416): snow or ice, not open water | The recorded review of the 5 candidates that neither GLO nor Sachet's registry maps | `docs/reviews/2026-10-02-imja-unmapped-candidates.json`; Atlas `reviews`, 5 records written 2026-10-02T02:58:59Z (`runs/discovery/imja-review-notes-written.json`); `docs/HANDOVER.md:1624-1628` | A reviewer (Kushal) checked the review-pack images by eye on 2 Oct 2026. Each note also carries the spectral finding of 30 Sep 2026 (§4.4), labelled separately | Yes: "A reviewer checked the images and the spectra, and all 5 were snow or ice, not open water" | A note is a record, not a decision: the 5 candidates stay under review. Two dates were checked for each. Sub-pixel water, or a frozen or slush-covered pond, cannot be excluded from spectra |
+
+### 13.2 Review-card tiers (`review-tiers@0.1.0`)
+
+Rule file `apps/api/config/review-tiers.json`; code `apps/api/src/analysis/reviewTiers.ts` (pure, unit-tested in
+`apps/api/test/review-tiers.test.ts`). The API computes each card from stored data; the viewer only draws it.
+
+**Measurement confidence** (how far the stored area record can be relied on). Four checks decide; the NDWI line
+is shown and never counted. High = all four met. Low = the first not met, or fewer than two of the other
+three. Medium = everything else.
+
+| # | Number | What it means | Exact source | Caveat |
+|---|---|---|---|---|
+| 13.2a | **Exact areas in at least 3 different years, at least 3 in each** | Check 1, Observations: May–November open-water areas that are exact (not lower bounds) | `review-tiers.json` `confidence.minYearsWithExact` 3 (from `config/discovery.json` `stable.minYears`) and `minExactPerYear` 3 (from `config/growth.json` `minScenesPerSeasonYear`) | Partial ice cover and records marked invalid are not areas |
+| 13.2b | **At least 4 qualifying years in the last 5 finished seasons; 0.01 km² per year; 2 % of the area per year** | Check 2, Trend: the growth rules can compute a rate, and its 95 % interval either excludes zero or is no wider (half-width) than the smallest rate the rules would flag | `config/growth.json` `sustainedMinYearsWithData` 4, `sustainedYears` 5, `sustainedMinAbsRateKm2` 0.01, `sustainedMinRelRatePerYear` 0.02 (rule set `growth-rules@1.4.0`) | No standard error is stored anywhere: the interval comes from resampling whole years. A stable, well-measured lake meets this check; "no trend" is not low confidence |
+| 13.2c | **Fewer than half of the areas are lower bounds** | Check 3, Lower bounds | `review-tiers.json` `confidence.maxLowerBoundShare` 0.5 (from `config/growth.json` `minExactShare`) | — |
+| 13.2d | **Water and land separated on at least half of the clear dates tried; floor 0.80** | Check 4, Separability: the share of clear May–November dates on which the water/land split succeeded, and the method's own separability floor shown beside the median score | `review-tiers.json` `confidence.minSeparableShare` 0.5 (new, decision D8, 2 Oct 2026); `config/s2-method.json` `thresholds.separabilityFloor` 0.8 | "At least half" is the literal reading of the maintainer's wording, not a calibrated value |
+| 13.2e | **0.341** | The label on a candidate's NDWI open-water check: "weak" when every measured date is below it, "water-like" when every one is at or above it, "mixed" otherwise | `review-tiers.json` `ndwiDiagnostic.openWaterMin`: the lowest mean NDWI among the 19 reference lake observations the 30 Sep 2026 diagnostic classed as clear or turbid water (B118 on 2019-05-18; `docs/HANDOVER.md:803`, classes at `:854-858`) | A label on a diagnostic, not a rule: the diagnostic found no cut that separates the groups with a margin (`docs/HANDOVER.md:895-896`). Measured for 16 of the 40 candidates, 2 dates each; the other 24 read "not measured". It never changes a tier |
+
+**Review priority** (how soon a person should look). Four inputs. "Not assessed", "cannot be assessed" and "not
+enough history" never count as a no. High = growth significant and (large, or visible ice, or above its own
+history). Medium = growth significant alone; or above its own history; or large with visible ice; or large with
+growth that cannot be assessed. Low = everything else.
+
+| # | Number | What it means | Exact source | Caveat |
+|---|---|---|---|---|
+| 13.2f | **Growth: significant** | A registry lake has an open flag under `growth-rules@1.4.0`; a candidate meets the same sustained-growth test on its stored series, or the scan labelled it `EMERGING` | `config/growth.json` (as 13.2b: at least 0.01 km² per year, at least 2 % per year, interval above zero); `config/discovery.json` `emerging` | For a candidate this is display only: no flag is raised or stored. **Growth is a change signal for review; it does not say which lake drains or when** |
+| 13.2g | **Large: from 0.1 km²** | Size: the median exact area of the most recent year with exact areas | `review-tiers.json` `priority.largeMinAreaKm2` 0.1 (new, decision D8, 2 Oct 2026) | A round value chosen by the maintainer, not calibrated |
+| 13.2h | **Visible ice within 150 m** | Glacier contact, scan candidates only: the scan's stored test (perennial snow/ice in at least 1 % of the ring within 150 m) | `config/discovery.json` `glacier.adjacencyM` 150, `minAdjacentShare` 0.01, `perennialIceShare` 0.8 | **Debris-covered ice is not detected** (§5.4), so the negative reads "no visible ice nearby (debris-covered ice is not detected)", never "no glacier contact". Not assessed for registry lakes: the inventory has no glacier field |
+| 13.2i | **More than 10 % above the largest same-season area of earlier years; within 30 days of the same date; at least 5 earlier exact areas** | Own history, same season: the latest exact usable area against the lake's own earlier years, beyond both uncertainties | `config/growth.json` `jumpMinRelative` 0.1, `seasonWindowDays` 30, `minSeasonalBaseline` 5 | The growth rules' own sudden-increase comparison, without its confirmation by later observations; used on a card only, never to flag |
+
+**Tier counts on 2 Oct 2026** (Atlas; drawn live on the pages; first read `docs/HANDOVER.md:1559`, read again
+after the build with the same result):
+
+| | High | Medium | Low |
+|---|--:|--:|--:|
+| Measurement confidence, 47 lakes | 17 | 19 | 11 |
+| Measurement confidence, 40 candidates | 8 | 8 | 24 |
+| Review priority, 47 lakes | 4 | 18 | 25 |
+| Review priority, 40 candidates | 2 | 4 | 34 |
+
+- Imja Tsho is High on both. All 5 candidates that neither GLO nor the registry maps are Low on both.
+- The 4 High-priority lakes are the 4 with an open flag. The 18 Medium lakes are all "large lake; growth can't
+  be assessed from the available clear images".
+- **Not for the pitch:** these are counts of provisional tiers, not findings. Do not quote them as results.
+
+### 13.3 "No growth rate under the 2021–2025 rule": 24 lakes, and why that is not the GLO comparison's 14
+
+| # | Number | What it means | Exact source | Plain-language interpretation | Safe to quote publicly? | Caveat |
+|---|---|---|---|---|---|---|
+| 13.3a | **24 of 47 lakes have no growth rate under the 2021–2025 rule** | Lakes for which `growth-rules@1.4.0` cannot compute a rate today: fewer than 4 qualifying years among the last 5 finished May–November seasons (2021–2025) | Atlas, 2 Oct 2026, `GET /api/coverage` (`apps/api/src/services/coverage.service.ts`): 7 lakes whose every area is near the resolution limit, and 17 with fewer than 4 qualifying years (years with mostly lower bounds, with fewer than 3 usable areas, or with none) | For about half of the registry the stored record cannot say whether the lake is growing under the rule that raises flags | Yes, only with the words "under the 2021–2025 rule" | **Never shorten to "24 can't be computed"**, and never set beside the 14 of §3.3 without the windows. The cards and the coverage page always say "no growth rate under the 2021–2025 rule" |
+| 13.3b | **24 = 14 + 10** | The 14 lakes of the GLO comparison (§3.3) have no rate in either window. 10 more have at least 4 qualifying years in the eight years 2017–2024 but fewer than 4 in the five years 2021–2025 | The 14: `apps/web/public/reference/glo-comparison.json` rows with verdict "insufficient Sachet years". The 24: Atlas, as 13.3a. All 14 are among the 24. The other 10: `GL085630E28162N`, `GL086371E28238N`, `GL086500E28033N`, `GL086612E27779N` (Lumding), `GL086917E27832N`, `GL086928E27850N`, `GL086958E27755N` (Chamlang), `GL087095E27829N`, `GL087563E28178N`, `GL088019E27928N` | Both use the same test for a qualifying year (at least 3 usable scenes, at least half of them exact) and the same minimum of 4 qualifying years. Only the window differs: the growth rule looks at the last five finished seasons, the comparison at eight years | Yes, as an explanation | The landing-page sentence "14 can't be computed yet" is about the GLO comparison (2017–2024) and stays true as written |
+
+### 13.4 "Limits and coverage" page
+
+The page's fixed facts come from `apps/web/public/reference/discovery-coverage.json`, built by
+`scripts/reference/build-discovery-coverage.mjs` from run reports that already exist (each named in the file
+with its SHA-256). `apps/api/test/discovery-coverage.test.ts` keeps the file and this section in step.
+
+| # | Number | What it means | Exact source | Plain-language interpretation | Safe to quote publicly? | Caveat |
+|---|---|---|---|---|---|---|
+| 13.4a | **2 test areas; each a quarter-degree tile, about 25 × 28 km** | Everywhere Sachet has searched for unmapped water: tile `T86.75E27.75N` (Imja test area) and tile `T85.50E28.25N` (Purepu test area) | `apps/api/config/discovery.json` `tileSizeDeg` 0.25 ("about 25 × 28 km"); Atlas `discovery_scans`. Derived size at each tile's middle latitude, on a sphere of the Earth's mean radius: 24.6 × 27.8 km (Imja) and 24.5 × 27.8 km (Purepu) | Two small areas. Nothing else has been searched | Yes | **Never imply the region has been screened.** Only the Imja scan sent candidates to review; both Purepu scans were test runs and nothing from them is in the queue |
+| 13.4b | **3,500 m and 5,850 m** | The scan looks only above 3,500 m, and does not follow water bodies whose mean elevation is above 5,850 m | `config/discovery.json` `minElevationM` 3500 (Copernicus DEM GLO-30) and `maxElevationM` 5850 | Lower and higher ground is not searched | Yes | The ceiling comes from one tile (the highest GLO lake there at 5,534 m plus a margin), as the config says |
+| 13.4c | **0.01 km²** | The smallest water the scan treats as measurable (100 pixels at 10 m) | `config/discovery.json` `minAreaM2` 10000 | Smaller ponds are not followed | Yes | The recall figures use a different floor: GLO lakes larger than 0.028 km² (§4.1) |
+| 13.4d | **May–November** | The only months that count for any decision, in the scan and in the lake measurements | `config/discovery.json` `decisionSeasonMonths` [5–11]; `config/timeseries.json` `seasonMonths` | December–April water is ice-covered extent and decides nothing | Yes | — |
+| 13.4e | **33 of 46 re-found; 13 not; all 46 located** | GLO lakes larger than 0.028 km² in the Imja test area: located = a scan body lies at the lake; re-found = that body was flagged for review or is a registry lake | §4.1, §4.2; `runs/discovery/reclass-v050.json` `recall`; locating check of scan `6abf186c8d08c0caa9a555e5` (46 in tile, 46 found) | The scan put a body on every one of the 46, and for 13 of them it never observed open water there | Yes, with the version (`discovery-scan@0.5.0`) | "Located" is not "re-found": do not quote 46 of 46 as recall |
+| 13.4f | **22 of 23 located; 1 not** | GLO lakes larger than 0.028 km² in the Purepu test area with a scan body at the lake | `runs/discovery/purepu-v050.json` `locatingCheck.glo` (scan `6abdff958131eaeaa9da9dc4`): in tile 23, found 22; not located `GLO_85.6141_28.39217` (0.03425 km², 5,287 m) | One known lake there was not found by the locating step at all | Yes, as "located" | **How many of the 22 were flagged for review has not been counted for this tile, so there is no Purepu recall figure.** Both Purepu scans were dry runs |
+
+**The 13 GLO lakes not re-found in the Imja test area.** Areas are GLO's largest yearly area 2017–2024, in km² as
+in the file and (in brackets) as the page prints them. Counts are dates out of the 633 used, for the scan body at
+the lake's centre, under `discovery-scan@0.5.0` (`runs/discovery/reclass-v050.json`); which body lies at which
+lake is from `runs/discovery/report-v040.json`. **The reason is the one recorded in `docs/HANDOVER.md` when the
+scan was analysed; it is quoted, not derived.**
+
+| GLO lake | Largest area, km² | Elevation, m | Body at its centre (removed as) | What the stored rows show | Recorded reason |
+|---|---|--:|---|---|---|
+| `GLO_86.93415_27.82376` | 0.07897 (0.079) | 5,173 | B71 (too small) | B71: 215 not separable, 140 frozen, 89 partly frozen, 189 obscured | Water and land could not be separated on its clear dates. `docs/HANDOVER.md:536-539` |
+| `GLO_86.94233_27.79598` | 0.07632 (0.076) | 5,037 | B45 (not persistent) | B45: 2 lower-bound May–November water, 193 not separable, 116 frozen, 131 partly frozen, 191 obscured | Water and land could not be separated on its clear dates. `docs/HANDOVER.md:536-539` |
+| `GLO_86.86355_27.75997` | 0.06862 (0.069) | 5,129 | B53 (only frozen) | B53: 3 December–April water (ice-covered extent), 111 not separable, 197 frozen, 65 partly frozen, 257 obscured | Water and land could not be separated on its clear dates. `docs/HANDOVER.md:536-539` |
+| `GLO_86.89786_27.88618` | 0.05736 (0.057) | 5,121 | B50 (too small) | B50: 133 not separable, 103 frozen, 112 partly frozen, 285 obscured | Water and land could not be separated on its clear dates. `docs/HANDOVER.md:536-539` |
+| `GLO_86.86723_27.91465` | 0.02963 (0.030) | 4,991 | B95 (too small) | B95: 230 not separable, 51 frozen, 128 partly frozen, 224 obscured | Water and land could not be separated on its clear dates. `docs/HANDOVER.md:536-539` |
+| `GLO_86.89353_27.90669` | 0.06076 (0.061) | 4,949 | B6 (too small) | B6: 291 not separable, 35 frozen, 69 partly frozen, 238 obscured | Located only as part of one large merged body next to Imja Tsho, which has no water date. `docs/HANDOVER.md:540-541` |
+| `GLO_86.90105_27.91115` | 0.05935 (0.059) | 4,975 | B6 (too small) | B6: 291 not separable, 35 frozen, 69 partly frozen, 238 obscured | Located only as part of one large merged body next to Imja Tsho, which has no water date. `docs/HANDOVER.md:540-541` |
+| `GLO_86.90625_27.90963` | 0.03203 (0.032) | 5,004 | B6 (too small) | B6: 291 not separable, 35 frozen, 69 partly frozen, 238 obscured | Located only as part of one large merged body next to Imja Tsho, which has no water date. `docs/HANDOVER.md:540-541` |
+| `GLO_86.95857_27.83629` | 0.04611 (0.046) | 5,503 | B22 (not persistent), B65 (not persistent) | B22: 1 exact May–November water, 407 frozen, 8 partly frozen, 217 obscured; B65: 1 lower-bound May–November water, 2 not separable, 323 frozen, 85 partly frozen, 222 obscured | Frozen on almost every clear date. `docs/HANDOVER.md:542` |
+| `GLO_86.82226_27.95` | 0.06341 (0.063) | 4,918 | B23 (too small) | B23: 262 not separable, 28 frozen, 144 partly frozen, 199 obscured | An earlier match rested on land counted as water. Under the current zone and threshold floor, the body it was matched through has no water date. `docs/HANDOVER.md:532-535, 543` |
+| `GLO_86.81678_27.94078` | 0.06117 (0.061) | 4,925 | B23 (too small), B58 (only frozen) | B23: 262 not separable, 28 frozen, 144 partly frozen, 199 obscured; B58: 1 December–April water (ice-covered extent), 231 not separable, 37 frozen, 167 partly frozen, 197 obscured | An earlier match rested on land counted as water. Under the current zone and threshold floor, the body it was matched through has no water date. `docs/HANDOVER.md:532-535, 543` |
+| `GLO_86.84394_27.88666` | 0.03642 (0.036) | 4,670 | B79 (too small) | B79: 270 not separable, 33 frozen, 106 partly frozen, 224 obscured | An earlier match rested on land counted as water. Under the current zone and threshold floor, the body it was matched through has no water date. `docs/HANDOVER.md:532-535, 543` |
+| `GLO_86.79328_27.89079` | 0.03733 (0.037) | 5,153 | B108 (only frozen) | B108: 14 December–April water (ice-covered extent), 105 not separable, 105 frozen, 75 partly frozen, 334 obscured | Its only water-like dates are in December–April, when the lake is ice-covered. No May–November date is clear, unfrozen and separable. `docs/HANDOVER.md:694-699` |
+
+- 5 + 3 + 1 + 3 + 1 = 13, as §4.2.
+- "Removed as" is the scan's own filter name for the body: *too small* here means no water date at all, *not
+  persistent* means water in fewer than 3 years, *only frozen* means water only in December–April.
+- The separability reason was recorded under the 0.4.0 rules; the counts are the 0.5.0 ones. Under 0.5.0, B45's
+  two water dates are lower bounds and B53's three are in December–April, so neither has an exact May–November
+  water date.
+
+**The scan table on 2 Oct 2026** (Atlas `discovery_scans`, the most recent complete scan of each tile; drawn
+live on the page):
+
+| Test area | Scan | Imagery | Dates used | Bodies followed | Flagged by the rules | Not in GLO or the registry | In the review queue |
+|---|---|---|--:|--:|--:|--:|--:|
+| Imja, `T86.75E27.75N` | `6abf186c8d08c0caa9a555e5` | 2016-01-01 to 2026-09-29 | 633 of 637 | 514 | 40 | 5 | 40 |
+| Purepu, `T85.50E28.25N` | `6abdff958131eaeaa9da9dc4` (dry run) | 2016-01-01 to 2025-07-08 | 980 of 1,030 | 624 | 66 | 24 | 0 |
+
+- The Purepu scan's 66 and 24 are in `docs/HANDOVER.md:1038`. **None of the 24 has been reviewed**, so nothing
+  may be said about them beyond "flagged by the rules in a test run".
+- "Dates used" leaves out dates whose granule is at least 95 % cloudy (`config/discovery.json`
+  `sceneCloudyMax`).
+
+**Stored record outcomes on 2 Oct 2026** (Atlas `measurements`, method `s2-mndwi-otsu@1.2.0`, 37,004 records;
+the one record marked invalid is left out, which is why this is one fewer than the 37,005 of §1.2; drawn live on
+the page):
+
+| Outcome | Records |
+|---|--:|
+| Exact area | 3,614 |
+| Lower bound (part of the shoreline hidden) | 1,326 |
+| Lower bound, partial ice cover (not open-water extent) | 531 |
+| No clear observation: cloud | 11,162 |
+| No clear observation: scene almost entirely cloudy, not attempted | 1,650 |
+| No clear observation: lake ice | 1,402 |
+| No clear observation: terrain shadow | 50 |
+| No clear observation: no data | 4 |
+| Water and land not separable | 1,687 |
+| Scene does not cover the whole search region | 131 |
+| Outside May–November, not attempted | 15,447 |
+
+- 3,614 + 1,326 + 531 = 5,471 measured areas, as §1.2. The 11 rows add up to 37,004.
+
+### 13.5 Read-only mode (no number for the pitch)
+
+- The API refuses every request that is not a read unless it carries the review password
+  (`apps/api/src/http/reviewGuard.ts`). The password is the `REVIEW_PASSWORD` variable in `apps/api/.env`, at
+  least 8 characters; while it is unset every action is refused. After 10 wrong passwords in one minute from one
+  address, further tries are refused for that minute.
+- The viewer holds the password in memory only: it is not in the viewer's code or in browser storage, and it is
+  gone on reload.
+- **Never describe this as user accounts or as access control for the data.** It is one shared password that
+  keeps the public view read-only. Every stored value stays readable by anyone who can reach the viewer.

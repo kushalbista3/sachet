@@ -3,6 +3,7 @@ import { CURRENT_METHOD } from '@sachet/shared';
 import { ApiService, apiErrorMessage } from '../core/api.service';
 import { ReferenceData, type GloComparison } from '../core/reference';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { LakeRef } from '../shared/lake-ref';
 import { ErrorState, Skeleton } from '../shared/states';
 import { SCOPE_STATEMENT } from '../core/format';
@@ -11,7 +12,7 @@ import { Health } from '../health/health';
 /** What Sachet measures, with which data, and what it does not do. */
 @Component({
   selector: 'app-methods',
-  imports: [Health, DatePipe, DecimalPipe, LakeRef, ErrorState, Skeleton],
+  imports: [Health, DatePipe, DecimalPipe, RouterLink, LakeRef, ErrorState, Skeleton],
   template: `
     <div class="page">
       <div class="page-head">
@@ -46,12 +47,13 @@ import { Health } from '../health/health';
           @if (comparison(); as c) {
             <ul class="refs small">
               <li>
-                Growth can't yet be computed for <b class="num">{{ c.counts.cannotCompute }}</b> of <span class="num">{{ c.counts.compared }}</span> lakes today:
+                In the comparison with the Glacial Lake Observatory ({{ c.years }}), growth can't yet be computed for <b class="num">{{ c.counts.cannotCompute }}</b> of <span class="num">{{ c.counts.compared }}</span> lakes:
                 <span class="num">{{ c.counts.cannotComputeShorelineHidden }}</span> whose shoreline is usually partly hidden (for example by a glacier front or mountain shadow), so almost every clear scene is only a lower bound,
                 and <span class="num">{{ c.counts.cannotComputeNearResolutionLimit }}</span> small lakes whose measurements are all near the sensor's resolution limit.
               </li>
               <li>Lakes with a hidden shoreline are often the fastest-growing ones. A way to give them upper as well as lower bounds has been tested and deferred (docs/experiments).</li>
-              <li>Growth is a signal for review. It does not say whether or when a lake will burst.</li>
+              <li>The growth rule that raises flags looks at a shorter window, the last five finished seasons, so more lakes have no rate under it. <a routerLink="/coverage">Limits and coverage</a> lists them with the reason for each.</li>
+              <li>Growth is a signal for review. It says nothing about whether or when a lake might drain.</li>
             </ul>
           } @else if (comparisonError()) {
             <sx-error-state title="Comparison unavailable" [message]="comparisonError()!" />

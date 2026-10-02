@@ -59,6 +59,17 @@ export interface GrowthParams {
   /** Named month sets for sustained growth; one yearly median per window. */
   sustainedWindows: Record<string, number[]>;
 }
+const ReviewTiersSchema = z.object({
+  version: z.string().min(1),
+  status: z.literal('provisional'),
+  note: z.string(),
+  confidence: z.object({ minYearsWithExact: Value, minExactPerYear: Value, maxLowerBoundShare: Value, minSeparableShare: Value }),
+  priority: z.object({ largeMinAreaKm2: Value }),
+  ndwiDiagnostic: z.object({ openWaterMin: Value }),
+});
+/** Review-card tier rules (config/review-tiers.json); the version is shown on every card. */
+export const REVIEW_TIERS_CONFIG = ReviewTiersSchema.parse(read('review-tiers.json'));
+
 const g = GROWTH_CONFIG;
 export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
   seasonWindowDays: g.seasonWindowDays.value,
@@ -77,4 +88,16 @@ export const GROWTH_PARAMS: Readonly<GrowthParams> = Object.freeze({
   bootstrapSeed: g.bootstrapSeed.value,
   newWaterMinAreaM2: g.newWaterMinAreaM2.value,
   sustainedWindows: g.sustainedWindows.value,
+});
+
+const rt = REVIEW_TIERS_CONFIG;
+/** Plain numbers for the tier functions (tests can pass their own). */
+export const REVIEW_TIER_PARAMS = Object.freeze({
+  version: rt.version,
+  minYearsWithExact: rt.confidence.minYearsWithExact.value,
+  minExactPerYear: rt.confidence.minExactPerYear.value,
+  maxLowerBoundShare: rt.confidence.maxLowerBoundShare.value,
+  minSeparableShare: rt.confidence.minSeparableShare.value,
+  largeMinAreaKm2: rt.priority.largeMinAreaKm2.value,
+  ndwiOpenWaterMin: rt.ndwiDiagnostic.openWaterMin.value,
 });

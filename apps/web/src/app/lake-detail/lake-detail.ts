@@ -1,8 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, JsonPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import type { Lake, Measurement, MeasurementSummary, SceneImagery } from '@sachet/shared';
-import { ApiService, apiErrorMessage, type NamedLake, type SeriesPoint, type TimeSeriesResponse } from '../core/api.service';
+import type { Lake, Measurement, MeasurementSummary, ReviewCard as Card, SceneImagery } from '@sachet/shared';
+import { ApiService, apiErrorMessage, type NamedLake, type ReviewTarget, type SeriesPoint, type TimeSeriesResponse } from '../core/api.service';
+import { ReviewAccess } from '../core/review-access';
 import { ReferenceData, type GloLake } from '../core/reference';
 import { windowLabel } from '../core/format';
 import type { Flag } from '../core/flags';
@@ -11,6 +12,8 @@ import { LakeRef } from '../shared/lake-ref';
 import { BADGES } from '../shared/badges';
 import { measurementBadges } from '../shared/badges';
 import { Icon } from '../shared/icon';
+import { ReviewActions } from '../shared/review-actions';
+import { ReviewCard } from '../shared/review-card';
 import { SourceLine } from '../shared/source-line';
 import { EmptyState, ErrorState, Skeleton } from '../shared/states';
 import { StatusBadge } from '../shared/status-badge';
@@ -25,13 +28,15 @@ type FullMeasurement = Measurement & { _id: string };
 
 @Component({
   selector: 'app-lake-detail',
-  imports: [LakeMap, DatePipe, DecimalPipe, JsonPipe, RouterLink, Icon, StatusBadge, SourceLine, EmptyState, ErrorState, Skeleton, LakeRef, AreaChart, FlagEvidence, FlagRecord, LimitsBox, MeasurementsTable],
+  imports: [LakeMap, DatePipe, DecimalPipe, JsonPipe, RouterLink, Icon, StatusBadge, SourceLine, EmptyState, ErrorState, Skeleton, LakeRef, AreaChart, FlagEvidence, FlagRecord, LimitsBox, MeasurementsTable, ReviewCard, ReviewActions],
   templateUrl: './lake-detail.html',
   styleUrl: './lake-detail.css',
 })
 export class LakeDetail {
   private readonly api = inject(ApiService);
   private readonly refs = inject(ReferenceData);
+  /** Actions (measuring a date, reviewing a flag) are disabled until the viewer is unlocked. */
+  protected readonly access = inject(ReviewAccess);
   /** Bound from the route parameter. */
   readonly lakeId = input.required<string>();
 
@@ -54,6 +59,11 @@ export class LakeDetail {
   /** null while loading; errors are shown, never read as "no flags". */
   protected readonly flagItems = signal<Flag[] | null>(null);
   protected readonly flagsError = signal<string | null>(null);
+  /** Each open flag with what a review action on it is about. */
+  protected readonly flagViews = computed(() => (this.flagItems() ?? []).map((flag) => ({ flag, target: { kind: 'growth_flag', flagId: flag._id } as ReviewTarget })));
+  /** The lake's review card (measurement confidence, review priority, last clear observation). */
+  protected readonly card = signal<Card | null>(null);
+  protected readonly cardError = signal<string | null>(null);
   protected readonly gaps = signal<TimeSeriesResponse['gaps'] | null>(null);
   /** Current-method series (chart fields). null while loading. */
   protected readonly series = signal<SeriesPoint[] | null>(null);
@@ -94,13 +104,8 @@ export class LakeDetail {
       error: (e: unknown) => this.lakeError.set(apiErrorMessage(e)),
     });
     this.loadList();
-    this.api.flags(this.lakeId(), true).subscribe({
-      next: (r) => {
-        this.flagItems.set(r.items.filter((f) => f.status === 'flagged_for_review'));
-        this.pastFlags.set(r.items.filter((f) => f.status !== 'flagged_for_review').sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')));
-      },
-      error: (e: unknown) => this.flagsError.set(apiErrorMessage(e)),
-    });
+    this.loadFlags();
+    this.loadCard();
     this.api.timeseries(this.lakeId()).subscribe({
       next: (r) => {
         this.gaps.set(r.gaps);
@@ -109,6 +114,23 @@ export class LakeDetail {
       error: (e: unknown) => this.gapsError.set(apiErrorMessage(e)),
     });
     this.refs.glo(this.lakeId()).subscribe({ next: (g) => this.glo.set(g), error: () => this.glo.set(null) });
+  }
+
+  /** Open and earlier flags, each with its review records. Called again after a review is recorded. */
+  protected loadFlags(): void {
+    this.flagsError.set(null);
+    this.api.flags(this.lakeId(), true).subscribe({
+      next: (r) => {
+        this.flagItems.set(r.items.filter((f) => f.status === 'flagged_for_review'));
+        this.pastFlags.set(r.items.filter((f) => f.status !== 'flagged_for_review').sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')));
+      },
+      error: (e: unknown) => this.flagsError.set(apiErrorMessage(e)),
+    });
+  }
+
+  protected loadCard(): void {
+    this.cardError.set(null);
+    this.api.lakeCard(this.lakeId()).subscribe({ next: (r) => this.card.set(r.card), error: (e: unknown) => this.cardError.set(apiErrorMessage(e)) });
   }
 
   private loadList(selectId?: string): void {

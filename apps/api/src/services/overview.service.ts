@@ -10,6 +10,7 @@ import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
 import { MeasurementMarkModel } from '../models/measurementMark.model.js';
+import { ReviewModel } from '../models/review.model.js';
 import { withLakeName } from '../registry/lakeNames.js';
 
 /** A lake is "not clearly seen" when its last clear observation is older than this. */
@@ -53,7 +54,7 @@ type PerLake = {
 
 export async function overviewSummary(now = new Date()) {
   const invalid = (await MeasurementMarkModel.find({ kind: 'invalid' }, { measurementId: 1 }).lean()).map((x) => x.measurementId);
-  const [lakes, per, flags, candidates, latestStored] = await Promise.all([
+  const [lakes, per, flags, candidates, latestStored, flagReviews] = await Promise.all([
     LakeModel.find({}, { _id: 0, lakeId: 1, origin: 1, status: 1, name: 1, basin: 1, country: 1, elevationM: 1, centroid: 1, referenceGeometry: 1 }).sort({ lakeId: 1 }).lean(),
     MeasurementModel.aggregate<PerLake>([
       { $match: { 'method.name': CURRENT_METHOD.name, 'method.version': CURRENT_METHOD.version, _id: { $nin: invalid } } },
@@ -72,10 +73,15 @@ export async function overviewSummary(now = new Date()) {
     GrowthFlagModel.find({ status: 'flagged_for_review' }, { 'evidence.geometry': 0 }).lean(),
     CandidateModel.countDocuments({}),
     latestMeasurementStored(),
+    ReviewModel.find({ 'subject.kind': 'growth_flag' }).sort({ recordedAt: 1, _id: 1 }).lean(),
   ]);
   const byLake = new Map(per.map((p) => [p._id, p]));
-  const flagsByLake = new Map<string, typeof flags>();
-  for (const f of flags) if (f.lakeId) flagsByLake.set(f.lakeId, [...(flagsByLake.get(f.lakeId) ?? []), f]);
+  // Each open flag with its reviews (a review names a flag by its content: lake, type, rule set, period).
+  const iso = (d: Date | string) => new Date(d).toISOString();
+  const reviewsOf = (f: (typeof flags)[number]) =>
+    flagReviews.filter((r) => r.subject.lakeId === f.lakeId && r.subject.flag?.type === f.type && r.subject.flag.ruleSet === f.ruleSet && iso(r.subject.flag.periodStart) === iso(f.periodStart) && iso(r.subject.flag.periodEnd) === iso(f.periodEnd));
+  const flagsByLake = new Map<string, ((typeof flags)[number] & { reviews: typeof flagReviews })[]>();
+  for (const f of flags) if (f.lakeId) flagsByLake.set(f.lakeId, [...(flagsByLake.get(f.lakeId) ?? []), { ...f, reviews: reviewsOf(f) }]);
 
   return {
     generatedAt: now.toISOString(),

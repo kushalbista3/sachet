@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CURRENT_METHOD } from '@sachet/shared';
 import { ApiService, type LatestStored } from './core/api.service';
 import { Icon, type IconName } from './shared/icon';
+import { ReviewLock } from './shared/review-lock';
 
 interface NavItem {
   path: string;
@@ -14,7 +15,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, DatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, DatePipe, ReviewLock],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -43,7 +44,7 @@ export class App {
     { path: '/lakes', label: 'Lakes', icon: 'waves' },
     { path: '/review', label: 'Review queue', icon: 'inbox' },
     { path: '/candidates', label: 'Candidates', icon: 'scan-search' },
-    { path: '/coverage', label: 'Coverage', icon: 'calendar-days' },
+    { path: '/coverage', label: 'Limits and coverage', icon: 'calendar-days' },
     { path: '/methods', label: 'Methods & sources', icon: 'book-open' },
   ];
 }

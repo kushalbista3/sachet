@@ -55,7 +55,7 @@ export class LimitsBox {
     if (glo?.years.length) out.push(`The GLO reference covers ${glo.years[0]!.year}–${glo.years.at(-1)!.year} only, from yearly composites with a different method; small offsets from single-scene areas are expected.`);
     out.push(
       this.hasFlag()
-        ? 'A growth flag says where to look. Lake growth does not predict whether or when a lake will burst.'
+        ? 'A growth flag says where to look. Lake growth says nothing about whether or when a lake might drain.'
         : 'No flag means only that the rules found no qualifying change in the clear scenes. It is not a statement about the lake\'s safety.',
     );
     return out;

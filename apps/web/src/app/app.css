@@ -70,6 +70,11 @@ nav a.active sx-icon { color: var(--water); }
 .topbar .v { color: var(--ink); }
 .topbar .muted { color: var(--gap); }
 .topbar code { color: var(--ink); }
+.topbar .access { color: var(--slate); }
+/* Between a phone and a wide screen the bar keeps to one line by closing up. */
+@media (max-width: 1400px) {
+  .topbar { gap: var(--space-4); padding: 0 var(--space-5); }
+}
 
 .main {
   grid-area: main;

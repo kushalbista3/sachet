@@ -3,10 +3,13 @@ import mongoose from 'mongoose';
 import { CANDIDATE_STATUSES, type CandidateStatus } from '@sachet/shared';
 import { HttpError } from '../http/errors.js';
 import { CandidateModel } from '../models/candidate.model.js';
-import { dismissCandidate, listCandidates, promoteCandidate } from '../services/candidate.service.js';
+import { listCandidates } from '../services/candidate.service.js';
+import { candidateCards } from '../services/card.service.js';
 import { requireMongo } from '../services/measurement.service.js';
+import { reviewCandidate } from '../services/review.service.js';
 
-// Reviewer is free text: there is no authentication yet, so any API caller can review.
+// The reviewer's name is free text. Every POST has passed the review guard (app.ts): without the
+// review password the API is view-only.
 export const candidatesRouter = Router();
 
 candidatesRouter.get('/', async (req, res) => {
@@ -19,6 +22,12 @@ candidatesRouter.get('/', async (req, res) => {
   res.json({ items });
 });
 
+/** Every candidate with its review card (confidence, priority, last clear observation) and its reviews. */
+candidatesRouter.get('/cards', async (_req, res) => {
+  requireMongo();
+  res.json(await candidateCards());
+});
+
 candidatesRouter.get('/:id', async (req, res) => {
   requireMongo();
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'invalid_id', 'Invalid candidate id');
@@ -27,15 +36,18 @@ candidatesRouter.get('/:id', async (req, res) => {
   res.json(c);
 });
 
+// Both go through reviewCandidate, so every decision also leaves an append-only review record.
 candidatesRouter.post('/:id/confirm', async (req, res) => {
   requireMongo();
   const { reviewer, reason } = (req.body ?? {}) as Record<string, unknown>;
-  const result = await promoteCandidate(req.params.id, reviewer, reason);
-  res.status(result.created ? 201 : 200).json(result);
+  const r = await reviewCandidate(req.params.id, 'confirm', reviewer, reason);
+  const promotion = (r as { promotion?: { created: boolean } }).promotion;
+  res.status(promotion?.created ? 201 : 200).json(promotion);
 });
 
 candidatesRouter.post('/:id/dismiss', async (req, res) => {
   requireMongo();
   const { reviewer, reason } = (req.body ?? {}) as Record<string, unknown>;
-  res.json(await dismissCandidate(req.params.id, reviewer, reason));
+  await reviewCandidate(req.params.id, 'dismiss', reviewer, reason);
+  res.json(await CandidateModel.findById(req.params.id).lean());
 });

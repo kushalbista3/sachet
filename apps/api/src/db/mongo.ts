@@ -12,6 +12,8 @@ import { DiscoveryBodySetModel } from '../models/discoveryBodySet.model.js';
 import { DiscoveryBodyModel } from '../models/discoveryBody.model.js';
 import { AnalysisRegionsModel, MethodConfigModel } from '../models/methodRefs.model.js';
 import { ensureMeasurementCollection } from '../models/measurement.model.js';
+import { ReviewModel } from '../models/review.model.js';
+import { CandidateDiagnosticModel } from '../models/candidateDiagnostic.model.js';
 
 let lastError: string | undefined;
 
@@ -51,7 +53,7 @@ export async function connectMongo(): Promise<void> {
 export async function ensureCollections(): Promise<void> {
   await ensureLakeCollection();
   await ensureMeasurementCollection();
-  for (const model of [CandidateModel, LineageEventModel, GrowthFlagModel, MeasurementMarkModel, MethodConfigModel, AnalysisRegionsModel, MeasurementGeometryModel, DiscoveryScanModel, DiscoveryDateModel, DiscoveryBodySetModel, DiscoveryBodyModel]) {
+  for (const model of [CandidateModel, LineageEventModel, GrowthFlagModel, MeasurementMarkModel, MethodConfigModel, AnalysisRegionsModel, MeasurementGeometryModel, DiscoveryScanModel, DiscoveryDateModel, DiscoveryBodySetModel, DiscoveryBodyModel, ReviewModel, CandidateDiagnosticModel]) {
     await model.createCollection();
     await model.syncIndexes();
   }

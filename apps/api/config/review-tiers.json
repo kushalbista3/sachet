@@ -1,0 +1,41 @@
+{
+  "version": "review-tiers@0.1.0",
+  "status": "provisional",
+  "note": "Rules of the two tiers on a review card (approved 2 Oct 2026, Phase 3). Measurement confidence says how far the stored area record can be relied on; review priority orders a reviewer's attention. Neither is a likelihood, neither is a percentage, and they are never blended into one value. Lake growth does not say which lake drains or when (CLAUDE.md, Kahn et al. 2026): growth alone never gives High review priority. Every value here is PROVISIONAL and uncalibrated; changing one requires a new version. Thresholds that belong to other rule sets (the growth rules' qualifying years, minimum rates and same-season comparison; the method's resolution limit; the scan's glacier test) are read from those rule sets, not copied here.",
+  "confidence": {
+    "minYearsWithExact": {
+      "value": 3,
+      "status": "provisional",
+      "basis": "M1 Observations: exact May-November areas in at least this many different years. The discovery rule's own minimum for persistent water (config/discovery.json stable.minYears)."
+    },
+    "minExactPerYear": {
+      "value": 3,
+      "status": "provisional",
+      "basis": "M1 Observations: at least this many exact areas in each of those years. The growth rules' minimum for a year to enter a rate (config/growth.json minScenesPerSeasonYear)."
+    },
+    "maxLowerBoundShare": {
+      "value": 0.5,
+      "status": "provisional",
+      "basis": "M3 Lower bounds: met when FEWER than this share of the areas are lower bounds. The growth rules' exact share for a usable year (config/growth.json minExactShare)."
+    },
+    "minSeparableShare": {
+      "value": 0.5,
+      "status": "provisional",
+      "basis": "M4 Separability: met when water and land were separated on at least this share of the clear May-November dates where it was tried. New (decision D8, 2 Oct 2026): the literal reading of 'at least half'; not calibrated."
+    }
+  },
+  "priority": {
+    "largeMinAreaKm2": {
+      "value": 0.1,
+      "status": "provisional",
+      "basis": "Size: 'large' when the median exact area of the most recent year with exact areas is at least this. New (decision D8, 2 Oct 2026): a round value chosen by the maintainer; not calibrated."
+    }
+  },
+  "ndwiDiagnostic": {
+    "openWaterMin": {
+      "value": 0.341,
+      "status": "provisional",
+      "basis": "Label on the candidates' NDWI open-water check, which is a diagnostic and decides nothing: the lowest mean NDWI among the reference lake observations the 30 Sep 2026 diagnostic classed as open water (B118 on 2019-05-18; docs/HANDOVER.md, 'Diagnostic (30 Sep)', section 5). 'weak' = every measured date below it; 'water-like' = every measured date at or above it; 'mixed' = both. Not a rule: the diagnostic found no cut that separates the groups with a margin."
+    }
+  }
+}

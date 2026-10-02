@@ -7,10 +7,12 @@ import { gapSummary } from '../analysis/growth.js';
 import { GROWTH_CONFIG } from '../analysis/config.js';
 import { GrowthFlagModel } from '../models/growthFlag.model.js';
 import { invalidMarks } from '../models/measurementMark.model.js';
+import { lakeCard } from '../services/card.service.js';
 import { currentSeries } from '../services/growth.service.js';
 import { lineageOf } from '../services/lineage.service.js';
 import { withLakeName } from '../registry/lakeNames.js';
 import { measureLakeS2, parseDate, requireMongo } from '../services/measurement.service.js';
+import { listReviews, reviewMatchesFlag } from '../services/review.service.js';
 
 export const lakesRouter = Router();
 
@@ -98,8 +100,16 @@ lakesRouter.get('/:lakeId/flags', async (req, res) => {
   // Current flags by default; ?all=1 also returns superseded and reviewed ones (audit view).
   const scope = { $or: [{ lakeId: req.params.lakeId }, { lakeId: null, 'evidence.seenFromLake': req.params.lakeId }] };
   const filter: Record<string, unknown> = req.query['all'] === '1' ? scope : { ...scope, status: 'flagged_for_review' };
-  const items = await GrowthFlagModel.find(filter, { 'evidence.geometry': 0 })
-    .sort({ periodStart: 1 })
-    .lean();
-  res.json({ ruleSet: GROWTH_CONFIG.ruleSet, items });
+  const [items, reviews] = await Promise.all([
+    GrowthFlagModel.find(filter, { 'evidence.geometry': 0 }).sort({ periodStart: 1 }).lean(),
+    listReviews({ lakeId: req.params.lakeId }),
+  ]);
+  // A review names a flag by its content (flag ids change on every growth run): attach by that.
+  res.json({ ruleSet: GROWTH_CONFIG.ruleSet, items: items.map((f) => ({ ...f, reviews: reviews.filter((r) => reviewMatchesFlag(r as never, f)) })) });
+});
+
+/** The lake's review card: measurement confidence, review priority, last clear observation. */
+lakesRouter.get('/:lakeId/card', async (req, res) => {
+  requireMongo();
+  res.json(await lakeCard(req.params.lakeId));
 });

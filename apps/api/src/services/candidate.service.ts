@@ -13,7 +13,7 @@ import { LakeModel } from '../models/lake.model.js';
 import { MeasurementModel } from '../models/measurement.model.js';
 import { saveMeasurement } from '../storage/measurementStorage.js';
 import { evaluateSuppression, type SuppressionConfig } from '../registry/geometry.js';
-import { findRegistryLakesAt, registryGeometryFields } from './registry.service.js';
+import { findRegistryLakesAt, findRegistryLakesTouchingOutline, registryGeometryFields } from './registry.service.js';
 
 export type DetectionObservation = Omit<CandidateObservation, 'suppressed' | 'suppression'>;
 
@@ -29,7 +29,41 @@ export type IngestOutcome =
   | { outcome: 'suppressed'; candidateId: string; areaChange: number; iou: number }
   | { outcome: 'appended'; candidateId: string }
   | { outcome: 'duplicate'; candidateId: string }
-  | { outcome: 'created'; candidateId: string; resurfacedFrom: string[] };
+  | { outcome: 'created'; candidateId: string; resurfacedFrom: string[] }
+  /** MongoDB refused the outline as a polygon; nothing was stored for this detection. */
+  | { outcome: 'rejected'; error: string };
+
+/** The method name a discovery scan stores on every observation it sends (discovery.service.ts). */
+const DISCOVERY_SCAN_METHOD = 'discovery-scan';
+
+/**
+ * The scan body a detection belongs to: a discovery scan stores its own id and the body's
+ * scan-local id on every observation. Null for a detection from any other source.
+ */
+export function scanBodyOf(obs: Pick<DetectionObservation, 'method'>): { scanId: string; bodyId: string } | null {
+  if (obs.method.name !== DISCOVERY_SCAN_METHOD) return null;
+  const { scanId, bodyId } = obs.method.params ?? {};
+  return typeof scanId === 'string' && typeof bodyId === 'string' ? { scanId, bodyId } : null;
+}
+
+/**
+ * MongoDB refused the polygon itself: code 16755 when writing a 2dsphere-indexed field, or
+ * BadValue (2) "Loop is not valid" when it is the $geometry of a $geoIntersects query.
+ */
+function isGeometryRejection(err: unknown): err is Error {
+  if (!(err instanceof Error) || err.name !== 'MongoServerError') return false;
+  const code = (err as { code?: unknown }).code;
+  return code === 16755 || (code === 2 && /Loop is not valid|geo keys|GeoJSON/i.test(err.message));
+}
+
+/** The reason at the end of MongoDB's message (which starts with a dump of the whole document). */
+function rejectionReason(message: string): string {
+  const at = message.lastIndexOf('Loop is not valid');
+  if (at < 0) return message.slice(-300);
+  const tail = message.slice(at);
+  const why = /(Duplicate vertices: .*|Edges \d+ and \d+ cross.*)$/s.exec(tail)?.[1];
+  return (why ? `Loop is not valid: ${why}` : tail).slice(0, 300);
+}
 
 export function suppressionConfig(): SuppressionConfig {
   return { maxAreaChange: env.DISMISSAL_AREA_CHANGE, minIou: env.DISMISSAL_MIN_IOU };
@@ -49,15 +83,37 @@ const intersecting = (geometry: LakeGeometry) => ({ $geoIntersects: { $geometry:
 /**
  * Routes one detection. Order: registry → confirmed candidate → dismissed (suppression)
  * → pending candidate → new candidate. A detection must carry a water polygon.
+ *
+ * Detections from a discovery scan (maintainer decisions D1–D3, 2 Oct 2026):
+ *  - the registry test is the scan's own (0.4.0): the outline must touch a registry lake's
+ *    OUTLINE. The monitored region (outline + at least 1 km) also swallows separate lakes nearby;
+ *  - one queue entry per scan body: a detection joins the candidate that already holds its own
+ *    body's observations, and two bodies of one scan are never joined, even where their outlines
+ *    touch. A later scan still joins an earlier scan's candidate by overlap.
+ * An outline MongoDB refuses as a polygon comes back as 'rejected' (any source): nothing is
+ * stored for it, and the caller goes on.
  */
 export async function ingestDetection(d: Detection, cfg: SuppressionConfig = suppressionConfig()): Promise<IngestOutcome> {
+  try {
+    return await routeDetection(d, cfg);
+  } catch (err) {
+    if (!isGeometryRejection(err)) throw err;
+    const error = rejectionReason(err.message);
+    const body = scanBodyOf(d.observation);
+    console.warn(`ingestDetection: outline rejected, observation not stored (scene ${d.observation.sceneId}${body ? `, body ${body.bodyId} of scan ${body.scanId}` : ''}): ${error}`);
+    return { outcome: 'rejected', error };
+  }
+}
+
+async function routeDetection(d: Detection, cfg: SuppressionConfig): Promise<IngestOutcome> {
   const obs = d.observation;
   const geometry = obs.waterGeometry;
   if (!geometry || (obs.status !== 'ok' && obs.status !== 'partial')) {
     throw new HttpError(400, 'invalid_detection', 'A detection must be an ok/partial observation with a water polygon');
   }
+  const body = scanBodyOf(obs);
 
-  const registry = await findRegistryLakesAt(geometry);
+  const registry = body ? await findRegistryLakesTouchingOutline(geometry) : await findRegistryLakesAt(geometry);
   if (registry.length) return { outcome: 'registry_lake', lakeIds: registry.map((r) => r.lakeId) };
 
   const confirmed = await CandidateModel.findOne({ status: 'CONFIRMED', geometry: intersecting(geometry) }, { _id: 1 }).lean();
@@ -77,7 +133,11 @@ export async function ingestDetection(d: Detection, cfg: SuppressionConfig = sup
   }
   const resurfacedFrom = evaluated.filter((x) => x.e.overlaps).map((x) => String(x.c._id));
 
-  const pending = await CandidateModel.findOne({ status: 'PENDING', geometry: intersecting(geometry) }).sort({ firstDetectedAt: 1, _id: 1 });
+  const oldestFirst = { firstDetectedAt: 1, _id: 1 } as const;
+  const pending = body
+    ? ((await CandidateModel.findOne({ status: 'PENDING', observations: { $elemMatch: { 'method.name': DISCOVERY_SCAN_METHOD, 'method.params.scanId': body.scanId, 'method.params.bodyId': body.bodyId } } }).sort(oldestFirst)) ??
+      (await CandidateModel.findOne({ status: 'PENDING', geometry: intersecting(geometry), 'observations.method.params.scanId': { $ne: body.scanId } }).sort(oldestFirst)))
+    : await CandidateModel.findOne({ status: 'PENDING', geometry: intersecting(geometry) }).sort(oldestFirst);
   if (pending) {
     if (pending.observations.some((o) => o.sceneId === obs.sceneId)) return { outcome: 'duplicate', candidateId: String(pending._id) };
     pending.observations.push({ ...obs, suppressed: false, suppression: null });

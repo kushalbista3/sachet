@@ -4,18 +4,23 @@ import { type Observable, shareReplay } from 'rxjs';
 import type { Flag, FlagsResponse } from './flags';
 import type {
   Candidate,
+  CandidateCardsResponse,
   CandidateStatus,
   HealthResponse,
   LakeGeometry,
   MeasurementReason,
   MeasurementStatus,
   Lake,
+  LakeCardResponse,
   LakeListResponse,
   LakeSummary,
   MeasureResponse,
   Measurement,
   MeasurementListResponse,
+  Review,
+  ReviewAction,
   SceneImagery,
+  Tier,
 } from '@sachet/shared';
 
 @Injectable({ providedIn: 'root' })
@@ -82,6 +87,82 @@ export class ApiService {
   imagery(id: string) {
     return this.http.get<SceneImagery>(`/api/measurements/${id}/imagery`);
   }
+
+  /** Every candidate with its review card and its review records, in review order (not a ranking). */
+  candidateCards() {
+    return this.http.get<CandidateCardsResponse>('/api/candidates/cards');
+  }
+
+  /** A lake's review card, with the review records of its flags. */
+  lakeCard(lakeId: string) {
+    return this.http.get<LakeCardResponse>(`/api/lakes/${encodeURIComponent(lakeId)}/card`);
+  }
+
+  /** What has been scanned and measured, and every kind of gap (from stored data). */
+  coverage() {
+    return this.http.get<CoverageResponse>('/api/coverage');
+  }
+
+  /**
+   * Records one review action. Needs the review password (added by the interceptor while the
+   * viewer is unlocked); the API refuses it otherwise.
+   */
+  review(subject: ReviewTarget, action: ReviewAction, reviewer: string, text: string) {
+    return this.http.post<{ review: Review }>('/api/reviews', { subject, action, reviewer, text });
+  }
+}
+
+/** What a review action is about: a candidate, or one open flag of a lake. */
+export type ReviewTarget = { kind: 'candidate'; candidateId: string } | { kind: 'growth_flag'; flagId: string };
+
+export interface CoverageTile {
+  scanId: string;
+  tileId: string;
+  bbox: [number, number, number, number];
+  rules: string;
+  period: { start: string; end: string };
+  finishedAt: string;
+  scansOfTile: number;
+  dates: number | null;
+  datesUsed: number | null;
+  datesSkippedCloudy: number | null;
+  bodies: number | null;
+  followed: number;
+  candidates: number;
+  unmapped: number;
+  inReviewQueue: number;
+  removedByFilter: Record<string, number>;
+  glo: { minAreaKm2: number | null; inTile: number | null; located: number | null; notLocated: { gloId: string; lon: number; lat: number; maxAreaKm2: number }[] } | null;
+  registryLakesInTile: number | null;
+}
+
+export interface CoverageLake {
+  lakeId: string;
+  name: string | null;
+  origin: string;
+  areas: number;
+  exactAreas: number;
+  hasRate: boolean;
+  qualifyingYears: number;
+  /** The trend check's finding in words, e.g. "no growth rate under the 2021–2025 rule: …". */
+  trend: string;
+  confidence: Tier;
+  clearObservations: number;
+  lastClear: string | null;
+  daysSinceLastClear: number | null;
+  longestGap: { days: number; from: string | null; to: string | null };
+}
+
+export interface CoverageResponse {
+  generatedAt: string;
+  method: string;
+  growthRuleSet: string;
+  tiersVersion: string;
+  /** The growth rules' window, e.g. "2021–2025". */
+  window: string;
+  tiles: CoverageTile[];
+  records: { total: number; markedInvalid: number; outcomes: { status: MeasurementStatus; reason: MeasurementReason | null; records: number }[] };
+  lakes: { total: number; withoutRate: number; rows: CoverageLake[] };
 }
 
 /** One point of the current-method time series (chart fields only). */

@@ -1,0 +1,1007 @@
+{
+ "source": "Atlas, lake GL086925E27898N (Imja Tsho), s2-mndwi-otsu@1.2.0 records and the open growth-rules@1.4.0 flag, read 2 Oct 2026 by services/card.service.ts lakeFactsFrom()",
+ "readAt": "2026-10-02T03:30:00.000Z",
+ "now": "2026-10-02T03:30:00.000Z",
+ "records": 246,
+ "facts": {
+  "kind": "lake",
+  "knownLake": true,
+  "areas": [
+   {
+    "date": "2016-11-19",
+    "areaM2": 1380000,
+    "sigmaM2": 100200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2017-11-19",
+    "areaM2": 1437500,
+    "sigmaM2": 145000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2017-11-24",
+    "areaM2": 1427500,
+    "sigmaM2": 116200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2018-10-30",
+    "areaM2": 1326300,
+    "sigmaM2": 152800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2018-11-09",
+    "areaM2": 1319300,
+    "sigmaM2": 153600,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-09-10",
+    "areaM2": 1525900,
+    "sigmaM2": 85800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-09-20",
+    "areaM2": 1542300,
+    "sigmaM2": 97000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2019-09-30",
+    "areaM2": 1525300,
+    "sigmaM2": 105200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-10-05",
+    "areaM2": 1528900,
+    "sigmaM2": 96200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-10-10",
+    "areaM2": 1520200,
+    "sigmaM2": 90800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-10-15",
+    "areaM2": 1525300,
+    "sigmaM2": 86400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-11-04",
+    "areaM2": 1456100,
+    "sigmaM2": 120000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-11-09",
+    "areaM2": 2126900,
+    "sigmaM2": 317600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2019-11-19",
+    "areaM2": 1478900,
+    "sigmaM2": 101400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2019-11-24",
+    "areaM2": 1484400,
+    "sigmaM2": 103600,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2020-07-01",
+    "areaM2": 1481500,
+    "sigmaM2": 155400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2020-07-16",
+    "areaM2": 1513700,
+    "sigmaM2": 113800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2020-08-30",
+    "areaM2": 1564200,
+    "sigmaM2": 112400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-09-04",
+    "areaM2": 1577200,
+    "sigmaM2": 90400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-09-29",
+    "areaM2": 1584600,
+    "sigmaM2": 94600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-10-04",
+    "areaM2": 1543600,
+    "sigmaM2": 142000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-10-09",
+    "areaM2": 1582900,
+    "sigmaM2": 92200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-10-14",
+    "areaM2": 1581700,
+    "sigmaM2": 88400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-10-19",
+    "areaM2": 1587000,
+    "sigmaM2": 95800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-10-24",
+    "areaM2": 1580500,
+    "sigmaM2": 96200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-10-29",
+    "areaM2": 1583100,
+    "sigmaM2": 95400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-11-03",
+    "areaM2": 1567800,
+    "sigmaM2": 100800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-11-08",
+    "areaM2": 1359400,
+    "sigmaM2": 158400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-11-13",
+    "areaM2": 1263500,
+    "sigmaM2": 126400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-11-23",
+    "areaM2": 1329300,
+    "sigmaM2": 178000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2020-11-28",
+    "areaM2": 1284400,
+    "sigmaM2": 149600,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-09-04",
+    "areaM2": 1593800,
+    "sigmaM2": 94400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-09-19",
+    "areaM2": 1622400,
+    "sigmaM2": 93200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-10-09",
+    "areaM2": 1622800,
+    "sigmaM2": 99800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-10-14",
+    "areaM2": 1630000,
+    "sigmaM2": 95800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-10-24",
+    "areaM2": 1563200,
+    "sigmaM2": 174000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-10-29",
+    "areaM2": 1599100,
+    "sigmaM2": 120000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-11-03",
+    "areaM2": 1622700,
+    "sigmaM2": 123800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-11-08",
+    "areaM2": 1614000,
+    "sigmaM2": 126600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-11-13",
+    "areaM2": 1661300,
+    "sigmaM2": 141600,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-11-18",
+    "areaM2": 1615600,
+    "sigmaM2": 117000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-11-23",
+    "areaM2": 1649700,
+    "sigmaM2": 154600,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2021-11-28",
+    "areaM2": 1601300,
+    "sigmaM2": 134400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-05-12",
+    "areaM2": 1647000,
+    "sigmaM2": 136200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-05-17",
+    "areaM2": 1659400,
+    "sigmaM2": 127600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-05-27",
+    "areaM2": 1622600,
+    "sigmaM2": 163800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-06-11",
+    "areaM2": 1662000,
+    "sigmaM2": 156200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-06-16",
+    "areaM2": 1662900,
+    "sigmaM2": 153800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-07-01",
+    "areaM2": 1724400,
+    "sigmaM2": 103200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-07-06",
+    "areaM2": 1726600,
+    "sigmaM2": 102200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-07-11",
+    "areaM2": 1731500,
+    "sigmaM2": 104400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-07-16",
+    "areaM2": 1729300,
+    "sigmaM2": 100400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-08-10",
+    "areaM2": 1631300,
+    "sigmaM2": 109800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2022-08-25",
+    "areaM2": 1718900,
+    "sigmaM2": 102800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-09-29",
+    "areaM2": 1725800,
+    "sigmaM2": 96000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-10-14",
+    "areaM2": 1684600,
+    "sigmaM2": 117000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-10-24",
+    "areaM2": 1741800,
+    "sigmaM2": 140600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-10-29",
+    "areaM2": 1726300,
+    "sigmaM2": 108000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-11-03",
+    "areaM2": 1709200,
+    "sigmaM2": 95000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-11-13",
+    "areaM2": 1704900,
+    "sigmaM2": 104200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-11-18",
+    "areaM2": 1715300,
+    "sigmaM2": 108400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-11-23",
+    "areaM2": 1699500,
+    "sigmaM2": 99000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2022-11-28",
+    "areaM2": 1706700,
+    "sigmaM2": 106200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-06-01",
+    "areaM2": 1743700,
+    "sigmaM2": 122400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-06-11",
+    "areaM2": 1700600,
+    "sigmaM2": 153400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-06-16",
+    "areaM2": 1750600,
+    "sigmaM2": 122400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-06-21",
+    "areaM2": 1731200,
+    "sigmaM2": 127000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-07-16",
+    "areaM2": 1775900,
+    "sigmaM2": 118600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-07-21",
+    "areaM2": 1773200,
+    "sigmaM2": 139200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-08-15",
+    "areaM2": 1725000,
+    "sigmaM2": 184400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2023-08-30",
+    "areaM2": 1728500,
+    "sigmaM2": 130800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-09-04",
+    "areaM2": 1708700,
+    "sigmaM2": 155200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-09-14",
+    "areaM2": 1731800,
+    "sigmaM2": 124600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-09-19",
+    "areaM2": 1622000,
+    "sigmaM2": 145000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-10-09",
+    "areaM2": 1749300,
+    "sigmaM2": 118800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-10-14",
+    "areaM2": 1738000,
+    "sigmaM2": 120400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-10-19",
+    "areaM2": 1722300,
+    "sigmaM2": 124600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-10-24",
+    "areaM2": 1720100,
+    "sigmaM2": 122400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-11-03",
+    "areaM2": 1727600,
+    "sigmaM2": 139200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-11-08",
+    "areaM2": 1716700,
+    "sigmaM2": 143000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-11-13",
+    "areaM2": 1725200,
+    "sigmaM2": 128200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-11-18",
+    "areaM2": 1720300,
+    "sigmaM2": 130000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2023-11-23",
+    "areaM2": 1728600,
+    "sigmaM2": 128200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-05-01",
+    "areaM2": 1654500,
+    "sigmaM2": 131200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-05-21",
+    "areaM2": 1686400,
+    "sigmaM2": 199400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2024-06-05",
+    "areaM2": 1676500,
+    "sigmaM2": 208800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2024-06-10",
+    "areaM2": 1715800,
+    "sigmaM2": 189200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2024-07-20",
+    "areaM2": 1826100,
+    "sigmaM2": 106400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2024-09-08",
+    "areaM2": 1824900,
+    "sigmaM2": 99200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-09-18",
+    "areaM2": 1823600,
+    "sigmaM2": 98600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-09-23",
+    "areaM2": 1826500,
+    "sigmaM2": 97200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-10-08",
+    "areaM2": 1820100,
+    "sigmaM2": 121600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-10-13",
+    "areaM2": 1824200,
+    "sigmaM2": 126000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-10-18",
+    "areaM2": 1743300,
+    "sigmaM2": 144800,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-10-23",
+    "areaM2": 1826700,
+    "sigmaM2": 117800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-10-28",
+    "areaM2": 1823000,
+    "sigmaM2": 118200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-11-07",
+    "areaM2": 1817500,
+    "sigmaM2": 160200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-11-12",
+    "areaM2": 1825000,
+    "sigmaM2": 138400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-11-17",
+    "areaM2": 1827100,
+    "sigmaM2": 129200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-11-22",
+    "areaM2": 1833100,
+    "sigmaM2": 147200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2024-11-27",
+    "areaM2": 1807300,
+    "sigmaM2": 145000,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-05-11",
+    "areaM2": 1776900,
+    "sigmaM2": 167000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2025-05-16",
+    "areaM2": 1764700,
+    "sigmaM2": 167400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2025-07-07",
+    "areaM2": 1931500,
+    "sigmaM2": 119800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2025-07-30",
+    "areaM2": 1952200,
+    "sigmaM2": 117800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": true
+   },
+   {
+    "date": "2025-09-03",
+    "areaM2": 1902600,
+    "sigmaM2": 156200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-09-05",
+    "areaM2": 1911500,
+    "sigmaM2": 140000,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-09-23",
+    "areaM2": 1856000,
+    "sigmaM2": 145600,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-09-25",
+    "areaM2": 1922300,
+    "sigmaM2": 139400,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-09-28",
+    "areaM2": 1904200,
+    "sigmaM2": 137200,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-10-13",
+    "areaM2": 1714000,
+    "sigmaM2": 149600,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-10-18",
+    "areaM2": 1757900,
+    "sigmaM2": 208400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-10-25",
+    "areaM2": 1849300,
+    "sigmaM2": 201200,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-11-12",
+    "areaM2": 1466500,
+    "sigmaM2": 173400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-11-14",
+    "areaM2": 1473800,
+    "sigmaM2": 169400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-11-17",
+    "areaM2": 1505700,
+    "sigmaM2": 183400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-11-22",
+    "areaM2": 1526100,
+    "sigmaM2": 179400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2025-11-27",
+    "areaM2": 1616200,
+    "sigmaM2": 233400,
+    "exact": false,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2026-09-08",
+    "areaM2": 1932800,
+    "sigmaM2": 119800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   },
+   {
+    "date": "2026-09-18",
+    "areaM2": 2010200,
+    "sigmaM2": 119800,
+    "exact": true,
+    "nearResolutionLimit": false,
+    "degraded": false
+   }
+  ],
+  "split": {
+   "tried": 130,
+   "separated": 120,
+   "medianScore": 0.8644500266290132,
+   "floor": 0.8
+  },
+  "ndwi": {
+   "kind": "cross_check",
+   "agree": 119,
+   "of": 120
+  },
+  "signal": {
+   "kind": "flag",
+   "type": "sustained_growth",
+   "slopeKm2PerYear": 0.06206250000000002
+  },
+  "glacier": "not_assessed",
+  "asOfYear": 2025
+ },
+ "lastClear": {
+  "date": "2026-09-18",
+  "daysAgo": 13,
+  "areaM2": 2010200,
+  "sigmaM2": 119800,
+  "bound": "exact",
+  "nearResolutionLimit": false,
+  "note": null,
+  "sceneIds": [
+   "20260918T044701_20260918T045805_T45RVL"
+  ],
+  "method": {
+   "name": "s2-mndwi-otsu",
+   "version": "1.2.0"
+  },
+  "imageryEnds": null
+ }
+}

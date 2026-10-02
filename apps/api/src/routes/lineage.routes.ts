@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { mergeLakes, splitLake } from '../services/lineage.service.js';
 import { requireMongo } from '../services/measurement.service.js';
 
-// Reviewer is free text: there is no authentication yet.
+// The reviewer's name is free text. Both routes have passed the review guard (app.ts): without
+// the review password the API is view-only.
 export const lineageRouter = Router();
 
 lineageRouter.post('/merge', async (req, res) => {

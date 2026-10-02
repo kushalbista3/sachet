@@ -2,6 +2,8 @@ import { env } from './config/env.js';
 import { createApp } from './app.js';
 import { connectMongo, disconnectMongo, isMongoConfigured } from './db/mongo.js';
 import { initEarthEngine, isEarthEngineConfigured } from './ee/earthEngine.service.js';
+import { candidateCards } from './services/card.service.js';
+import { coverageSummaryCached } from './services/coverage.service.js';
 import { overviewSummaryCached } from './services/overview.service.js';
 
 async function main() {
@@ -10,8 +12,12 @@ async function main() {
     await connectMongo().then(
       () => {
         console.log('[mongo] connected');
-        // Warm the Overview summary: the first aggregation on a new connection is the slowest.
-        overviewSummaryCached().catch((err: unknown) => console.warn('[overview] warm-up failed:', err instanceof Error ? err.message : err));
+        // Warm what the first pages ask for: the first aggregation on a new connection is the slowest,
+        // and a scan's stored rows (read once per process for the candidate cards) take several seconds.
+        const warm = (name: string, run: () => Promise<unknown>) => run().catch((err: unknown) => console.warn(`[${name}] warm-up failed:`, err instanceof Error ? err.message : err));
+        void warm('overview', () => overviewSummaryCached());
+        void warm('cards', () => candidateCards());
+        void warm('coverage', () => coverageSummaryCached());
       },
       (err: unknown) => console.error('[mongo] connection failed:', err instanceof Error ? err.message : err),
     );

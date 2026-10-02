@@ -7,6 +7,7 @@
 .measure { display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-top: var(--space-1); }
 .measure label { display: grid; gap: var(--space-1); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--slate); }
 .measure .notice { flex-basis: 100%; }
+.measure .locked { display: inline-flex; align-items: center; gap: 5px; color: var(--slate); padding-bottom: 7px; }
 
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .side { display: grid; gap: var(--space-4); min-width: 0; }
@@ -58,3 +59,10 @@ td.num { font-family: var(--font-mono); padding-left: 0; }
 .past { display: grid; gap: var(--space-3); }
 .past summary { margin-bottom: var(--space-2); }
 .limits { background: color-mix(in srgb, var(--paper) 70%, var(--surface)); }
+
+/* Narrow screens (phones): every two-column section becomes one column. */
+@media (max-width: 800px) {
+  .grid, .grid.two, .history-grid { grid-template-columns: minmax(0, 1fr); }
+  .history-side { padding-left: 0; border-left: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+  .map-card { position: static; }
+}

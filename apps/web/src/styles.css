@@ -65,7 +65,7 @@ p { margin: 0; }
 
 a { color: var(--water); text-decoration: none; }
 a:hover { text-decoration: underline; }
-a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 2px solid var(--water);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
@@ -131,6 +131,20 @@ input {
   border-radius: var(--radius-sm);
   padding: 6px var(--space-2);
 }
+
+/* Free text a person types (a name, a reason): the text face, not the number face */
+input.text, textarea {
+  font: 400 var(--text-sm) / 1.45 var(--font-text);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 6px var(--space-2);
+}
+textarea { width: 100%; min-height: 64px; resize: vertical; }
+input:disabled, textarea:disabled { color: var(--gap); background: var(--paper); }
 
 dl.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; font-size: var(--text-sm); }
 dl.facts dt { color: var(--slate); }

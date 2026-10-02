@@ -8,7 +8,8 @@
  *
  * actions, separated by ">>": a CSS selector to click ("css~text" picks the element whose title or
  * text contains text), "hover:<css>" (mouse to the widest match), "select:<index>=<value>" (set the
- * index-th <select>). Env: CHROME (browser binary; on Windows e.g.
+ * index-th <select>), "type:<css>=<text>" (put text into an input as typing would; the text is not
+ * printed). Env: CHROME (browser binary; on Windows e.g.
  * "C:\Program Files\Google\Chrome\Application\chrome.exe"), BASE_URL (default http://localhost:4200),
  * FULL_PAGE=1 (capture the whole page, not only the viewport: the page is scrolled through once
  * first, so images and maps below the fold have loaded).
@@ -60,6 +61,15 @@ for (const job of jobs) {
       if (box) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box[0], y: box[1] }); }
       console.log(`  hover ${sel}: ${!!box}`);
       await sleep(800);
+      continue;
+    }
+    if (sel.startsWith('type:')) {
+      // type:<css>=<text> — set an input's value and fire its input event. The text is never logged.
+      const at = sel.indexOf('=');
+      const css = sel.slice(5, at), text = sel.slice(at + 1);
+      const ok = await evalJs(`(() => { const el = document.querySelector(${JSON.stringify(css)}); if (!el) return false; el.focus(); el.value = ${JSON.stringify(text)}; el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      console.log(`  type ${css}: ${ok}`);
+      await sleep(400);
       continue;
     }
     if (sel.startsWith('select:')) {

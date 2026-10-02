@@ -1,0 +1,103 @@
+{
+ "source": "Atlas, candidate 6abf1ae48d08c0caa9a55609 (body B206, key e315d65eb7cee1f3) of scan 6abf186c8d08c0caa9a555e5: its stored rows, its scan label and the 30 Sep 2026 diagnostic values, read 2 Oct 2026 by services/card.service.ts candidateFactsFrom()",
+ "readAt": "2026-10-02T03:30:00.000Z",
+ "now": "2026-10-02T03:30:00.000Z",
+ "dates": 633,
+ "facts": {
+  "kind": "candidate",
+  "knownLake": false,
+  "areas": [
+   {
+    "date": "2023-07-16",
+    "areaM2": 20959.60784313726,
+    "sigmaM2": 7698.174784967585,
+    "exact": true,
+    "nearResolutionLimit": true,
+    "degraded": false
+   },
+   {
+    "date": "2023-07-21",
+    "areaM2": 19861.960784313727,
+    "sigmaM2": 7493.888915463032,
+    "exact": true,
+    "nearResolutionLimit": true,
+    "degraded": false
+   },
+   {
+    "date": "2024-06-10",
+    "areaM2": 19100.39215686275,
+    "sigmaM2": 7348.815313546511,
+    "exact": true,
+    "nearResolutionLimit": true,
+    "degraded": false
+   },
+   {
+    "date": "2025-06-25",
+    "areaM2": 15912.941176470591,
+    "sigmaM2": 6707.665852389032,
+    "exact": true,
+    "nearResolutionLimit": true,
+    "degraded": false
+   },
+   {
+    "date": "2025-07-07",
+    "areaM2": 14512.549019607843,
+    "sigmaM2": 6405.721321317029,
+    "exact": true,
+    "nearResolutionLimit": true,
+    "degraded": false
+   },
+   {
+    "date": "2025-09-28",
+    "areaM2": 23810.58823529412,
+    "sigmaM2": 8205.050406297722,
+    "exact": true,
+    "nearResolutionLimit": true,
+    "degraded": false
+   }
+  ],
+  "split": {
+   "tried": 12,
+   "separated": 6,
+   "medianScore": 0.841,
+   "floor": 0.8
+  },
+  "ndwi": {
+   "kind": "diagnostic",
+   "madeOn": "2026-09-30",
+   "values": [
+    {
+     "date": "2023-07-16",
+     "meanNdwi": 0.05811850697775668
+    },
+    {
+     "date": "2025-06-25",
+     "meanNdwi": 0.06669630318721777
+    }
+   ]
+  },
+  "signal": null,
+  "glacier": "visible_ice",
+  "asOfYear": 2025
+ },
+ "lastClear": {
+  "date": "2025-09-28",
+  "daysAgo": 369,
+  "areaM2": 23810.58823529412,
+  "sigmaM2": 8205.050406297722,
+  "bound": "exact",
+  "nearResolutionLimit": true,
+  "note": null,
+  "sceneIds": [
+   "20250928T044659_20250928T045255_T45RVL",
+   "20250928T044659_20250928T045255_T45RVM",
+   "20250928T044659_20250928T045255_T45RWL",
+   "20250928T044659_20250928T045255_T45RWM"
+  ],
+  "method": {
+   "name": "discovery-scan",
+   "version": "0.5.0"
+  },
+  "imageryEnds": "2026-09-28"
+ }
+}

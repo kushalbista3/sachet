@@ -62,7 +62,8 @@ export class Landing {
   protected loadLakes(): void {
     this.lakesError.set(null);
     this.api.overview().pipe(timeout({ first: 20_000 }), retry({ count: 1, delay: 500 })).subscribe({
-      next: (o) => this.lakes.set(o.lakes.map((l) => fromOverview(l, o.recentClearDays))),
+      // The identified glacial lakes of the inventory only: a candidate confirmed later joins the registry, not this map.
+      next: (o) => this.lakes.set(o.lakes.filter((l) => l.origin === 'INVENTORY').map((l) => fromOverview(l, o.recentClearDays))),
       error: (e: unknown) => this.lakesError.set(e instanceof TimeoutError ? 'The API did not answer in time.' : apiErrorMessage(e)),
     });
   }
